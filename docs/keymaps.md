@@ -140,7 +140,7 @@ snacks. See `lua/pickers/keys/`.
 | `history_back` | `<C-p>` | ✓ | — | ✓ |
 | `history_forward` | `<C-n>` | ✓ | — | ✓ |
 | `create_file` | `<C-a>` | ✓ | fixed (`ctrl-a`) | ✓ |
-| `open_background` | `<S-CR>`, `<C-o>` | ✓ | fixed (`ctrl-o`/`shift-enter`) | ✓ |
+| `open_background` | `<S-CR>`, `<C-o>` | ✓ | fixed (`ctrl-o`) | ✓ |
 | `preview_toggle` | _(off, opt-in)_ | ✓ | native (`<F4>`) | native (`<A-p>`) |
 | `split` | `<C-s>` | ✓ | native (`ctrl-s`) | ✓ |
 | `vsplit` | `<C-v>` | ✓ | native (`ctrl-v`) | ✓ |
@@ -167,7 +167,7 @@ in the prompt, insert *and* normal mode); everything after the `·` is a
 fzf-lua is the capability gap: its builtin previewer has no horizontal preview
 scroll, its history is fzf's own `--history` bound to `ctrl-p`/`ctrl-n`
 natively, its entry-action bindings are fixed to `ctrl-a`/`ctrl-o`/
-`shift-enter`/`f1` (fzf's own bind syntax, not translatable from Neovim keymap
+`f1` (fzf's own bind syntax, not translatable from Neovim keymap
 syntax), and mouse clicks are handled by the fzf binary itself, outside
 `keymap.builtin` — none of these are remappable there. Unmappable
 actions are skipped and reported once via `notify.debug` (or surfaced in
@@ -243,12 +243,12 @@ every backspace instead. `<M-?>` (Alt-Shift-/) has no such problem. Like
 `create_file`/`open_background`, this runs pickers.nvim-specific logic
 (`pickers.cheatsheet`), so it is patched into the engine the same
 way as the other entry actions — see `lua/pickers/entry_actions/README.md`. fzf-lua's binding is fixed to
-`f1`, same class as its `ctrl-a`/`ctrl-o`/`shift-enter`.
+`f1`, same class as its `ctrl-a`/`ctrl-o`.
 
 Those two keys are also the **legend**, visible without pressing anything:
 telescope's `results_title`, fzf-lua's `--header` and the snacks picker
 `title` show "`<C-/> cheatsheet, <S-CR> add to buffers`" (fzf-lua:
-"`f1 cheatsheet, shift-enter add to buffers`") as soon as a picker opens. Each
+"`f1 cheatsheet, ctrl-o add to buffers`") as soon as a picker opens. Each
 half drops out when its action is unbound. On snacks the legend is appended to
 the title, next to the live `{flags}` toggle badges (see
 [FEATURES/KEYS.md#cheatsheet](FEATURES/KEYS.md#cheatsheet) for what those badges
@@ -312,7 +312,7 @@ syntax has no concept of a multi-keystroke chord (it binds a single logical
 key, not a pending-key state machine), so its bindings are fixed to the same
 single physical keys the direct lhs resolve to (`ctrl-y`/`alt-y`/`alt-v`/
 `alt-t`/`alt-e`/`alt-j`/`alt-l`/`alt-o`/`alt-x`/`alt-s`) — same class as its
-`ctrl-a`/`ctrl-o`/`shift-enter`/`f1`. The Alt keys are chosen to stay clear of
+`ctrl-a`/`ctrl-o`/`f1`. The Alt keys are chosen to stay clear of
 the engines' own defaults (snacks `<A-d>`/`<A-f>`/`<A-h>`/`<A-i>`/`<A-m>`/
 `<A-p>`/`<A-r>`/`<A-w>`, fzf-lua `alt-a`/`alt-g`/`alt-q`/`alt-i`/`alt-h`/`alt-f`,
 fzf's `alt-b`/`alt-f`/`alt-d`; a test in `TESTS/` guards this). See

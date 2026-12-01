@@ -8,7 +8,7 @@
 --- Neovim's "<C-a>"), so unlike the telescope/snacks adapters this one does
 --- not read `keys.create_file`/`keys.open_background`/`keys.cheatsheet` —
 --- there is no general, safe way to translate Neovim keymap syntax to fzf
---- bind syntax. Only `keys.enable` is honoured; the ctrl-a/ctrl-o/shift-enter/
+--- bind syntax. Only `keys.enable` is honoured; the ctrl-a/ctrl-o/
 --- f1 bindings themselves are fixed (matching the previous nvim-config
 --- behavior exactly for the first two; f1 is new here).
 ---
@@ -236,7 +236,7 @@ local SYSTEM_KEYS = {
 ---@type table<string, string>
 local FZF_OVERRIDES = {
   create_file = "ctrl-a",
-  open_background = "ctrl-o / shift-enter",
+  open_background = "ctrl-o",
   cheatsheet = "f1",
 }
 for fmt, key in pairs(COPY_KEYS) do
@@ -274,7 +274,6 @@ function M.get_actions()
   local actions = {
     ["ctrl-a"] = do_create_file,
     ["ctrl-o"] = do_open_background,
-    ["shift-enter"] = do_open_background,
     ["f1"] = do_cheatsheet,
   }
   for fmt, key in pairs(COPY_KEYS) do

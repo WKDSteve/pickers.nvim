@@ -1092,13 +1092,32 @@ do
     type(sa.create_file.desc) == "string" and type(sa.open_background.desc) == "string"
   )
 
-  -- fzf adapter: fixed ctrl-a/ctrl-o/shift-enter/f1, gated only by keys.enable
+  -- fzf adapter: fixed ctrl-a/ctrl-o/f1, gated only by keys.enable
   -- (cheatsheet's OWN lhs config has no effect on this engine -- see
   -- pickers.entry_actions.adapters.fzf's @description).
   local fzf_adapter = require("pickers.entry_actions.adapters.fzf")
   local fa = fzf_adapter.get_actions()
   check("entry_actions.fzf: ctrl-a present when enabled", type(fa["ctrl-a"]) == "function")
   check("entry_actions.fzf: f1 present when enabled", type(fa["f1"]) == "function")
+  -- Every key of the table is one fzf accepts: fzf exits 2 at once on a key it does not know (`shift-enter`, fzf
+  -- 0.73), so the picker that carries these actions never shows up.
+  if vim.fn.executable("fzf") == 1 then
+    local fzf_keys = vim.tbl_keys(fa)
+    table.sort(fzf_keys)
+    local res = vim
+      .system(
+        { "fzf", "--filter", "x", "--expect", table.concat(fzf_keys, ",") },
+        { stdin = "x", text = true }
+      )
+      :wait()
+    check(
+      "entry_actions.fzf: fzf accepts every key of the actions",
+      res.code ~= 2,
+      table.concat(fzf_keys, ",") .. ": " .. tostring(res.stderr)
+    )
+  else
+    print("  n/a  entry_actions.fzf keys: fzf is not installed")
+  end
 
   config.apply({ keys = { cheatsheet = false } })
   check(
@@ -5965,8 +5984,8 @@ do
     cheatsheet.hint("snacks") == "<C-/> cheatsheet, <S-CR> add to buffers"
   )
   check(
-    "cheatsheet.hint: fzf-lua always says f1/shift-enter (fixed, ignores keys.* lhs)",
-    cheatsheet.hint("fzf-lua") == "f1 cheatsheet, shift-enter add to buffers"
+    "cheatsheet.hint: fzf-lua always says f1/ctrl-o (fixed, ignores keys.* lhs)",
+    cheatsheet.hint("fzf-lua") == "f1 cheatsheet, ctrl-o add to buffers"
   )
 
   config.apply({ keys = { cheatsheet = false } })
@@ -5981,7 +6000,7 @@ do
   )
   check(
     "cheatsheet.hint: fzf-lua still says f1 when unbound (fixed binding)",
-    cheatsheet.hint("fzf-lua") == "f1 cheatsheet, shift-enter add to buffers"
+    cheatsheet.hint("fzf-lua") == "f1 cheatsheet, ctrl-o add to buffers"
   )
 
   config.apply({ keys = { enable = false } })
@@ -6880,7 +6899,7 @@ do
     check("fzf live_grep: no search_dirs, which fzf-lua would ignore", got.search_dirs == nil)
     check(
       "fzf live_grep: --header names the cheatsheet key, visible on open",
-      got.fzf_opts and got.fzf_opts["--header"] == "f1 cheatsheet, shift-enter add to buffers",
+      got.fzf_opts and got.fzf_opts["--header"] == "f1 cheatsheet, ctrl-o add to buffers",
       got.fzf_opts and vim.inspect(got.fzf_opts)
     )
 

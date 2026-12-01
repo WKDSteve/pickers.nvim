@@ -25,7 +25,7 @@ extract/
   snacks.lua               item -> path (prefers Snacks.picker.util.path())
 adapters/
   telescope.lua            get_mappings() -> {i={...}, n={...}}   (modes per lhs: keys.modes_for)
-  fzf.lua                  get_actions()  -> {["ctrl-a"]=fn, ["ctrl-o"]=fn, ["shift-enter"]=fn, ["f1"]=fn,
+  fzf.lua                  get_actions()  -> {["ctrl-a"]=fn, ["ctrl-o"]=fn, ["f1"]=fn,
                                                ["ctrl-y"]=fn, ["alt-y"]=fn, ["alt-v"]=fn, ["alt-t"]=fn,
                                                ["alt-e"]=fn, ["alt-j"]=fn, ["alt-l"]=fn, ["alt-o"]=fn,
                                                ["alt-x"]=fn}
@@ -107,7 +107,7 @@ fzf's own `--bind` syntax has no concept of a multi-keystroke chord (it binds a
 single logical key, not a pending-key state machine), so its adapter uses fixed
 physical keys — the same ones the direct lhs above resolve to, unrelated to
 `pickers.keys.resolve()`'s Neovim-notation lhs (same class as its
-`ctrl-a`/`ctrl-o`/`shift-enter`/`f1`). The Alt keys are picked to stay clear of
+`ctrl-a`/`ctrl-o`/`f1`). The Alt keys are picked to stay clear of
 the engines' own defaults: snacks `<A-d>/<A-f>/<A-h>/<A-i>/<A-m>/<A-p>/<A-r>/<A-w>`,
 telescope `<M-f>/<M-k>/<M-q>`, fzf-lua `alt-a/alt-g/alt-q/alt-i/alt-h/alt-f`, fzf's
 `alt-b/alt-f/alt-d` (a test in `TESTS/` guards this). `ctrl-y` shadows fzf-lua's git-picker-only
@@ -249,7 +249,7 @@ require("pickers").setup({
 The adapters above call `require("pickers.keys").resolve()` to read these —
 they don't read `pickers.config` directly. They use Neovim keymap syntax and
 are honoured by the **telescope and snacks** adapters directly. **fzf-lua's
-bindings are fixed** (`ctrl-a`/`ctrl-o`/`shift-enter`/`f1`/`ctrl-y`/`alt-y`/
+bindings are fixed** (`ctrl-a`/`ctrl-o`/`f1`/`ctrl-y`/`alt-y`/
 `alt-v`/`alt-t`/`alt-e`/`alt-j`/`alt-l`/`alt-o`/`alt-x`/`alt-s`) — fzf-lua's
 action-table keys are fzf's own bind syntax ("ctrl-a"), not Neovim keymap
 syntax ("<C-a>"), and there is no general, safe way to translate one to the

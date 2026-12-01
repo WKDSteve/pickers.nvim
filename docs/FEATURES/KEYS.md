@@ -53,7 +53,7 @@ system actions (`open_system`, `reveal_in_manager`), plus `reveal_in_tree`.
 **fzf-lua is the capability gap, and it is a real one.** Its builtin previewer
 has no horizontal preview scroll; its history is fzf's own `--history` bound to
 `ctrl-p`/`ctrl-n` natively; its entry-action bindings are fixed to
-`ctrl-a`/`ctrl-o`/`shift-enter`/`f1` in fzf's own bind syntax, which is not
+`ctrl-a`/`ctrl-o`/`f1` in fzf's own bind syntax, which is not
 translatable from Neovim keymap notation; and mouse clicks are handled by the
 fzf binary itself, outside `keymap.builtin`. None of those are remappable
 there. Unmappable actions are skipped and reported once through `notify.debug`,
@@ -132,7 +132,7 @@ panel closes (same shape as `open_background`'s resume, run in reverse).
 **Visible without pressing anything (the legend):** telescope's
 `results_title`, fzf-lua's `--header` and the snacks picker `title` show
 "`<C-/> cheatsheet, <S-CR> add to buffers`" (fzf-lua:
-"`f1 cheatsheet, shift-enter add to buffers`") the moment a picker opens — the
+"`f1 cheatsheet, ctrl-o add to buffers`") the moment a picker opens — the
 same two Essentials keys; each half drops out when its action is unbound. On
 telescope/fzf-lua no title real estate is spent (both slots were otherwise
 unused by pickers.nvim's own pickers); snacks has no static-text slot without
@@ -216,7 +216,7 @@ syntax additionally has no concept of a multi-keystroke chord (a single logical
 key, not a pending-key state machine), so its bindings are fixed to the same
 single physical keys the direct lhs resolve to — `ctrl-y`/`alt-y`/`alt-v`/
 `alt-t`/`alt-e`/`alt-j`/`alt-l`/`alt-o`/`alt-x`/`alt-s`, same class as its
-`ctrl-a`/`ctrl-o`/`shift-enter`/`f1`. The Alt keys stay clear of the engines'
+`ctrl-a`/`ctrl-o`/`f1`. The Alt keys stay clear of the engines'
 own defaults (snacks `<A-d>`/`<A-f>`/`<A-h>`/`<A-i>`/`<A-m>`/`<A-p>`/`<A-r>`/`<A-w>`,
 fzf-lua `alt-a`/`alt-g`/`alt-q`/`alt-i`/`alt-h`/`alt-f`, fzf's `alt-b`/`alt-f`/`alt-d`);
 a test guards this.

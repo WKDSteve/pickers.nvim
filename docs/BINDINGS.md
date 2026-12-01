@@ -116,7 +116,7 @@ All of these live in the augroup `"pickers.nvim"` when lib.nvim is present; with
 | `history_back` | `<C-p>` | patched | — (fzf-native, fixed) | export only¹ |
 | `history_forward` | `<C-n>` | patched | — (fzf-native, fixed) | export only¹ |
 | `create_file` | `<C-a>` | patched | fixed (`ctrl-a`) | export only¹ |
-| `open_background` | `<S-CR>`, `<C-o>` | patched | fixed (`ctrl-o`/`shift-enter`) | export only¹ |
+| `open_background` | `<S-CR>`, `<C-o>` | patched | fixed (`ctrl-o`) | export only¹ |
 | `preview_toggle` | *(off, opt-in)* | patched | native `<F4>`, not ours | native `<A-p>`, not ours |
 | `split` | `<C-s>` | patched | native `ctrl-s`, not ours | export only¹ |
 | `vsplit` | `<C-v>` | patched | native `ctrl-v`, not ours | export only¹ |

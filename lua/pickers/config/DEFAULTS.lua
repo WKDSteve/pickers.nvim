@@ -135,7 +135,7 @@ local M = {
   -- own bindings winning -- see pickers.entry_actions.patch). See pickers.keys.
   --   Each action takes a single lhs, a list of lhs, or `false` to unbind it.
   --   fzf-lua only binds the vertical preview scroll and the fixed ctrl-a/
-  --   ctrl-o/shift-enter entry actions (horizontal scroll, history, and
+  --   ctrl-o entry actions (horizontal scroll, history, and
   --   remapping the entry-action keys are all fzf-native/fixed) — a
   --   documented capability gap.
   keys = {
@@ -178,8 +178,8 @@ local M = {
     -- "<C-?>" to the same byte (0x7F/DEL) that Backspace sends in many
     -- terminals -- that would fire the cheatsheet on every backspace instead.
     -- "<M-?>" (Alt-Shift-/) has no such problem. fzf-lua's binding is fixed
-    -- (f1) regardless of this value, same class as its ctrl-a/ctrl-o/
-    -- shift-enter entry actions above.
+    -- (f1) regardless of this value, same class as its ctrl-a/ctrl-o
+    -- entry actions above.
     cheatsheet = { "<C-/>", "<M-?>" },
     -- Curated subset of filetree.nvim's path-copy family, applied to the
     -- selected picker entries (the multi-selection when there is one, else the

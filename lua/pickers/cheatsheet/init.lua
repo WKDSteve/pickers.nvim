@@ -187,7 +187,7 @@ end
 ---unbound; `""` when both are (or the whole feature is off), so a caller can
 ---skip setting the option entirely rather than showing an empty hint.
 ---
----fzf-lua's keys are fixed (`f1`, `shift-enter`) regardless of `keys.*` -- see
+---fzf-lua's keys are fixed (`f1`, `ctrl-o`) regardless of `keys.*` -- see
 ---`pickers.entry_actions.adapters.fzf` -- so its legend never asks
 ---`pickers.keys.resolve()`.
 ---@param engine "telescope"|"fzf-lua"|"snacks"
@@ -195,7 +195,7 @@ end
 function M.hint(engine)
   if require("pickers.config").get().keys.enable == false then return "" end
 
-  if engine == "fzf-lua" then return "f1 cheatsheet, shift-enter add to buffers" end
+  if engine == "fzf-lua" then return "f1 cheatsheet, ctrl-o add to buffers" end
 
   local resolved = require("pickers.keys").resolve()
   local parts = {}

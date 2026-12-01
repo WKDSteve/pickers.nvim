@@ -109,7 +109,7 @@
 --- built-in engine action), so it is NOT patched globally by `M.patch()` --
 --- telescope/snacks read `keys.resolve()` directly in their entry_actions
 --- adapters, and fzf-lua's binding is fixed (same class as its ctrl-a/
---- ctrl-o/shift-enter, see `pickers.entry_actions.adapters.fzf`).
+--- ctrl-o, see `pickers.entry_actions.adapters.fzf`).
 
 local M = {}
 
