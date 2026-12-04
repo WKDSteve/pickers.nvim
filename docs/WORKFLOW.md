@@ -2,10 +2,8 @@
 
 Every feature here is documented on its own elsewhere ([commands.md](commands.md),
 [configuration.md](configuration.md), [keymaps.md](keymaps.md),
-[collections.md](collections.md), [builtins.md](builtins.md)). This is the
-different question: once several of them exist at once, *how do they actually
-combine* into something worth reaching for daily, rather than something you
-configured once and mostly forgot.
+[collections.md](collections.md), [builtins.md](builtins.md)). This page shows
+how they are used together in daily work.
 
 ## 1. Picking an entry point without thinking about it
 

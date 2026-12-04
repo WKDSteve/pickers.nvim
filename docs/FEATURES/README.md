@@ -1,9 +1,8 @@
 # Features
 
-Picker configurations sprawl. Every source you want — files here, grep there,
-the repo list, the git branches — ends up as its own function, its own keymap
-and its own idea of what "hidden files" means, and none of it survives swapping
-the engine underneath. This plugin makes it one grammar instead.
+One command grammar for fuzzy pickers: every source (files, grep, repositories,
+git branches and more) is a scope plus an action, and the grammar stays the
+same when the engine underneath changes.
 
 | Area | Does |
 | --- | --- |
