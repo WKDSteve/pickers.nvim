@@ -235,7 +235,7 @@ end
 --- the newest prompt wins, the editor goes on while rg/fd run), and hands the
 --- already-merged, already-ranked list to telescope once the job is done. The picker
 --- is wired with `sorters.empty()` (constant score) so telescope preserves OUR
---- relevance order instead of re-sorting — the whole point of the smart action
+--- relevance order instead of re-sorting — the point of the smart action
 --- is that a filename hit and a content hit interleave by relevance, which the
 --- shared scorer, not telescope's fuzzy sorter, decides. grep_previewer jumps to
 --- the matched line for grep rows and previews from the top for file rows.

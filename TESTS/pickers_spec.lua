@@ -6501,7 +6501,7 @@ do
   check("integrations.images: a non-image is still a no", images.is_image("/x/a.md") == false)
   -- This stub has no is_previewable/is_pdf -- an images.nvim that predates the
   -- PDF half. The integration has to keep working for images rather than go
-  -- dark, which is the whole point of checking the surface by shape.
+  -- dark, which is the point of checking the surface by shape.
   check(
     "integrations.images: is_previewable() falls back to is_image() on an older images.nvim",
     images.is_previewable("/x/a.png") == true and images.is_previewable("/x/doc.pdf") == false
@@ -9324,7 +9324,7 @@ do
   patcher.install(cfg)
   vim.fn.executable = real_executable
 
-  -- The whole point: every feature landed in ONE setup() call per engine.
+  -- The point: every feature landed in ONE setup() call per engine.
   check("patcher: telescope.setup() called exactly once", #tel_calls == 1)
   check("patcher: fzf-lua.setup() called exactly once", #fzf_calls == 1)
   local t = tel_calls[1] or {}
