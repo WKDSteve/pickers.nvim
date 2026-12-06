@@ -88,7 +88,7 @@ end
 ---`"/"` is right on POSIX and inside WSL, and wrong on native Windows, where it
 ---resolves to the *current drive's* root -- so "systemwide search" silently
 ---became "search whatever drive Neovim happens to be on". There, every drive
----letter is the honest answer, and `pickers.sources.drives` already knows how
+---letter is the correct answer, and `pickers.sources.drives` already knows how
 ---to enumerate them.
 ---@internal
 ---@param cb fun(roots: string[])
