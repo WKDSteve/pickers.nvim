@@ -1,6 +1,6 @@
 # Collections
 
-Collections are user-defined named scopes. Each collection becomes a first-class
+Collections are user-defined named scopes. Each collection becomes a full
 `:Pickers` scope, gets auto-generated compat commands (`{PascalName}Files` /
 `{PascalName}Grep` / `{PascalName}Smart`), and optional keymaps.
 

@@ -47,7 +47,7 @@ levels up without typing the number as an argument.
 
 ## Collections — user-defined scopes
 
-A collection is a named root the user adds, and it becomes a first-class scope:
+A collection is a named root the user adds, and it becomes a full scope:
 it appears in the scope picker, tab-completes on `:Pickers`, gets generated
 compat commands (`:{PascalName}Files` / `Grep` / `Smart`), and can carry its own
 keymaps.

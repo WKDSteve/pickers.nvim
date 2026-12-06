@@ -104,7 +104,7 @@ require("fzf-lua").setup({
 ```
 
 Same class of capability gap as its in-picker history keys (see
-[KEYS](KEYS.md)): the engine owns the mechanism, and the honest answer is to
+[KEYS](KEYS.md)): the engine owns the mechanism, and the right answer is to
 point at it rather than to fake it from outside.
 
 ## How it is wired

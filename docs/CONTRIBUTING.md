@@ -46,7 +46,7 @@ means.
   runtime; without them the sources that need them say so and the rest keeps
   working. Declare a new one in [`install.json`](install.json) and report it in
   `health.lua`.
-- **`smart` ranks, it does not concatenate.** The whole point of that action is
+- **`smart` ranks, it does not concatenate.** The purpose of that action is
   that a filename hit and a content hit interleave by score. A change that
   makes it emit two blocks has removed the feature.
 - **No troubleshooting page.** Symptom material goes into the traps table in
