@@ -110,12 +110,12 @@ require("pickers").setup({
       name = "wkdbooks",
       dir = coll .. "wkdbooks",
       prefix = "wkdbook-",
-      keys = { files = "<leader>wkf", grep = "<leader>wkg", smart = "<leader>wks" },
+      keys = { files = "<leader>Wkf", grep = "<leader>Wkg", smart = "<leader>Wks" },
     },
     {
       name = "wkdbooks_lua",
       dir = coll .. "wkdbooks_lua",
-      keys = { files = "<leader>wlf", grep = "<leader>wlg" },
+      keys = { files = "<leader>Wlf", grep = "<leader>Wlg" },
     },
     {
       name = "wkdbooks_nvim",

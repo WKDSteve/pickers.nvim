@@ -95,8 +95,8 @@ local flat = {
   { "chg", "live_grep", "checklists" },
   { "spf", "pick_files", "spickzettel" },
   { "spg", "live_grep", "spickzettel" },
-  { "wlf", "pick_files", "wkdbooks_lua" },
-  { "wlg", "live_grep", "wkdbooks_lua" },
+  { "Wlf", "pick_files", "wkdbooks_lua" },
+  { "Wlg", "live_grep", "wkdbooks_lua" },
   { "wvf", "pick_files", "wkdbooks_nvim" },
   { "wvg", "live_grep", "wkdbooks_nvim" },
 }
@@ -113,9 +113,9 @@ end
 -- The collections with a subdir picked first: wkdbooks lists the wkdbook-* folders without the prefix,
 -- plugins_book every folder but the excluded ones.
 local nested = {
-  { "wkf", "pick_files", "wkdbooks", "alpha", "wkdbook-alpha", '"other"' },
-  { "wkg", "live_grep", "wkdbooks", "alpha", "wkdbook-alpha", '"other"' },
-  { "wks", "smart", "wkdbooks", "alpha", "wkdbook-alpha", '"other"' },
+  { "Wkf", "pick_files", "wkdbooks", "alpha", "wkdbook-alpha", '"other"' },
+  { "Wkg", "live_grep", "wkdbooks", "alpha", "wkdbook-alpha", '"other"' },
+  { "Wks", "smart", "wkdbooks", "alpha", "wkdbook-alpha", '"other"' },
   { "pbf", "pick_files", "plugins_book", "alpha.nvim", "alpha.nvim", '"ALL", "TOOLS"' },
   { "pbg", "live_grep", "plugins_book", "alpha.nvim", "alpha.nvim", '"ALL", "TOOLS"' },
   { "pbs", "smart", "plugins_book", "alpha.nvim", "alpha.nvim", '"ALL", "TOOLS"' },
