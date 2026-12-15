@@ -24,7 +24,9 @@ return {
         dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua")
         vim.o.mouse = "a"
         _G.mouse_project()
-        require("pickers.preview_mouse").install()
+        -- the way a user gets the mouse: through the engine, which also hands pickers' entry actions to
+        -- every fzf-lua picker (a key fzf rejects closed them all at once until pickers.nvim@0e7e6cf)
+        assert(select(2, require("pickers.engines").load("fzf")) == "fzf")
         -- fzf-lua's window object while a picker is open
         _G.fw = function()
           local ok, obj = pcall(function()
