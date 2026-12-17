@@ -18,6 +18,7 @@ function M.run(source, engine_mod, override)
     roots = source.roots,
     prompt = source.prompt .. require("pickers.tabs").title_suffix(),
     query = source.query,
+    transform_query = source.transform_query,
     find_command = source.find_command,
     on_select = source.on_select,
     find = find,

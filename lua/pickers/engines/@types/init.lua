@@ -17,6 +17,7 @@
 ---@field roots           string[]
 ---@field prompt          string
 ---@field query           string|nil
+---@field transform_query (fun(pattern: string): string)|nil  pick_files: rewrites the typed text before it is matched; the prompt keeps what was typed (snacks and telescope; fzf-lua matches inside fzf and ignores it)
 ---@field find_command    string[]|nil
 ---@field additional_args string[]|nil
 ---@field on_select      fun(path: string)|nil  pick_files: called with the absolute path of the file the user chose, AFTER the engine's own default action opened it (a multi-selection is not reported). Lets a caller do something with the pick -- filetree.nvim reveals it in its tree -- without replacing what opening does

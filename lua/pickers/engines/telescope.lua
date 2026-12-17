@@ -165,6 +165,12 @@ function M.pick_files(opts)
     results_title = cheatsheet_hint(),
     default_text = opts.query,
   }
+  local transform = opts.transform_query
+  if type(transform) == "function" then
+    call_opts.on_input_filter_cb = function(prompt)
+      return { prompt = transform(prompt) }
+    end
+  end
 
   if opts.find_command then
     -- Custom find command (system source) — it carries its own flags.

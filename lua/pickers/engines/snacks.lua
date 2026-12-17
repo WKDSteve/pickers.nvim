@@ -122,6 +122,19 @@ local function initial_text(query)
   return nil
 end
 
+--- The `filter` option that matches `transform(typed text)` instead of the typed
+--- text, or nil without a transform. The input keeps what was typed.
+---@param transform (fun(pattern: string): string)|nil
+---@return table|nil
+local function query_filter(transform)
+  if type(transform) ~= "function" then return nil end
+  return {
+    transform = function(_, filter)
+      filter.pattern = transform(filter.pattern)
+    end,
+  }
+end
+
 ---@param opts Pickers.EngineOpts
 function M.pick_files(opts)
   local ok, Picker = pcall(require, "snacks.picker")
@@ -138,6 +151,7 @@ function M.pick_files(opts)
       source = "files",
       title = titled(opts.prompt),
       pattern = initial_text(opts.query),
+      filter = query_filter(opts.transform_query),
       preview = preview_fn(),
       confirm = confirm_with(opts.on_select),
       finder = function(_, ctx)
@@ -162,6 +176,7 @@ function M.pick_files(opts)
   local call_opts = {
     title = titled(opts.prompt),
     pattern = initial_text(opts.query),
+    filter = query_filter(opts.transform_query),
     hidden = f.hidden,
     ignored = f.no_ignore,
     follow = f.follow,

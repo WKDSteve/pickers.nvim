@@ -17,6 +17,7 @@
 -- Source (result of a source module's get())
 
 ---@class Pickers.Source
+---@field transform_query (fun(pattern: string): string)|nil  files: rewrites the typed text before it is matched (see Pickers.EngineOpts)
 ---@field roots          string[]      Absolute search-root directories
 ---@field prompt         string        Prompt prefix shown in the picker
 ---@field find_command   string[]|nil  Custom fd/find command (system scope)

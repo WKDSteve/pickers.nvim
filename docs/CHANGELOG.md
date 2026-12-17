@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **A file picker can rewrite the typed text before matching.** A source passed to `pickers.command.dispatch("files", ...)` may carry `transform_query(pattern)`: what it returns is matched, the prompt keeps what was typed. snacks and telescope; fzf-lua matches inside fzf and ignores it. casedesk.nvim uses it to find a case folder by the full ticket number.
+
 [x] **Fix: every fzf-lua picker with pickers' actions closed at once.** The fzf-lua actions bound `shift-enter` next to `ctrl-o` for `open_background`; fzf (0.73.1, the current release) knows no such key and exits with `unsupported key: shift-enter` before it draws anything. `shift-enter` is gone, `ctrl-o` stays, and the fzf-lua legend says "f1 cheatsheet, ctrl-o add to buffers". `TESTS/pickers_spec.lua` hands every key of the actions table to the installed fzf. Found by lsp.nvim's sheet `lsp.typedefpick-fzf`.
 
 [x] **Fix: the mouse was set up only by the snacks engine.** `pickers.preview_mouse.install()` ran at the top of `engines/snacks.lua`, and `engines.load()` loads only the chosen engine's module: with `engine = "telescope"` or `"fzf"` the mouse stayed off. `engines.load()` installs it now, once per session, for every engine; the telescope sheet no longer calls `install()` by hand. `TESTS/preview_mouse_engines_spec.lua`.
