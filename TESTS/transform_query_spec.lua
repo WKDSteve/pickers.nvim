@@ -3,6 +3,7 @@
 -- snacks rewrites the filter's pattern (not the input), telescope the prompt it
 -- matches.
 ---@diagnostic disable: need-check-nil, undefined-field
+-- luacheck: std +busted
 
 local function upper(s)
   return s:upper()
