@@ -21,11 +21,13 @@
 ---
 ---   telescope → `telescope.setup({ defaults = { mappings = ... } })`  (patch)
 ---   fzf-lua   → `fzf-lua.setup({ keymap = { builtin = ... } })`       (patch)
----   snacks    → `Snacks.picker` `win` keys                            (export)
+---   snacks    → `Snacks.picker` `win` keys  (via entry_actions.patch)  (patch)
 ---
---- Snacks is the exception: pickers.nvim does not own `Snacks.setup()`, so it
---- cannot self-patch. Call `keys.snacks_win()` and merge the result into your
---- own `require("snacks").setup({ picker = ... })` — see docs/keymaps.md.
+--- Snacks is the exception for THIS module: pickers.nvim does not own
+--- `Snacks.setup()`, so `keys.patch()` leaves it alone; its keys are installed by
+--- `pickers.entry_actions.patch` (into `Snacks.config.picker`). `keys.snacks_win()`
+--- stays public for a host that prefers to merge by hand into its own
+--- `require("snacks").setup({ picker = ... })` — see docs/keymaps.md.
 ---
 --- fzf-lua is the documented capability gap: its builtin previewer has vertical
 --- preview scroll but no horizontal scroll, and its `--history` binds ctrl-p /

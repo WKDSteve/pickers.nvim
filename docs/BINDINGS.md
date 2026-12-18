@@ -84,7 +84,7 @@ All of these live in the augroup `"pickers.nvim"` when lib.nvim is present; with
 | Event | Pattern | Source File | Description |
 | --- | --- | --- | --- |
 | `VimEnter` | none | `lua/pickers/bindings/autocmds.lua` (registered from `plugin/pickers.lua`) | Register default keymaps/usercmds at startup when the user did *not* call `setup()` (guarded by `vim.g.pickers_nvim_setup_called`). Fires once. |
-| `User` | `LazyLoad` | `lua/pickers/engines/when_loaded.lua` | Deferred engine wiring: patch the in-picker keys, result count and history options into telescope or fzf-lua once lazy.nvim reports that engine loaded, instead of `require`-ing it at `setup()` time. One is registered per engine that still has to be patched, and each deletes itself as soon as its own engine arrives. Not registered at all when the engine is already loaded, or when lazy.nvim is absent (a `vim.schedule` takes over there). |
+| `User` | `LazyLoad` | `lua/pickers/engines/when_loaded.lua` | Deferred engine wiring: run the one patch per engine (`pickers.engines.patcher`: in-picker keys, entry actions, history, `find.exclude`, `display.*`, PDF text preview) into telescope, fzf-lua or snacks once lazy.nvim reports that engine loaded, instead of `require`-ing it at `setup()` time. One is registered per engine that still has to be patched, and each deletes itself as soon as its own engine arrives. Not registered at all when the engine is already loaded, or when lazy.nvim is absent (a one-shot hook on `require` of the engine takes over there, scheduled right after the first `require` returns). |
 
 **`quickfix`** (on by default, `cfg.quickfix.enabled`):
 

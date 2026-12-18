@@ -20,7 +20,7 @@ alphabetical order. Picking one runs it, cancelling does nothing. From Lua,
 reported as an error. See `lua/pickers/builtins/init.lua` for the registry
 itself.
 
-The matrix below is the list — one row per registered name, 53 of them at the
+The matrix below is the list — one row per registered name, 54 of them at the
 time of writing. It is the only place in the docs that counts them, so the
 number cannot go stale anywhere else; every other page links here instead of
 restating it.
