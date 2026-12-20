@@ -106,8 +106,11 @@ pickers.nvim is released under the [MIT License](https://opensource.org/licenses
 **Uses**
 
 - [fileops.nvim](https://github.com/WKDSteve/fileops.nvim): The browse mode of pickers.nvim uses the file operations of fileops.nvim (`fileops.ops.file`) when it is installed. ([picture](assets/graphs/pair/pickers.nvim--fileops.nvim.png))
+- [filetree.nvim](https://github.com/WKDSteve/filetree.nvim): The right-click menu of a pickers.nvim result or preview shows its file in filetree.nvim ("Reveal in filetree") when filetree.nvim is installed and set up. ([picture](assets/graphs/pair/pickers.nvim--filetree.nvim.png))
+- [gitsuite.nvim](https://github.com/WKDSteve/gitsuite.nvim): The right-click menu of a pickers.nvim result or preview blames the row's line through gitsuite.nvim (`gitsuite.features.blame.for_location`) when gitsuite.nvim is installed. ([picture](assets/graphs/pair/pickers.nvim--gitsuite.nvim.png))
 - [gopath.nvim](https://github.com/WKDSteve/gopath.nvim): pickers.nvim shortens a path with gopath.nvim (`gopath.env_shorten`) when it inserts a link. ([picture](assets/graphs/pair/pickers.nvim--gopath.nvim.png))
 - [images.nvim](https://github.com/WKDSteve/images.nvim): With images.nvim installed, pickers.nvim previews image entries as pictures; without it they preview as text. ([picture](assets/graphs/pair/pickers.nvim--images.nvim.png))
+- [mdview.nvim](https://github.com/WKDSteve/mdview.nvim): The right-click menu of a pickers.nvim result or preview opens a Markdown file in the browser preview of mdview.nvim ("Preview in mdview") when mdview.nvim is installed. ([picture](assets/graphs/pair/pickers.nvim--mdview.nvim.png))
 - [pdfport.nvim](https://github.com/WKDSteve/pdfport.nvim): pickers.nvim installs the `filetype_hook` of pdfport.nvim as the telescope preview of PDF entries, so a PDF shows its text and not binary noise (`pdfport.integrations.telescope`). ([picture](assets/graphs/pair/pickers.nvim--pdfport.nvim.png))
 - [ui.nvim](https://github.com/WKDSteve/ui.nvim): pickers.nvim asks for a new file name and for a system path with `ui.kit.input` of ui.nvim. ([picture](assets/graphs/pair/pickers.nvim--ui.nvim.png))
 - [lib.nvim](https://github.com/WKDSteve/lib.nvim): the shared base of the plugins.
