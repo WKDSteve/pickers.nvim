@@ -152,6 +152,64 @@ local function with_on_select(orig, on_select, cwd)
   end
 end
 
+---Reports a dismissal of the picker whose prompt is `bufnr`.
+---@internal
+---@param bufnr integer
+---@param outcome Pickers.Outcome
+local function watch(bufnr, outcome)
+  vim.api.nvim_create_autocmd("BufWipeout", {
+    buffer = bufnr,
+    once = true,
+    callback = function()
+      outcome.closed()
+    end,
+  })
+end
+
+---`attach_mappings` of a call with `on_pick`: the default action reports the
+---marked entries (else the current one) instead of opening them. Without
+---`on_pick`, `orig` comes back untouched.
+---@internal
+---@param orig (fun(prompt_bufnr: integer, map: function): boolean|nil)|nil
+---@param opts Pickers.EngineOpts
+---@param cwd string|nil
+---@return (fun(prompt_bufnr: integer, map: function): boolean|nil)|nil
+local function with_on_pick(orig, opts, cwd)
+  if type(opts.on_pick) ~= "function" then return orig end
+  local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+  return function(prompt_bufnr, map)
+    local actions = require("telescope.actions")
+    local state = require("telescope.actions.state")
+    local report = require("pickers.engines.report")
+    watch(prompt_bufnr, outcome)
+    actions.select_default:replace(function()
+      local picker = state.get_current_picker(prompt_bufnr)
+      local entries = picker and picker:get_multi_selection() or {}
+      if #entries == 0 then entries = { state.get_selected_entry() } end
+      local out = {}
+      for _, entry in ipairs(entries) do
+        local name = entry.path or entry.filename or entry.value
+        if type(name) == "string" and name ~= "" then
+          out[#out + 1] = {
+            file = report.absolute(name, cwd),
+            lnum = entry.lnum,
+            col = entry.col,
+            text = entry.text,
+          }
+        end
+      end
+      if #out == 0 then return end
+      outcome.take()
+      actions.close(prompt_bufnr)
+      vim.schedule(function()
+        opts.on_pick(out)
+      end)
+    end)
+    if orig then return orig(prompt_bufnr, map) end
+    return true
+  end
+end
+
 ---@param opts Pickers.EngineOpts
 function M.pick_files(opts)
   local ok, builtin = pcall(require, "telescope.builtin")
@@ -191,9 +249,13 @@ function M.pick_files(opts)
     end
   end
 
-  call_opts.attach_mappings = with_on_select(
-    require("pickers.result_count").wrap_attach_mappings(nil),
-    opts.on_select,
+  call_opts.attach_mappings = with_on_pick(
+    with_on_select(
+      require("pickers.result_count").wrap_attach_mappings(nil),
+      opts.on_select,
+      call_opts.cwd
+    ),
+    opts,
     call_opts.cwd
   )
   call_opts.history = history_opts()
@@ -228,7 +290,11 @@ function M.live_grep(opts)
       end
       return vim.list_extend(args, extra)
     end,
-    attach_mappings = require("pickers.result_count").wrap_attach_mappings(nil),
+    attach_mappings = with_on_pick(
+      require("pickers.result_count").wrap_attach_mappings(nil),
+      opts,
+      nil
+    ),
     history = history_opts(),
     path_display = path_display_opts(),
   })
@@ -301,7 +367,11 @@ function M.smart(opts)
       finder = finder,
       sorter = sorters.empty(),
       previewer = conf.values.grep_previewer({}),
-      attach_mappings = require("pickers.result_count").wrap_attach_mappings(nil),
+      attach_mappings = with_on_pick(
+        require("pickers.result_count").wrap_attach_mappings(nil),
+        opts,
+        nil
+      ),
       history = history_opts(),
     })
     :find()
@@ -409,10 +479,13 @@ function M.pick_item(opts)
   -- Items with `previews` get switchable previews instead of the file-only one.
   local modes = require("pickers.preview_modes").new(opts)
 
+  local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+
   pickers
     .new({}, {
       prompt_title = opts.prompt,
       default_text = opts.query,
+      default_selection_index = opts.cursor,
       results_title = cheatsheet_hint(),
       finder = finders.new_table({
         results = opts.items,
@@ -427,23 +500,33 @@ function M.pick_item(opts)
       previewer = modes and modes_previewer(modes, conf)
         or (has_preview and (image_previewer() or conf.values.file_previewer({})) or false),
       history = history_opts(),
-      attach_mappings = require("pickers.result_count").wrap_attach_mappings(function(_, map)
+      attach_mappings = require("pickers.result_count").wrap_attach_mappings(function(prompt, map)
+        if opts.on_cancel then watch(prompt, outcome) end
+        if opts.on_open then
+          opts.on_open(function()
+            outcome.take()
+            if vim.api.nvim_buf_is_valid(prompt) then actions.close(prompt) end
+          end)
+        end
         actions.select_default:replace(function(bufnr)
           if opts.multi then
             -- the marked entries, else the current one: the same set a key gets
             local env = env_of(bufnr)
+            if env.items[1] ~= nil then outcome.take() end
             actions.close(bufnr)
             if env.items[1] ~= nil then opts.on_select(env.items[1], env) end
             return
           end
-          actions.close(bufnr)
           local sel = action_state.get_selected_entry()
+          if sel then outcome.take() end
+          actions.close(bufnr)
           if sel then opts.on_select(sel.value) end
         end)
         if map then
           for _, key in ipairs(opts.keys or {}) do
             map({ "i", "n" }, key.key, function(prompt_bufnr)
               local env = env_of(prompt_bufnr)
+              outcome.take()
               actions.close(prompt_bufnr)
               key.run(env)
             end, { desc = key.desc })

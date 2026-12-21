@@ -23,6 +23,15 @@
 ---@field on_select      fun(path: string)|nil  pick_files: called with the absolute path of the file the user chose, AFTER the engine's own default action opened it (a multi-selection is not reported). Lets a caller do something with the pick -- filetree.nvim reveals it in its tree -- without replacing what opening does
 ---@field core            "smart"|"filegrep"|nil  smart: which per-keystroke query core feeds the live picker (default "smart")
 ---@field find            Pickers.FindOpts|nil   pick_files: full flags (ignored when find_command is set). live_grep: only `.exclude` is honoured (hidden/no_ignore/follow are hardcoded there already)
+---@field on_pick         (fun(items: Pickers.Picked[]))|nil  pick_files/live_grep/smart: REPLACES the engine's default action; gets the marked entries, else the one under the cursor. Used by the `lib.nvim.pick` provider.
+---@field on_cancel       fun()|nil   With `on_pick`: the list was dismissed without a choice. Called once.
+
+---One chosen file or grep hit of `on_pick`.
+---@class Pickers.Picked
+---@field file string  Absolute, normalised path.
+---@field lnum integer|nil
+---@field col integer|nil  1-based.
+---@field text string|nil  The matched line.
 
 -- ###########################################################################
 -- pick_item
@@ -69,6 +78,9 @@
 ---@field query string?                  What is typed in the prompt when the list opens.
 ---@field multi boolean?                 `<CR>` reports every marked row (`env.items`), not only the one under the cursor. Marking itself is the engine's own (`<Tab>`).
 ---@field keys Pickers.ItemKey[]?        Keys of this call. The engine closes the list, then calls `run`.
+---@field on_cancel fun()?               The list was dismissed without a choice. Called once, never after `on_select` or a key.
+---@field on_open fun(close: fun())?     Gets a function that closes this list silently (neither `on_select` nor `on_cancel`).
+---@field cursor integer?                Open with the cursor on this row.
 
 ---One key of a `pick_item` call.
 ---@class Pickers.ItemKey

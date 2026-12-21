@@ -65,6 +65,12 @@ return {
     docs = "docs/FEATURES/KEYS.md",
   },
   {
+    id = "pickers.provider",
+    title = "pickers.nvim answers lib.nvim.pick: a chosen row, and a dismissal, both reported once",
+    docs = "docs/FEATURES/PICK_PROVIDER.md",
+    perf = "skip:starts no process of its own (the engine's picker)",
+  },
+  {
     id = "pickers.mouse",
     title = "The mouse in a snacks picker: a right click on a row or the preview opens a context menu, a double click in the preview jumps",
     surface = { "config:preview_mouse" },

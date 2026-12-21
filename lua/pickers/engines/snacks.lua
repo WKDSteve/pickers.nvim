@@ -103,6 +103,54 @@ local function confirm_with(on_select)
   end
 end
 
+---`confirm` that reports the marked rows (else the current one) to `on_pick`
+---instead of opening them.
+---@internal
+---@param outcome Pickers.Outcome
+---@param on_pick fun(items: Pickers.Picked[])
+---@return fun(picker: table)
+local function pick_confirm(outcome, on_pick)
+  return function(picker)
+    local util = require("snacks.picker.util")
+    local out = {}
+    for _, it in ipairs(picker:selected({ fallback = true })) do
+      local path = util.path(it)
+      if path then
+        out[#out + 1] = {
+          file = vim.fs.normalize(path),
+          lnum = it.pos and it.pos[1] or nil,
+          col = it.pos and (it.pos[2] + 1) or nil,
+          text = it.line,
+        }
+      end
+    end
+    if #out == 0 then return end
+    outcome.take()
+    picker:close()
+    vim.schedule(function()
+      on_pick(out)
+    end)
+  end
+end
+
+---The `confirm`/`on_close` pair of a call with `on_pick`; otherwise the given
+---`confirm` and `on_close` untouched.
+---@internal
+---@param opts Pickers.EngineOpts
+---@param confirm function|nil
+---@param on_close function|nil
+---@return function|nil confirm
+---@return function|nil on_close
+local function outcome_hooks(opts, confirm, on_close)
+  if type(opts.on_pick) ~= "function" then return confirm, on_close end
+  local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+  return pick_confirm(outcome, opts.on_pick),
+    function(...)
+      if on_close then on_close(...) end
+      outcome.closed()
+    end
+end
+
 -- ── Public engine interface ───────────────────────────────────────────────────
 
 ---@return boolean
@@ -146,6 +194,8 @@ function M.pick_files(opts)
   -- Custom find command (system source) — bypass the "files" source's own
   -- cmd-selection entirely via a custom finder, same proc() builder snacks'
   -- own files.lua uses internally.
+  local confirm, on_close = outcome_hooks(opts, confirm_with(opts.on_select), nil)
+
   if opts.find_command then
     safe_call(Picker.pick, {
       source = "files",
@@ -153,7 +203,8 @@ function M.pick_files(opts)
       pattern = initial_text(opts.query),
       filter = query_filter(opts.transform_query),
       preview = preview_fn(),
-      confirm = confirm_with(opts.on_select),
+      confirm = confirm,
+      on_close = on_close,
       finder = function(_, ctx)
         return require("snacks.picker.source.proc").proc(
           ctx:opts({
@@ -182,7 +233,8 @@ function M.pick_files(opts)
     follow = f.follow,
     exclude = f.exclude,
     preview = preview_fn(),
-    confirm = confirm_with(opts.on_select),
+    confirm = confirm,
+    on_close = on_close,
   }
 
   if #opts.roots > 1 then
@@ -213,6 +265,7 @@ function M.live_grep(opts)
   vim.list_extend(args, extra)
 
   local call_opts = { title = titled(opts.prompt), args = args, search = initial_text(opts.query) }
+  call_opts.confirm, call_opts.on_close = outcome_hooks(opts, nil, nil)
   if #opts.roots > 1 then
     call_opts.dirs = opts.roots
   else
@@ -246,6 +299,10 @@ function M.smart(opts)
     find = opts.find,
     additional_args = opts.additional_args,
   })
+
+  local confirm, on_close = outcome_hooks(opts, nil, function()
+    live:cancel()
+  end)
 
   safe_call(Picker.pick, {
     -- Not snacks' own `smart` source: it would bring its frecency (a sqlite database, on Windows a synchronous
@@ -287,9 +344,8 @@ function M.smart(opts)
         end
       end
     end,
-    on_close = function()
-      live:cancel()
-    end,
+    confirm = confirm,
+    on_close = on_close,
   })
 end
 
@@ -365,6 +421,18 @@ function M.pick_item(opts)
     }
   end
 
+  local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+  if opts.on_cancel or opts.on_open or opts.cursor then
+    snacks_opts = snacks_opts or {}
+    -- an empty list must still open, or nothing would ever report it closed
+    snacks_opts.show_empty = true
+    if opts.cursor then
+      snacks_opts.on_show = function(picker)
+        picker.list:view(opts.cursor)
+      end
+    end
+  end
+
   -- The extras of `pickers.items`: what was typed before, keys of the call, and
   -- `<CR>` on several marked rows. Callers that pass none of them get exactly
   -- the options above.
@@ -400,6 +468,7 @@ function M.pick_item(opts)
       local name = "pickers_item_key_" .. i
       snacks_opts.actions[name] = function(picker)
         local env = env_of(picker)
+        outcome.take()
         picker:close()
         -- after the close has settled, as `select` does for its own choice
         vim.schedule(function()
@@ -422,6 +491,7 @@ function M.pick_item(opts)
       -- and calls back with nil, which is ignored below.
       snacks_opts.actions.confirm = function(picker)
         local env = env_of(picker)
+        if env.items[1] ~= nil then outcome.take() end
         picker:close()
         vim.schedule(function()
           if env.items[1] ~= nil then opts.on_select(env.items[1], env) end
@@ -430,7 +500,7 @@ function M.pick_item(opts)
     end
   end
 
-  Picker.select(opts.items, {
+  local picker = Picker.select(opts.items, {
     prompt = opts.prompt,
     format_item = function(item)
       return (type(item) == "table") and item.text or tostring(item)
@@ -441,8 +511,19 @@ function M.pick_item(opts)
     -- merge would replace it rather than wrap it.
     snacks = snacks_opts,
   }, function(item)
-    if item then opts.on_select(item) end
+    if item then
+      outcome.take()
+      opts.on_select(item)
+    else
+      outcome.closed()
+    end
   end)
+  if opts.on_open then
+    opts.on_open(function()
+      outcome.take()
+      if picker then picker:close() end
+    end)
+  end
 end
 
 ---Open a directory picker. Snacks has no native dir source (neither do

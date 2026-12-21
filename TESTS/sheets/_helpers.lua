@@ -215,6 +215,14 @@ end
 ---worked out per row, the key <M-s> that says which rows it got and what was typed and opens the list again,
 ---and <CR> that says which rows it got. `_G.opened` counts how often the list was opened.
 ---@param name string
+---`lib.nvim.pick` with pickers.nvim as its provider on the engine `name`.
+---@param name string
+function _G.provider_setup(name)
+  if name == "snacks" then require("snacks").setup({ picker = { enabled = true } }) end
+  require("pickers.config").apply({ engine = name, deps_popup = false })
+  assert(require("pickers.pick_provider").register(), "lib.nvim.pick is not there")
+end
+
 function _G.open_list(name)
   if name == "snacks" then require("snacks").setup({ picker = { enabled = true } }) end
   _G.opened = 0

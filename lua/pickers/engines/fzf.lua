@@ -189,6 +189,42 @@ local function default_action_with(on_select, root)
   end
 end
 
+---With `on_pick`: the default action reports the accepted lines instead of
+---opening them, and a close without one reports `on_cancel`.
+---@internal
+---@param opts Pickers.EngineOpts
+---@param call table  fzf-lua call options
+---@param root string|nil  # Root a relative entry is against.
+---@return table call
+local function with_on_pick(opts, call, root)
+  if type(opts.on_pick) ~= "function" then return call end
+  local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+  call.actions = call.actions or {}
+  call.actions["default"] = function(selected, o)
+    local ok, fzf_path = pcall(require, "fzf-lua.path")
+    local report = require("pickers.engines.report")
+    local out = {}
+    for _, line in ipairs(ok and selected or {}) do
+      local entry = fzf_path.entry_to_file(line, o)
+      if entry and type(entry.path) == "string" and entry.path ~= "" then
+        out[#out + 1] = {
+          file = report.absolute(entry.path, (o and o.cwd) or root),
+          lnum = (entry.line or 0) > 0 and entry.line or nil,
+          col = (entry.col or 0) > 0 and entry.col or nil,
+          text = line:match(":%d+:%d+:(.*)$"),
+        }
+      end
+    end
+    if #out == 0 then return end
+    outcome.take()
+    vim.schedule(function()
+      opts.on_pick(out)
+    end)
+  end
+  call.winopts = vim.tbl_extend("force", call.winopts or {}, { on_close = outcome.closed })
+  return call
+end
+
 ---@param opts Pickers.EngineOpts
 function M.pick_files(opts)
   local ok, fzf = pcall(require, "fzf-lua")
@@ -206,6 +242,9 @@ function M.pick_files(opts)
   }
   local on_pick = default_action_with(opts.on_select, opts.roots[1])
   if on_pick then base.actions = { ["default"] = on_pick } end
+
+  -- `on_pick` takes the default action over
+  with_on_pick(opts, base, opts.roots[1])
 
   -- Custom find command (system source: pre-built fd argv)
   if opts.find_command then
@@ -266,15 +305,18 @@ function M.live_grep(opts)
   -- to a handful of files rather than a tree. Paths are made relative to the
   -- cwd by fzf-lua itself, and an absolute path outside it survives unchanged
   -- (`path.relative_to` falls back to its input).
-  safe_call(fzf.live_grep, {
-    search_paths = opts.roots,
-    prompt = opts.prompt,
-    rg_opts = table.concat(rg_opts_list, " "),
-    query = opts.query,
-    winopts = { on_create = setup_double_esc },
-    fzf_opts = vim.tbl_extend("force", history_fzf_opts("grep") or {}, cheatsheet_header()),
-    path_shorten = path_shorten_opt(),
-  })
+  safe_call(
+    fzf.live_grep,
+    with_on_pick(opts, {
+      search_paths = opts.roots,
+      prompt = opts.prompt,
+      rg_opts = table.concat(rg_opts_list, " "),
+      query = opts.query,
+      winopts = { on_create = setup_double_esc },
+      fzf_opts = vim.tbl_extend("force", history_fzf_opts("grep") or {}, cheatsheet_header()),
+      path_shorten = path_shorten_opt(),
+    }, nil)
+  )
 end
 
 ---Combined grep + find-files picker (the `smart` action).
@@ -347,27 +389,66 @@ function M.smart(opts)
     end
   end
 
-  fzf.fzf_live(contents, {
-    prompt = opts.prompt or "Smart> ",
-    query = opts.query,
-    cwd = root,
-    is_live = true,
-    multiprocess = false,
-    previewer = "builtin",
-    file_icons = false,
-    git_icons = false,
-    color_icons = false,
-    fzf_opts = vim.tbl_extend(
-      "force",
-      { ["--no-sort"] = true },
-      history_fzf_opts("grep") or {},
-      cheatsheet_header()
-    ),
-    winopts = { on_create = setup_double_esc },
-    actions = {
-      ["default"] = actions.file_edit_or_qf,
-    },
-  })
+  fzf.fzf_live(
+    contents,
+    with_on_pick(opts, {
+      prompt = opts.prompt or "Smart> ",
+      query = opts.query,
+      cwd = root,
+      is_live = true,
+      multiprocess = false,
+      previewer = "builtin",
+      file_icons = false,
+      git_icons = false,
+      color_icons = false,
+      fzf_opts = vim.tbl_extend(
+        "force",
+        { ["--no-sort"] = true },
+        history_fzf_opts("grep") or {},
+        cheatsheet_header()
+      ),
+      winopts = { on_create = setup_double_esc },
+      actions = {
+        ["default"] = actions.file_edit_or_qf,
+      },
+    }, root)
+  )
+end
+
+---`on_cancel`, `on_open` and `cursor` of a `pick_item` call. Without any of
+---them `exec_opts` comes back untouched.
+---@internal
+---@param opts Pickers.PickItemOpts
+---@param exec_opts table
+---@return table exec_opts
+local function with_outcome(opts, exec_opts)
+  if not (opts.on_cancel or opts.on_open or opts.cursor) then return exec_opts end
+  local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+  -- an action that ends the list takes the outcome; the preview toggle (a table) does not end it
+  for name, action in pairs(exec_opts.actions or {}) do
+    if type(action) == "function" then
+      exec_opts.actions[name] = function(selected, o)
+        if selected and selected[1] then outcome.take() end
+        return action(selected, o)
+      end
+    end
+  end
+  local winopts = exec_opts.winopts or {}
+  local on_create = winopts.on_create
+  winopts.on_close = outcome.closed
+  if opts.on_open then
+    winopts.on_create = function(...)
+      local win = vim.api.nvim_get_current_win()
+      opts.on_open(function()
+        outcome.take()
+        pcall(vim.api.nvim_win_close, win, true)
+      end)
+      if on_create then return on_create(...) end
+    end
+  end
+  exec_opts.winopts = winopts
+  if opts.cursor then exec_opts.keymap = { fzf = { load = ("pos(%d)"):format(opts.cursor) } } end
+  return exec_opts
 end
 
 ---The extras of `pickers.items` on one `fzf_exec` call of `pick_item`: what was
@@ -387,7 +468,7 @@ end
 local function with_extras(opts, lines, exec_opts)
   local keys = opts.keys or {}
   if opts.query and opts.query ~= "" then exec_opts.query = opts.query end
-  if not opts.multi and #keys == 0 then return exec_opts end
+  if not opts.multi and #keys == 0 then return with_outcome(opts, exec_opts) end
 
   local pos = {}
   for i, line in ipairs(lines) do
@@ -425,7 +506,7 @@ local function with_extras(opts, lines, exec_opts)
       key.run(env_of(selected, o))
     end
   end
-  return exec_opts
+  return with_outcome(opts, exec_opts)
 end
 
 ---Pick one item from a list (used by repos / collection sources, and by
@@ -531,10 +612,23 @@ function M.pick_item(opts)
     -- entry that was in `items` (PRIN-25: narrow the input before the
     -- foreign-API call, same as the has_preview branch below already does).
     local lines, by_line = {}, {}
+    local seen, equal = {}, false
     for i, it in ipairs(opts.items) do
       local text = (type(it) == "table") and it.text or it
       lines[i] = text
-      by_line[text] = it
+      equal = equal or seen[text] ~= nil
+      seen[text] = true
+    end
+    -- equal texts would fold into one line: then every line carries its index as a hidden field
+    local hidden_index = {}
+    if equal then
+      for i, text in ipairs(lines) do
+        lines[i] = text .. "\t" .. i
+      end
+      hidden_index = { ["--delimiter"] = "\\t", ["--with-nth"] = "1" }
+    end
+    for i, line in ipairs(lines) do
+      by_line[line] = opts.items[i]
     end
 
     fzf.fzf_exec(
@@ -544,6 +638,7 @@ function M.pick_item(opts)
         fzf_opts = vim.tbl_extend(
           "force",
           { ["--no-multi"] = true },
+          hidden_index,
           history_fzf_opts("item") or {},
           cheatsheet_header()
         ),

@@ -1,0 +1,400 @@
+---@diagnostic disable: need-check-nil
+-- pickers.nvim -- the provider of `lib.nvim.pick` (pickers.pick_provider): what each
+-- call hands the engine and what it reports back, on a recording engine; plus the
+-- fzf-lua adapter's extras on a stand-in (no framework, no network, no real picker;
+-- the real engines are exercised by TESTS/sheets/pickers-provider-*.sheet.lua).
+--
+-- Run:
+--   nvim -l TESTS/pick_provider_spec.lua
+
+local this = debug.getinfo(1, "S").source:sub(2)
+local root = vim.fn.fnamemodify(vim.fn.fnamemodify(this, ":p:h"), ":h")
+vim.opt.runtimepath:append(root)
+
+local lib = vim.fn.fnamemodify(root, ":h") .. "/lib.nvim"
+if vim.env.LIB_NVIM_PATH and vim.fn.isdirectory(vim.env.LIB_NVIM_PATH) == 1 then
+  lib = vim.env.LIB_NVIM_PATH
+elseif vim.env.REPOS_DIR and vim.fn.isdirectory(vim.env.REPOS_DIR .. "/lib.nvim") == 1 then
+  lib = vim.env.REPOS_DIR .. "/lib.nvim"
+end
+if vim.fn.isdirectory(lib) == 1 then vim.opt.runtimepath:append(lib) end
+
+local passed, failed = 0, 0
+local function check(name, cond, detail)
+  if cond then
+    passed = passed + 1
+    print("  ok   " .. name)
+  else
+    failed = failed + 1
+    print("  FAIL " .. name .. (detail and ("  -> " .. tostring(detail)) or ""))
+  end
+end
+
+local function pump()
+  vim.wait(20, function()
+    return false
+  end)
+end
+
+local real_notify = vim.notify
+---@diagnostic disable-next-line: duplicate-set-field
+vim.notify = function() end
+
+-- ── the recording engine ─────────────────────────────────────────────────────
+local calls, closed_lists = {}, 0
+local engine = {}
+for _, method in ipairs({ "pick_files", "live_grep", "smart" }) do
+  engine[method] = function(opts)
+    calls[#calls + 1] = { method = method, opts = opts }
+  end
+end
+function engine.pick_item(opts)
+  calls[#calls + 1] = { method = "pick_item", opts = opts }
+  if opts.on_open then opts.on_open(function()
+    closed_lists = closed_lists + 1
+  end) end
+end
+
+local engines = require("pickers.engines")
+local real_probe = engines.probe
+local have_engine = true
+engines.probe = function()
+  if not have_engine then return nil, nil end
+  return engine, "telescope"
+end
+engines.ensure_mouse = function() end
+
+local function last()
+  return calls[#calls]
+end
+
+local pick = require("lib.nvim.pick")
+local provider = require("pickers.pick_provider")
+check("register signs in", provider.register() == true)
+check("the name is pickers", pick.available() == "pickers", pick.available())
+check("register twice keeps one provider", provider.register() and pick.available() == "pickers")
+
+-- ── select ──────────────────────────────────────────────────────────────────
+do
+  local got = {}
+  local items = { "aa", "bb", "aa" }
+  pick.select(items, {
+    prompt = "P",
+    format_item = function(v)
+      return "row " .. v .. "\n2"
+    end,
+  }, function(item, idx)
+    got[#got + 1] = { item, idx }
+  end)
+  local opts = last().opts
+  check("select asks pick_item with the prompt", opts.prompt == "P" and #opts.items == 3)
+  check("a row is one line", opts.items[1].text == "row aa 2", opts.items[1].text)
+  opts.on_select(opts.items[3])
+  check(
+    "the third of two equal texts is reported with index 3",
+    got[1][1] == "aa" and got[1][2] == 3
+  )
+  opts.on_select(opts.items[1])
+  opts.on_cancel()
+  check("on_choice once only", #got == 1)
+end
+
+do
+  local got = {}
+  pick.select({ "x" }, {}, function(item, idx)
+    got[#got + 1] = { item, idx }
+  end)
+  last().opts.on_cancel()
+  check("a dismissed select is (nil, nil)", #got == 1 and got[1][1] == nil and got[1][2] == nil)
+  local n = #calls
+  local empty = {}
+  pick.select({}, {}, function(item)
+    empty[#empty + 1] = item == nil
+  end)
+  pump()
+  check("an empty select answers nil without a list", empty[1] == true and #calls == n)
+end
+
+-- ── files / grep / smart ────────────────────────────────────────────────────
+do
+  local chosen, cancelled = {}, 0
+  local opts = {
+    roots = { root },
+    query = "ini",
+    hidden = true,
+    on_select = function(item, sel)
+      chosen[#chosen + 1] = { item, sel }
+    end,
+    on_cancel = function()
+      cancelled = cancelled + 1
+    end,
+  }
+  pick.files(opts)
+  local call = last()
+  check("files goes to pick_files", call.method == "pick_files")
+  check(
+    "root, query and hidden are passed",
+    call.opts.roots[1] == vim.fs.normalize(root)
+      and call.opts.query == "ini"
+      and call.opts.find.hidden == true
+  )
+  call.opts.on_pick({ { file = "a" }, { file = "b" } })
+  check(
+    "on_select gets the first file and every picked one",
+    #chosen == 1
+      and chosen[1][1].file == "a"
+      and #chosen[1][2].items == 2
+      and #chosen[1][2].marked == 2
+  )
+  call.opts.on_cancel()
+  check("no cancel after a choice", cancelled == 0)
+
+  pick.grep({
+    roots = { root },
+    query = "q",
+    glob = "*.lua",
+    on_cancel = function()
+      cancelled = cancelled + 1
+    end,
+  })
+  call = last()
+  check(
+    "grep goes to live_grep with the glob for rg",
+    call.method == "live_grep" and vim.deep_equal(call.opts.additional_args, { "--glob", "*.lua" })
+  )
+  call.opts.on_cancel()
+  check("a dismissed grep reports on_cancel", cancelled == 1)
+
+  pick.smart({ roots = { root } })
+  check("smart goes to smart", last().method == "smart")
+
+  if vim.fn.executable("fd") == 1 or vim.fn.executable("fdfind") == 1 then
+    pick.files({ roots = { root }, glob = "lua/*.lua" })
+    local cmd = last().opts.find_command
+    check(
+      "a glob with a path becomes a full-path fd glob",
+      cmd and vim.tbl_contains(cmd, "--full-path") and vim.tbl_contains(cmd, "**/lua/*.lua"),
+      vim.inspect(cmd)
+    )
+  end
+end
+
+-- ── list ────────────────────────────────────────────────────────────────────
+do
+  local ran, selected, cancelled = {}, {}, 0
+  local handle
+  local n = #calls
+  handle = pick.list({
+    title = "Tasks",
+    items = { { id = 1, t = "one" }, { id = 2, t = "two" } },
+    key = function(v)
+      return v.id
+    end,
+    text = function(v)
+      return v.t
+    end,
+    cursor_key = 2,
+    query = "q",
+    actions = {
+      mark = {
+        key = "<M-d>",
+        close = false,
+        fn = function(sel)
+          ran[#ran + 1] = sel.current.id
+        end,
+      },
+      quit = {
+        key = "<M-q>",
+        fn = function(sel)
+          ran[#ran + 1] = "quit " .. sel.current.id
+        end,
+      },
+    },
+    on_select = function(item)
+      selected[#selected + 1] = item.id
+    end,
+    on_cancel = function()
+      cancelled = cancelled + 1
+    end,
+  })
+  check("list opens one pick_item", #calls == n + 1 and handle ~= nil)
+  local opts = last().opts
+  check(
+    "the rows carry the text, the cursor is on the cursor_key",
+    opts.items[2].text == "two" and opts.cursor == 2
+  )
+  check("marks and the query are on", opts.multi == true and opts.query == "q")
+
+  local keys = {}
+  for _, k in ipairs(opts.keys) do
+    keys[k.key] = k.run
+  end
+  keys["<M-d>"]({ items = { opts.items[1] }, query = "typed" })
+  check("an action with close=false gets the item", ran[1] == 1)
+  local again = last().opts
+  check(
+    "and the list opens again with the query and the cursor",
+    again ~= opts and again.query == "typed" and again.cursor == 1
+  )
+
+  n = #calls
+  handle.set_items({ { id = 3, t = "three" } })
+  pump()
+  check("set_items reopens with the new rows", #calls == n + 1 and #last().opts.items == 1)
+  check("the replaced list was closed silently", closed_lists >= 1)
+  again.on_cancel()
+  check("a replaced list's cancel is ignored", cancelled == 0)
+
+  keys = {}
+  for _, k in ipairs(last().opts.keys) do
+    keys[k.key] = k.run
+  end
+  keys["<M-q>"]({ items = { last().opts.items[1] }, query = "" })
+  check(
+    "a closing action runs, with neither end reported",
+    ran[#ran] == "quit 3" and #selected == 0 and cancelled == 0
+  )
+  check("the handle is closed", handle.is_closed())
+end
+
+do
+  local cancelled = 0
+  local h = pick.list({
+    items = { "a" },
+    on_cancel = function()
+      cancelled = cancelled + 1
+    end,
+  })
+  last().opts.on_cancel()
+  check("a dismissed list reports on_cancel", cancelled == 1 and h.is_closed())
+  last().opts.on_cancel()
+  check("once", cancelled == 1)
+end
+
+do
+  local n = #calls
+  local emit_later
+  local h = pick.list({
+    items = function(emit)
+      emit({ "a" })
+      emit_later = emit
+    end,
+  })
+  check("a producer is collected before the list opens", #calls == n)
+  emit_later({ "b" }, true)
+  check("and opens on the last batch", #calls == n + 1 and #last().opts.items == 2)
+  h.close()
+  check("handle.close closes the engine's list", closed_lists >= 2)
+end
+
+do
+  local n = #calls
+  local h = pick.list({ items = { "a" }, actions = { p = { key = "p", fn = function() end } } })
+  check("a plain letter key leaves the list to the fallback", #calls == n and h ~= nil)
+  h.close()
+end
+
+-- ── builtin / available ─────────────────────────────────────────────────────
+do
+  local ran = {}
+  local builtins = require("pickers.builtins")
+  local real_run = builtins.run
+  builtins.run = function(name, call)
+    ran[#ran + 1] = { name, call }
+  end
+  check("a builtin the engine has runs", pick.builtin("marks") == true and ran[1][1] == "marks")
+  pick.builtin("lsp_references", { query = "abc" })
+  check("the query goes in the engine's own option", ran[2][2].default_text == "abc")
+  local n = #ran
+  check(
+    "on_confirm of another builtin is not served",
+    pick.builtin("marks", { on_confirm = function() end }) == false
+  )
+  check("nor run", #ran == n)
+  check(
+    "git_branches takes on_confirm",
+    pick.builtin("git_branches", { on_confirm = function() end }) == true
+  )
+  check("by replacing the default action", type(ran[#ran][2].attach_mappings) == "function")
+  check("available names a builtin the engine lacks", pick.available("builtin:git_diff") == false)
+  check("and one it has", pick.available("builtin:git_branches") == true)
+  builtins.run = real_run
+end
+
+-- ── no engine ───────────────────────────────────────────────────────────────
+do
+  have_engine = false
+  local n = #calls
+  local got = 0
+  pick.select({ "a" }, {}, function()
+    got = got + 1
+  end)
+  pump()
+  check("without an engine the fallback answers", #calls == n and pick.available("files") == true)
+  check(
+    "available is false for the provider's part only",
+    provider.provider.available("files") == false
+  )
+  have_engine = true
+  pcall(vim.cmd, "stopinsert")
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_get_config(w).relative ~= "" then pcall(vim.api.nvim_win_close, w, true) end
+  end
+end
+
+-- ── fzf-lua: dismissal, equal texts ─────────────────────────────────────────
+do
+  engines.probe = real_probe
+  package.loaded["fzf-lua"] = {
+    fzf_exec = function(lines, o)
+      _G.fzf_call = { lines = lines, opts = o }
+    end,
+  }
+  package.loaded["pickers.engines.fzf_version"] = {
+    install = function()
+      return false
+    end,
+  }
+  local fzf = require("pickers.engines.fzf")
+  local reported = {}
+  fzf.pick_item({
+    items = { "same", "same" },
+    prompt = "p",
+    cursor = 2,
+    on_select = function(item)
+      reported[#reported + 1] = item
+    end,
+    on_cancel = function()
+      reported[#reported + 1] = "cancel"
+    end,
+  })
+  local call = _G.fzf_call
+  check("equal texts get a hidden index", call.lines[1] ~= call.lines[2], vim.inspect(call.lines))
+  check("and only the text is shown", call.opts.fzf_opts["--with-nth"] == "1")
+  check("the cursor is set", call.opts.keymap.fzf.load == "pos(2)")
+  call.opts.winopts.on_close()
+  call.opts.actions["default"]({ call.lines[2] })
+  pump()
+  check(
+    "an action after the close is a choice, not a dismissal",
+    reported[1] == "same" and #reported == 1
+  )
+
+  reported = {}
+  fzf.pick_item({
+    items = { "a" },
+    prompt = "p",
+    on_select = function() end,
+    on_cancel = function()
+      reported[#reported + 1] = "cancel"
+    end,
+  })
+  _G.fzf_call.opts.winopts.on_close()
+  pump()
+  check("a close without an action is a dismissal", reported[1] == "cancel")
+end
+
+engines.probe = real_probe
+vim.notify = real_notify
+print(("\n%d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)

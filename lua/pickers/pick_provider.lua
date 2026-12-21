@@ -1,0 +1,536 @@
+---@module 'pickers.pick_provider'
+---@brief pickers.nvim as the provider of `lib.nvim.pick`: the calls of its consumers are answered by the configured engine.
+---@description
+--- `setup()` registers this module (`M.register`). `lib.nvim.pick` then asks it
+--- for `select`, `files`/`grep`/`smart`, `list` and `builtin`; every open call
+--- ends once, with `on_select`/`on_choice` or `on_cancel`, and identity is the
+--- item's position or its `key`, never its text.
+---
+--- What the engines cannot do, and what happens instead:
+---   * A list is not redrawn in place: `set_items`, `append`, `set_title` and an
+---     action with `close = false` close it and open it again, with the cursor on
+---     the same key. Marks are gone after that, and `marked_keys` cannot preselect.
+---   * A producer (`items = function(emit)`) is collected first; the list opens
+---     on `emit(batch, true)` (or `handle.done()`).
+---   * Highlights of `format` chunks are not drawn; the joined text is shown and
+---     matched.
+---   * A list with a key that is not a chord (a plain letter) is left to the
+---     fallback, which serves it.
+---   * `builtin` with `on_confirm` is served for `git_branches` only, without it
+---     the engine's own picker acts itself (and its dismissal is not reported).
+
+local engines = require("pickers.engines")
+
+local M = {}
+
+---The name this plugin registers under.
+M.NAME = "pickers"
+
+---The engine that answers, set up; raises without one (`lib.nvim.pick` then uses its fallback).
+---@return table mod
+---@return string name
+local function engine()
+  local mod, name = engines.probe()
+  if not mod or not name then error("no picker engine is installed") end
+  engines.ensure_mouse()
+  return mod, name
+end
+
+---One line of display text.
+---@param text any
+---@return string
+local function flat(text)
+  return (tostring(text):gsub("[\r\n\t]+", " "))
+end
+
+---@param items any[]
+---@param opts Lib.Pick.SelectOpts
+---@param on_choice fun(item: any|nil, idx: integer|nil)
+local function select(items, opts, on_choice)
+  if #items == 0 then
+    vim.schedule(function()
+      on_choice(nil, nil)
+    end)
+    return
+  end
+  local mod = engine()
+  local rows = {}
+  for i, value in ipairs(items) do
+    local text = opts.format_item and opts.format_item(value) or tostring(value)
+    rows[i] = { text = flat(text), idx = i }
+  end
+  mod.pick_item({
+    items = rows,
+    prompt = opts.prompt or "Select:",
+    cursor = opts.initial_index,
+    on_select = function(row)
+      on_choice(items[row.idx], row.idx)
+    end,
+    on_cancel = function()
+      on_choice(nil, nil)
+    end,
+  })
+end
+
+---@param picked Pickers.Picked[]
+---@return Lib.Pick.Selection
+local function selection_of_files(picked)
+  return { current = picked[1], marked = #picked > 1 and picked or {}, items = picked }
+end
+
+---What an engine call of `files`/`grep`/`smart` shares.
+---@param opts Lib.Pick.FilesOpts
+---@param prompt string
+---@return Pickers.EngineOpts
+local function find_opts(opts, prompt)
+  local roots = {}
+  for _, root in ipairs(opts.roots or {}) do
+    roots[#roots + 1] = vim.fs.normalize(root)
+  end
+  if #roots == 0 then roots = { vim.fs.normalize(vim.uv.cwd() or ".") } end
+  local find = vim.deepcopy(require("pickers.config").get().find or {})
+  if opts.hidden ~= nil then find.hidden = opts.hidden end
+  return {
+    roots = roots,
+    prompt = opts.prompt or prompt,
+    query = opts.query,
+    find = find,
+    on_pick = function(picked)
+      if opts.on_select then opts.on_select(picked[1], selection_of_files(picked)) end
+    end,
+    on_cancel = opts.on_cancel,
+  }
+end
+
+---The fd call that lists the files a glob names: like `lib.nvim.pick`'s own listing, a
+---glob without `/` matches the file name, one with `/` a path below the root.
+---@param glob string
+---@param roots string[]
+---@param hidden boolean|nil
+---@return string[]
+local function fd_glob_command(glob, roots, hidden)
+  local fd = vim.fn.executable("fd") == 1 and "fd"
+    or (vim.fn.executable("fdfind") == 1 and "fdfind")
+  if not fd then error("a glob needs fd") end
+  local argv = { fd, "--type", "f", "--color=never", "--exclude", ".git" }
+  if hidden then argv[#argv + 1] = "--hidden" end
+  if glob:find("/", 1, true) then
+    argv[#argv + 1] = "--full-path"
+    glob = "**/" .. glob
+  end
+  vim.list_extend(argv, { "--glob", glob })
+  vim.list_extend(argv, roots)
+  return argv
+end
+
+---@param opts Lib.Pick.FilesOpts
+local function files(opts)
+  local mod = engine()
+  local call = find_opts(opts, "Files")
+  if opts.glob and opts.glob ~= "" then
+    call.find_command = fd_glob_command(opts.glob, call.roots, call.find.hidden)
+  end
+  mod.pick_files(call)
+end
+
+---@param opts Lib.Pick.FilesOpts
+local function grep(opts)
+  local mod = engine()
+  local call = find_opts(opts, "Grep")
+  if opts.glob and opts.glob ~= "" then call.additional_args = { "--glob", opts.glob } end
+  mod.live_grep(call)
+end
+
+---@param opts Lib.Pick.FilesOpts
+local function smart(opts)
+  -- the smart core lists with fd's own flags only: a glob goes to the file picker
+  if opts.glob and opts.glob ~= "" then return files(opts) end
+  local mod = engine()
+  if type(mod.smart) ~= "function" then error("the engine has no smart picker") end
+  local call = find_opts(opts, "Smart")
+  require("pickers.smart.search").prefetch(call.roots, call.find)
+  mod.smart(call)
+end
+
+---@param item any
+---@param opts Lib.Pick.ListOpts
+---@return string
+local function display_of(item, opts)
+  if opts.format then
+    local chunks = opts.format(item)
+    if type(chunks) == "table" then
+      local parts = {}
+      for _, chunk in ipairs(chunks) do
+        parts[#parts + 1] = tostring(chunk[1] or "")
+      end
+      return flat(table.concat(parts))
+    end
+    return flat(chunks)
+  end
+  if opts.text then return flat(opts.text(item)) end
+  return flat(item)
+end
+
+---The preview of a row for the engine: the description `opts.preview` returns, or the
+---lines it drew into the surface itself.
+---@param opts Lib.Pick.ListOpts
+---@return (fun(row: table): Pickers.PreviewSpec|nil)|nil
+local function preview_of(opts)
+  if not opts.preview then return nil end
+  return function(row)
+    local drawn
+    local surface = {
+      set_lines = function(_, lines)
+        drawn = lines
+      end,
+    }
+    local ok, desc = pcall(opts.preview, row.value, surface)
+    if not ok then return nil end
+    if type(desc) == "table" then return desc end
+    if drawn then return { lines = drawn } end
+    return nil
+  end
+end
+
+---@param opts Lib.Pick.ListOpts
+---@return Lib.Pick.Handle|nil
+local function list(opts)
+  -- every engine binds chords in the prompt only: a plain letter would be typed
+  local names = {}
+  for name, action in pairs(opts.actions or {}) do
+    if type(action) == "table" and action.key and action.fn then
+      if not action.key:match("^<[^<>]+>$") then return nil end
+      names[#names + 1] = name
+    end
+  end
+  table.sort(names)
+  local mod = engine()
+
+  local items = type(opts.items) == "table" and vim.list_slice(opts.items) or {}
+  local title, query, cursor_key = opts.title, opts.query, opts.cursor_key
+  local open, closed, generation = false, false, 0
+  local streaming = type(opts.items) == "function"
+  local render_queued, stop_stream, closer = false, nil, nil
+  ---@diagnostic disable-next-line: missing-fields
+  local handle = {} ---@type Lib.Pick.Handle
+  local render
+
+  local function key_of(item)
+    if item == nil then return nil end
+    if opts.key then return opts.key(item) end
+    return item
+  end
+
+  local function stop()
+    if stop_stream then
+      pcall(stop_stream)
+      stop_stream = nil
+    end
+  end
+
+  ---Close the engine's list without any report.
+  local function drop()
+    local close = closer
+    closer, open = nil, false
+    generation = generation + 1
+    if close then pcall(close) end
+  end
+
+  local function finish_silently()
+    closed = true
+    stop()
+    drop()
+  end
+
+  ---The values behind the rows an engine reported, cut to one without marks.
+  ---@param env Pickers.ItemEnv|nil
+  local function values_of(env)
+    local out = {}
+    for _, row in ipairs(env and env.items or {}) do
+      out[#out + 1] = row.value
+    end
+    if opts.marks == false then out = { out[1] } end
+    return out
+  end
+
+  ---@param values any[]
+  local function selection(values)
+    return {
+      current = values[1],
+      marked = #values > 1 and values or {},
+      items = values,
+    }
+  end
+
+  ---@param action Lib.Pick.Action
+  ---@param env Pickers.ItemEnv
+  local function run_action(action, env)
+    local sel = selection(values_of(env))
+    open, closer = false, nil
+    query = env.query
+    cursor_key = key_of(sel.current) or cursor_key
+    if action.close == false then
+      action.fn(sel, handle)
+      if not closed and not render_queued and not open then render() end
+    else
+      closed = true
+      stop()
+      action.fn(sel, handle)
+    end
+  end
+
+  render = function()
+    render_queued = false
+    if closed then return end
+    drop()
+    local mine = generation
+    local rows, cursor = {}, nil
+    for i, item in ipairs(items) do
+      rows[i] = { text = display_of(item, opts), value = item }
+      if cursor == nil and cursor_key ~= nil and key_of(item) == cursor_key then cursor = i end
+    end
+    local keys = {}
+    for _, name in ipairs(names) do
+      local action = opts.actions[name]
+      keys[#keys + 1] = {
+        key = action.key,
+        desc = action.desc or name,
+        run = function(env)
+          if not closed and mine == generation then run_action(action, env) end
+        end,
+      }
+    end
+    open = true
+    mod.pick_item({
+      items = rows,
+      prompt = title or "Items",
+      query = query,
+      cursor = cursor,
+      multi = opts.marks ~= false,
+      preview = preview_of(opts),
+      keys = keys,
+      on_open = function(close)
+        if mine == generation then
+          closer = close
+        else
+          close()
+        end
+      end,
+      on_select = function(row, env)
+        if closed or mine ~= generation then return end
+        open, closer = false, nil
+        local values = values_of(env)
+        if #values == 0 then values = { row.value } end
+        if opts.selectable and opts.selectable(values[1]) == false then
+          cursor_key = key_of(values[1])
+          query = env and env.query or query
+          render()
+          return
+        end
+        closed = true
+        stop()
+        if opts.on_select then opts.on_select(values[1], selection(values)) end
+      end,
+      on_cancel = function()
+        if closed or mine ~= generation then return end
+        closed, open, closer = true, false, nil
+        stop()
+        if opts.on_cancel then opts.on_cancel() end
+      end,
+    })
+  end
+
+  ---Open (or open again) once the current event is over, however often asked.
+  local function queue_render()
+    if render_queued or closed then return end
+    render_queued = true
+    vim.schedule(function()
+      if render_queued then render() end
+    end)
+  end
+
+  function handle.set_items(new_items, o)
+    if closed then return end
+    items = vim.list_slice(new_items or {})
+    if o and o.cursor_key ~= nil then cursor_key = o.cursor_key end
+    if open then queue_render() end
+  end
+
+  function handle.append(batch)
+    if closed or type(batch) ~= "table" then return end
+    vim.list_extend(items, batch)
+    if open and #batch > 0 then queue_render() end
+  end
+
+  function handle.done()
+    if not closed and streaming then
+      streaming = false
+      render()
+    end
+  end
+
+  function handle.set_title(t)
+    title = t
+    if open then queue_render() end
+  end
+
+  function handle.refresh()
+    if open then queue_render() end
+  end
+
+  function handle.close()
+    if closed then return end
+    finish_silently()
+  end
+
+  function handle.is_closed()
+    return closed
+  end
+
+  if streaming then
+    local ok, got = pcall(opts.items, function(batch, last)
+      handle.append(batch)
+      if last then handle.done() end
+    end)
+    if not ok then
+      require("lib.nvim.notify")
+        .create("[pickers]")
+        .error("pick.list: the items producer failed: " .. tostring(got))
+      handle.done()
+    elseif type(got) == "function" then
+      if closed then
+        pcall(got)
+      else
+        stop_stream = got
+      end
+    end
+  else
+    render()
+  end
+  return handle
+end
+
+-- ── builtins ─────────────────────────────────────────────────────────────────
+
+---How `git_branches` of an engine reports the chosen branch name to `on_confirm`
+---instead of checking it out.
+---@type table<string, fun(on_confirm: fun(value: string, item: any), outcome: Pickers.Outcome): table>
+local BRANCH_HOOKS = {
+  snacks = function(on_confirm, outcome)
+    return {
+      confirm = function(picker, item)
+        local branch = item and (item.branch or item.commit)
+        if not branch then return end
+        outcome.take()
+        picker:close()
+        vim.schedule(function()
+          on_confirm(branch, item)
+        end)
+      end,
+      on_close = outcome.closed,
+    }
+  end,
+  telescope = function(on_confirm, outcome)
+    return {
+      attach_mappings = function(prompt_bufnr)
+        local actions = require("telescope.actions")
+        local state = require("telescope.actions.state")
+        vim.api.nvim_create_autocmd("BufWipeout", {
+          buffer = prompt_bufnr,
+          once = true,
+          callback = function()
+            outcome.closed()
+          end,
+        })
+        actions.select_default:replace(function()
+          local entry = state.get_selected_entry()
+          if not (entry and entry.value) then return end
+          outcome.take()
+          actions.close(prompt_bufnr)
+          on_confirm(entry.value, entry)
+        end)
+        return true
+      end,
+    }
+  end,
+  fzf = function(on_confirm, outcome)
+    return {
+      actions = {
+        ["enter"] = function(selected)
+          local line = selected and selected[1]
+          if line then line = line:gsub("\27%[[%d;]*m", "") end
+          -- "* branch", "  branch", "  remotes/origin/branch", "(HEAD detached at ...)"
+          local branch = line and line:match("^[%*+]*%s*%(?([^%s)]+)")
+          if not branch then return end
+          outcome.take()
+          on_confirm(branch, line)
+        end,
+      },
+      winopts = { on_close = outcome.closed },
+    }
+  end,
+}
+
+---The option an engine's picker takes the initial prompt text in.
+---@type table<string, string>
+local QUERY_OPT = { snacks = "pattern", telescope = "default_text", fzf = "query" }
+
+---@param name string
+---@param opts Lib.Pick.BuiltinOpts
+---@return boolean opened
+local function builtin(name, opts)
+  local builtins = require("pickers.builtins")
+  local entry = builtins.REGISTRY[name]
+  if not entry then return false end
+  local mod, engine_name = engines.probe()
+  if not mod or not engine_name or not entry[engine_name] then return false end
+
+  local call = {}
+  if name == "git_branches" and opts.on_confirm then
+    local hook = BRANCH_HOOKS[engine_name]
+    if not hook then return false end
+    local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+    call = hook(opts.on_confirm, outcome)
+  elseif opts.on_confirm then
+    -- an engine's own picker does not say what was chosen: the fallback serves it, if it can
+    return false
+  end
+  if opts.query and opts.query ~= "" then call[QUERY_OPT[engine_name]] = opts.query end
+  builtins.run(name, call, engine_name)
+  return true
+end
+
+---@param what string
+---@return boolean
+local function available(what)
+  local mod, engine_name = engines.probe()
+  if not mod then return false end
+  local name = what:match("^builtin:(.+)$")
+  if name then
+    local entry = require("pickers.builtins").REGISTRY[name]
+    return entry ~= nil and not not entry[engine_name]
+  end
+  return true
+end
+
+---@type Lib.Pick.Provider
+M.provider = {
+  select = select,
+  files = files,
+  grep = grep,
+  smart = smart,
+  list = list,
+  builtin = builtin,
+  available = available,
+}
+
+---Sign in as the provider of `lib.nvim.pick` (again: the earlier sign-in is replaced).
+---@return boolean registered  false with a lib.nvim that has no `pick` yet
+function M.register()
+  local ok, pick = pcall(require, "lib.nvim.pick")
+  if not ok or type(pick.register) ~= "function" then return false end
+  pick.register(M.NAME, M.provider)
+  return true
+end
+
+return M

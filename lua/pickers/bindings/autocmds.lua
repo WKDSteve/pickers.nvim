@@ -22,6 +22,7 @@ function M.register()
       if ok then
         local ok2, bindings = pcall(require, "pickers.bindings")
         if ok2 then bindings.setup(cfg_mod.get()) end
+        require("pickers.pick_provider").register()
       end
     end
   end

@@ -50,6 +50,9 @@ function M.setup(opts)
   local cfg = require("pickers.config").get()
   require("pickers.bindings").setup(cfg)
 
+  -- the consumers of `lib.nvim.pick` (diff.nvim, gitsuite.nvim ...) are answered by the engine
+  require("pickers.pick_provider").register()
+
   if cfg.smart.frecency and cfg.smart.frecency.enabled then
     require("pickers.smart.frecency").patch(cfg)
   end

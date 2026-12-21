@@ -16,6 +16,7 @@ same when the engine underneath changes.
 | **Tabs** | Named groups of `:Pickers` targets cycled from inside a picker with the query carried along (`tab_next`/`tab_prev`, opt-in) |
 | **Browse** | A directory browser on the engine's item picker, with new/rename/delete rows — and fzf-lua's `explorer` |
 | **Items** | `pickers.items`: a list of your own rows for other plugins, with keys that act on the marked rows, on every engine |
+| **lib.nvim.pick** | [`setup()` registers as its provider](PICK_PROVIDER.md): consumer plugins pick with the configured engine |
 | **GitHub** | Issues and pull requests on every engine: snacks natively, telescope and fzf-lua through the `gh` CLI |
 | **filetree.nvim** | `f` / `gr` on a tree node run through this plugin, and the picked file is revealed in the tree — opt-out on both ends |
 

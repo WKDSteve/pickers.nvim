@@ -110,6 +110,25 @@ function M.check()
     )
   end
 
+  -- ── lib.nvim.pick ─────────────────────────────────────────────────────────
+  vim.health.start("pickers.nvim — lib.nvim.pick provider")
+  local ok_pick, pick = pcall(require, "lib.nvim.pick")
+  if not ok_pick or type(pick.available) ~= "function" then
+    vim.health.info("this lib.nvim has no lib.nvim.pick: its consumers use their own fallback")
+  else
+    local ok_name, name = pcall(pick.available)
+    if ok_name and name == "pickers" then
+      vim.health.ok("pickers.nvim is registered as the provider of lib.nvim.pick")
+    else
+      vim.health.warn(
+        "pickers.nvim is not the provider of lib.nvim.pick (provider: "
+          .. tostring(ok_name and name or "unknown")
+          .. ")",
+        { "call require('pickers').setup()" }
+      )
+    end
+  end
+
   -- ── CLI tools ─────────────────────────────────────────────────────────────
   vim.health.start("pickers.nvim — CLI tools")
 
