@@ -1,7 +1,7 @@
 -- Feature pickers.items (TESTS/sheets/features.lua) on the real fzf-lua: the hand test
--- pickers.nvim/items-fzf-lua-marks-hand-test as a sheet. Without a UI fzf-lua draws no list (0/0), so the specs
--- pin what it does with marked rows on a stand-in only; the child of a sheet has a UI attached, and fzf runs in
--- its terminal for real. The list shows its three rows, `al` narrows it to two, <Tab> marks both, <M-s> acts on
+-- of the marks (abnahme-runde-pickers-nvim-im-echten-editor) as a sheet. Without a UI fzf-lua draws no list (0/0),
+-- so the specs pin what it does with marked rows on a stand-in only; the child of a sheet has a UI attached, and
+-- fzf runs in its terminal for real. The list shows its three rows, `al` narrows it to two, <Tab> marks both, <M-s> acts on
 -- the marked rows in the order of the list and the list comes back with `al` still typed; <CR> on marked rows
 -- hands both over.
 -- Needs fzf-lua (.deps/, beside this repository, or the lazy.nvim directory of the real editor) and the program
@@ -10,7 +10,7 @@ return {
   id = "pickers.items-fzf-lua",
   feature = "pickers.items",
   title = "pickers.items on fzf-lua: the list shows, two rows are marked, a key acts on them, the query stays",
-  task = "pickers.nvim/items-fzf-lua-marks-hand-test",
+  task = "pickers.nvim/abnahme-runde-pickers-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 24, cols = 100 } },
   requires = {
