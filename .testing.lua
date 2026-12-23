@@ -54,6 +54,8 @@ return {
   -- that takes longer than the default 10 s.
   timeouts = { case_ms = 60000, file_ms = 300000 },
   ci = {
+    -- the sheet pickers-ocr-image reads an images.nvim checkout below $REPOS_DIR (a reported skip without one)
+    reads = { "images.nvim" },
     -- The GitHub workflow, generated: `testing init --workflow=public --force` writes .github/workflows/ci.yml from
     -- this (testing.nvim docs/WORKFLOW-CI.md); the step workflow-in-sync keeps the two together.
     workflow = {
