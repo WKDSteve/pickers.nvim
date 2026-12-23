@@ -844,6 +844,17 @@ do
   })
 end
 
+-- ── pickers.keys — tab_next / tab_prev: opt-in, listed in DEFAULTS.lua ──────
+do
+  local config = require("pickers.config")
+  local keys = require("pickers.keys")
+
+  local cfg0 = config.get()
+  check("keys: default tab_next is false (stated in DEFAULTS.lua)", cfg0.keys.tab_next == false)
+  check("keys: default tab_prev is false (stated in DEFAULTS.lua)", cfg0.keys.tab_prev == false)
+  check("keys.resolve: default tab_next unbound", #keys.resolve(cfg0).tab_next.lhs == 0)
+end
+
 -- ── pickers.keys — preview_toggle: opt-in, telescope-only ───────────────────
 do
   local config = require("pickers.config")

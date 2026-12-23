@@ -212,6 +212,10 @@ local M = {
     -- text in a scratch split; closes the picker. Does something only for an image, with images.nvim and
     -- tesseract there.
     ocr_image = { "<M-u>", "<leader>io" },
+    -- Opt-in, false (unbound) by default: cycle the targets of a tab group (pickers.tabs) from inside a picker,
+    -- next / previous. Bind one or both to a key to use them.
+    tab_next = false,
+    tab_prev = false,
   },
 
   -- Native picker-history file(s) under stdpath("data")/pickers.nvim/history.
