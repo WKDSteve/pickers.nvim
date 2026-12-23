@@ -14,7 +14,7 @@
 ---   is injected via winopts.on_create BEFORE fzf reads stdin, so Neovim
 ---   intercepts the key first:
 ---     1st <Esc>  (t-mode)  →  <C-\><C-n>  →  Normal mode of the fzf buffer
----     2nd <Esc>  (n-mode)  →  nvim_win_close  →  fzf process exits
+---     2nd <Esc>  (n-mode)  →  <C-c> to fzf  →  fzf aborts, fzf-lua closes the window
 
 local notify = require("lib.nvim.notify").create("[pickers.engines.fzf]")
 
@@ -22,10 +22,17 @@ local M = {}
 
 -- ── Double-escape helper ─────────────────────────────────────────────────────
 
+---How long fzf gets to abort before its window is closed regardless.
+---@internal
+local ABORT_WAIT_MS = 500
+
 ---Injected into winopts.on_create for every fzf-lua call.
 ---Sets buffer-local t-mode and n-mode <Esc> keymaps on the fzf terminal buffer
 ---so that the first <Esc> goes to Normal mode (without aborting fzf) and the
----second <Esc> closes the window (killing the fzf process via stdin close).
+---second <Esc> aborts fzf, which closes the picker the way fzf-lua expects.
+---
+---The abort goes to fzf itself (<C-c>, its own key for it): closing the window under it left fzf-lua believing
+---the picker was still open, and the next one then stayed on the screen after an action had run.
 ---@internal
 local function setup_double_esc()
   local buf = vim.api.nvim_get_current_buf()
@@ -37,10 +44,17 @@ local function setup_double_esc()
     nowait = true,
   })
 
-  -- n-mode: second <Esc> closes the floating window; fzf exits on stdin close
+  -- n-mode: second <Esc> → fzf aborts and fzf-lua cleans up after it
   vim.keymap.set("n", "<Esc>", function()
-    local ok, err = pcall(vim.api.nvim_win_close, 0, true)
-    if not ok then notify.debug("win_close error (already closed?): " .. tostring(err)) end
+    local win = vim.api.nvim_get_current_win()
+    local job = vim.b[buf].terminal_job_id
+    local sent = job and pcall(vim.api.nvim_chan_send, job, "\3")
+    -- fzf did not answer (ctrl-c bound to something else, no job): the window goes all the same
+    vim.defer_fn(function()
+      if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= buf then return end
+      local ok, err = pcall(vim.api.nvim_win_close, win, true)
+      if not ok then notify.debug("win_close error (already closed?): " .. tostring(err)) end
+    end, sent and ABORT_WAIT_MS or 0)
   end, {
     buffer = buf,
     silent = true,
