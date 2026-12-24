@@ -375,13 +375,20 @@ do
         get_multi_selection = function()
           return multi
         end,
+        get_selection = function()
+          return current
+        end,
+        _get_prompt = function()
+          return line
+        end,
       }
     end,
+    -- globals for all pickers: the entry and the text of the last one
     get_selected_entry = function()
-      return current
+      return { value = "last picker" }
     end,
     get_current_line = function()
-      return line
+      return "last picker"
     end,
   }
   package.loaded["telescope.previewers"] = {
@@ -438,6 +445,7 @@ do
   current = nil
   mapped["<M-s>"].fn(7)
   check("telescope: an empty list is an empty selection", #ran[3].items == 0)
+  check("telescope: the query is this picker's, not the last one's", ran[3].query == "tw")
 
   multi, current = { { value = rows[2], index = 2 }, { value = rows[3], index = 3 } }, nil
   default_action(7)

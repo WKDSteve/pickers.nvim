@@ -50,6 +50,18 @@ local function load_telescope()
   return ok, builtin, pickers, finders, conf, actions, state
 end
 
+---What is selected in the picker of `prompt_bufnr`, nil until its list is there.
+---Not `state.get_selected_entry()`: that is one global for all pickers and still
+---names the entry of the last one until then.
+---@internal
+---@param state table  telescope.actions.state
+---@param prompt_bufnr integer
+---@return table|nil entry
+local function selected_entry(state, prompt_bufnr)
+  local picker = state.get_current_picker(prompt_bufnr)
+  return picker and picker:get_selection()
+end
+
 ---Safely call a function; report errors via notify.
 ---@internal
 ---@param fn function
@@ -185,7 +197,7 @@ local function with_on_pick(orig, opts, cwd)
     actions.select_default:replace(function()
       local picker = state.get_current_picker(prompt_bufnr)
       local entries = picker and picker:get_multi_selection() or {}
-      if #entries == 0 then entries = { state.get_selected_entry() } end
+      if #entries == 0 then entries = { selected_entry(state, prompt_bufnr) } end
       local out = {}
       for _, entry in ipairs(entries) do
         local name = entry.path or entry.filename or entry.value
@@ -463,8 +475,8 @@ function M.pick_item(opts)
   local function env_of(bufnr)
     -- telescope lets rows be marked in every list; a call without `multi` did
     -- not ask for marks and acts on the row under the cursor
-    local picker = opts.multi and action_state.get_current_picker(bufnr) or nil
-    local marked = picker and picker:get_multi_selection() or {}
+    local picker = action_state.get_current_picker(bufnr)
+    local marked = opts.multi and picker and picker:get_multi_selection() or {}
     table.sort(marked, function(a, b)
       return (a.index or 0) < (b.index or 0)
     end)
@@ -473,10 +485,10 @@ function M.pick_item(opts)
       items[i] = entry.value
     end
     if #items == 0 then
-      local sel = action_state.get_selected_entry()
+      local sel = selected_entry(action_state, bufnr)
       if sel then items[1] = sel.value end
     end
-    return { items = items, query = action_state.get_current_line() or "" }
+    return { items = items, query = picker and picker:_get_prompt() or "" }
   end
 
   local has_preview = false
@@ -529,7 +541,7 @@ function M.pick_item(opts)
             if env.items[1] ~= nil then opts.on_select(env.items[1], env) end
             return
           end
-          local sel = action_state.get_selected_entry()
+          local sel = selected_entry(action_state, bufnr)
           if sel then outcome.take() end
           actions.close(bufnr)
           if sel then opts.on_select(sel.value) end
@@ -604,8 +616,8 @@ function M.pick_dir(opts)
       history = history_opts(),
       attach_mappings = require("pickers.result_count").wrap_attach_mappings(function(_, _map)
         actions.select_default:replace(function(bufnr)
+          local sel = selected_entry(action_state, bufnr)
           actions.close(bufnr)
-          local sel = action_state.get_selected_entry()
           if sel then
             opts.on_select(
               vim.fs.normalize(sel.path or sel.value or sel[1], { expand_env = false })

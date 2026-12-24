@@ -26,6 +26,17 @@ local ocr_image = require("pickers.entry_actions.ocr_image")
 local M = {}
 
 ---@internal
+---What is selected in the picker of `prompt_bufnr`, nil until its list is there. Not
+---`action_state.get_selected_entry()`: that is one global for all pickers and still
+---names the entry of the last one until then.
+---@param prompt_bufnr integer
+---@return table|nil entry
+local function selected_entry(prompt_bufnr)
+  local picker = require("telescope.actions.state").get_current_picker(prompt_bufnr)
+  return picker and picker:get_selection()
+end
+
+---@internal
 ---Open the keymap cheatsheet. Unlike create_file/open_background, this does
 ---NOT close the picker -- telescope's floating window and the cheatsheet's
 ---are both plain Neovim floats, so the panel simply opens on top and hands
@@ -37,8 +48,7 @@ end
 ---@internal
 ---@param prompt_bufnr integer
 local function do_create_file(prompt_bufnr)
-  local action_state = require("telescope.actions.state")
-  local path = extract(action_state.get_selected_entry())
+  local path = extract(selected_entry(prompt_bufnr))
   if not path then
     notify.warn("No valid path found")
     return
@@ -59,7 +69,7 @@ local function selected_paths(prompt_bufnr)
   local action_state = require("telescope.actions.state")
   local picker = action_state.get_current_picker(prompt_bufnr)
   local entries = picker and picker:get_multi_selection() or {}
-  if #entries == 0 then entries = { action_state.get_selected_entry() } end
+  if #entries == 0 then entries = { selected_entry(prompt_bufnr) } end
 
   local paths = {}
   for _, entry in ipairs(entries) do
@@ -100,11 +110,10 @@ end
 ---System entry action (see pickers.entry_actions.system) on the CURRENT entry
 ---only; the picker stays open.
 ---@param action "open"|"reveal"
----@return fun()
+---@return fun(prompt_bufnr: integer)
 local function do_system(action)
-  return function()
-    local action_state = require("telescope.actions.state")
-    system.run(action, extract(action_state.get_selected_entry()))
+  return function(prompt_bufnr)
+    system.run(action, extract(selected_entry(prompt_bufnr)))
   end
 end
 
@@ -114,8 +123,7 @@ end
 ---can run: a refusal (no OCR, not an image) leaves it open.
 ---@param prompt_bufnr integer
 local function do_ocr_image(prompt_bufnr)
-  local action_state = require("telescope.actions.state")
-  local abs = ocr_image.target(extract(action_state.get_selected_entry()))
+  local abs = ocr_image.target(extract(selected_entry(prompt_bufnr)))
   if not abs then return end
   require("telescope.actions").close(prompt_bufnr)
   vim.schedule(function()
@@ -129,8 +137,7 @@ end
 ---action can run: a refusal (no tree, no path) leaves it open.
 ---@param prompt_bufnr integer
 local function do_tree_reveal(prompt_bufnr)
-  local action_state = require("telescope.actions.state")
-  local abs = tree_reveal.target(extract(action_state.get_selected_entry()))
+  local abs = tree_reveal.target(extract(selected_entry(prompt_bufnr)))
   if not abs then return end
   require("telescope.actions").close(prompt_bufnr)
   vim.schedule(function()
@@ -145,7 +152,7 @@ end
 ---@param prompt_bufnr integer
 local function do_open_background(prompt_bufnr)
   local action_state = require("telescope.actions.state")
-  local entry = action_state.get_selected_entry()
+  local entry = selected_entry(prompt_bufnr)
   local path = extract(entry)
   if not path then
     notify.warn("No valid path found")

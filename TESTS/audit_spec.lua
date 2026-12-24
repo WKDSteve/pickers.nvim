@@ -374,7 +374,7 @@ end)
 describe("the folder picker", function()
   it("telescope: the absolute path fd prints is not joined onto the cwd again", function()
     vim.fn.mkdir(at("sub"))
-    local spec, picked, act
+    local spec, picked, act, selected
     local fakes = {
       ["telescope.builtin"] = {},
       ["telescope.pickers"] = {
@@ -400,11 +400,18 @@ describe("the folder picker", function()
         },
       },
       ["telescope.actions.state"] = {
-        get_selected_entry = function()
-          -- `fd --type d . <absolute cwd>` prints absolute paths
-          return spec.finder.entry_maker(at("sub") .. "/")
+        get_current_picker = function()
+          return {
+            get_selection = function()
+              -- `fd --type d . <absolute cwd>` prints absolute paths
+              return selected and spec.finder.entry_maker(at("sub") .. "/")
+            end,
+          }
         end,
-        get_current_picker = function() end,
+        -- one global for all pickers: the entry of the last one
+        get_selected_entry = function()
+          return { path = at("other") }
+        end,
       },
     }
     local executable = vim.fn.executable
@@ -419,6 +426,9 @@ describe("the folder picker", function()
         end,
       })
       spec.attach_mappings(0, function() end)
+      act(0)
+      assert.is_nil(picked, "an early <CR> does not take the last picker's folder")
+      selected = true
       act(0)
     end)
     vim.fn.executable = executable

@@ -1792,8 +1792,12 @@ do
   local prev_actions = package.loaded["telescope.actions"]
   local entry, closed = { path = real }, 0
   package.loaded["telescope.actions.state"] = {
-    get_selected_entry = function()
-      return entry
+    get_current_picker = function()
+      return {
+        get_selection = function()
+          return entry
+        end,
+      }
     end,
   }
   package.loaded["telescope.actions"] = {
@@ -2007,8 +2011,12 @@ do
   -- telescope: closes the picker only when the action can run
   local entry, closed = { path = img }, 0
   package.loaded["telescope.actions.state"] = {
-    get_selected_entry = function()
-      return entry
+    get_current_picker = function()
+      return {
+        get_selection = function()
+          return entry
+        end,
+      }
     end,
   }
   package.loaded["telescope.actions"] = {
@@ -2193,18 +2201,22 @@ do
 
   -- telescope: stub the state module the handler reads lazily.
   local prev_state = package.loaded["telescope.actions.state"]
-  local multi = {}
+  local multi, current = {}, { path = x }
   package.loaded["telescope.actions.state"] = {
     get_current_picker = function()
       return {
         get_multi_selection = function()
           return multi
         end,
+        get_selection = function()
+          return current
+        end,
         original_win_id = nil,
       }
     end,
+    -- one global for all pickers: the entry of the last one
     get_selected_entry = function()
-      return { path = x }
+      return { path = y }
     end,
   }
   local ts = require("pickers.entry_actions.adapters.telescope").get_mappings()
@@ -2217,6 +2229,34 @@ do
     "entry_actions.telescope: multi-selection -> every selected entry, one per line",
     vim.fn.getreg("+") == x .. "\n" .. y,
     vim.fn.getreg("+")
+  )
+  -- a key before the list is there: nothing is selected yet
+  multi, current = {}, nil
+  local prev_notify = vim.notify
+  vim.notify = function() end
+  vim.fn.setreg("+", "before")
+  ts.i["<C-y>"](1)
+  local acted = {}
+  local system = require("pickers.entry_actions.system")
+  local prev_run = system.run
+  system.run = function(_, path)
+    acted[#acted + 1] = path or "nothing"
+  end
+  local open_system = config.get().keys.open_system
+  for lhs, fn in pairs(ts.n) do
+    if vim.tbl_contains(open_system or {}, lhs) then fn(1) end
+  end
+  system.run = prev_run
+  vim.notify = prev_notify
+  check(
+    "entry_actions.telescope: an early key does not copy the entry of the last picker",
+    vim.fn.getreg("+") == "before",
+    vim.fn.getreg("+")
+  )
+  check(
+    "entry_actions.telescope: an early key does not open the entry of the last picker",
+    #acted > 0 and not vim.tbl_contains(acted, y),
+    vim.inspect(acted)
   )
   package.loaded["telescope.actions.state"] = prev_state
 
@@ -6115,8 +6155,12 @@ do
     close = function() end,
   }
   package.loaded["telescope.actions.state"] = {
-    get_selected_entry = function()
-      return _G.__pickers_test_telescope_entry
+    get_current_picker = function()
+      return {
+        get_selection = function()
+          return _G.__pickers_test_telescope_entry
+        end,
+      }
     end,
   }
   package.loaded["pickers.engines.telescope"] = nil
