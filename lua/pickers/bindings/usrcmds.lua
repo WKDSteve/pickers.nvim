@@ -32,7 +32,8 @@
 --- engine's session history). fzf-lua has no resume concept, so this is a
 --- documented no-op notify.warn there -- see docs/builtins.md.
 
-local usercmd = require("pickers.bindings.util").usercmd
+local util = require("pickers.bindings.util")
+local usercmd, complete_none = util.usercmd, util.complete_none
 local notify = require("lib.nvim.notify").create("[pickers]")
 
 local M = {}
@@ -68,15 +69,6 @@ end
 ---@return string[]
 local function complete_repo(arglead)
   return require("pickers.sources.repos").complete(arglead)
-end
-
----Completion for the compat commands that take no real argument: they accept
----an optional argument for backwards compatibility and ignore it, so there is
----nothing to offer.
----@internal
----@return string[]
-local function complete_none()
-  return {}
 end
 
 local BASE_SCOPE_DESC = {

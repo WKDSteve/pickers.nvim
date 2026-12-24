@@ -8203,6 +8203,29 @@ do
   check("bindings.collections: :ZzquxGrep registered", vim.fn.exists(":ZzquxGrep") == 2)
   check("bindings.collections: :ZzquxSmart registered", vim.fn.exists(":ZzquxSmart") == 2)
 
+  -- the three ignore their argument: <Tab> has nothing to offer, and says so instead of typing a tab
+  for _, action in ipairs({ "Files", "Grep", "Smart" }) do
+    local cmd = "Zzqux" .. action
+    local def = vim.api.nvim_get_commands({})[cmd]
+    check("bindings.collections: :" .. cmd .. " has a completion", def and def.complete ~= nil)
+    check(
+      "bindings.collections: :" .. cmd .. " offers nothing it would ignore",
+      #vim.fn.getcompletion(cmd .. " ", "cmdline") == 0
+    )
+    local typed
+    vim.keymap.set("c", "<F9>", function()
+      typed = vim.fn.getcmdline()
+      return "<C-c>"
+    end, { expr = true })
+    vim.api.nvim_feedkeys(
+      vim.api.nvim_replace_termcodes(":" .. cmd .. " <Tab><F9>", true, false, true),
+      "mtx",
+      false
+    )
+    vim.keymap.del("c", "<F9>")
+    check("bindings.collections: <Tab> after :" .. cmd .. " types no tab", typed == cmd .. " ")
+  end
+
   captured = nil
   vim.cmd("ZzquxFiles")
   check(
