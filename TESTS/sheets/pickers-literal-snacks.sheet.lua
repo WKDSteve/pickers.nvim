@@ -27,6 +27,6 @@ return {
         dofile(sheets .. "_literal.lua")("snacks")]],
       note = "snacks, pickers.nvim on it, both folders; the steps start",
     },
-    { wait = "_G.literal_done()", timeout = 120000, note = "every step met the literal folder" },
+    { wait = "_G.literal_done()", timeout = 300000, note = "every step met the literal folder" },
   },
 }

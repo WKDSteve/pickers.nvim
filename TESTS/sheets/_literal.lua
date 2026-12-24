@@ -16,7 +16,10 @@ local ENGINES = {
   },
   fzf = {
     open = function()
-      return vim.bo.filetype == "fzf" and vim.fn.mode() == "t"
+      -- fzf drops what is typed before it has drawn its counter
+      return vim.bo.filetype == "fzf"
+        and vim.fn.mode() == "t"
+        and _G.screen_text():find("%d/%d") ~= nil
     end,
     quickfix = "<M-q>",
   },
@@ -53,15 +56,15 @@ local function as_is(name)
   return (vim.fs.normalize(name, { expand_env = false }):gsub("/+$", ""))
 end
 
----Until `cond()`; an error that names `what` and shows the screen after 20 s.
+---Until `cond()`; an error that names `what` and shows the screen after 60 s (a loaded machine takes 30 to start fzf).
 ---@param what string
 ---@param cond fun(): any
 local function wait(what, cond)
-  local co, deadline = coroutine.running(), vim.uv.now() + 20000
+  local co, deadline = coroutine.running(), vim.uv.now() + 60000
   while not cond() do
     if vim.uv.now() > deadline then
       error(
-        ("%s: not within 20 s; said: %s; the screen:\n%s"):format(
+        ("%s: not within 60 s; said: %s; the screen:\n%s"):format(
           what,
           table.concat(_G.notes, " | "),
           _G.screen_text()
@@ -75,16 +78,42 @@ local function wait(what, cond)
   end
 end
 
+---Until `cond()` holds for a quarter of a second: an engine still closes windows and changes the mode after the
+---first moment that looks right, and a key typed then goes to the wrong place.
+---@param what string
+---@param cond fun(): any
+local function settled(what, cond)
+  local since
+  wait(what, function()
+    if not cond() then
+      since = nil
+      return false
+    end
+    since = since or vim.uv.now()
+    return vim.uv.now() - since >= 250
+  end)
+end
+
+---@return boolean
+local function no_picker()
+  if vim.fn.mode() ~= "n" then return false end
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_get_config(win).relative ~= "" then return false end
+  end
+  return true
+end
+
 ---@param name "telescope"|"fzf"|"snacks"
 local function run(name)
   local engine, adapter = ENGINES[name], require("pickers.engines." .. name)
 
   ---Open the picker, type and look at the preview.
   local function show(what, action, query, roots)
+    settled(what .. ": the picker before is gone", no_picker)
     vim.cmd("silent! %bwipeout!")
     local source = { roots = roots, prompt = "Lit> " }
     require("pickers.command").dispatch(action, source, adapter)
-    wait(what .. ": open", engine.open)
+    settled(what .. ": open", engine.open)
     vim.api.nvim_input(query)
     wait(what .. ": the preview of the literal file", function()
       assert(not _G.on_screen(OTHER), what .. ": the preview shows the file of the other folder")
@@ -121,7 +150,12 @@ local function run(name)
   _G.eq({ #list, as_is(vim.api.nvim_buf_get_name(list[1].bufnr)) }, { 1, lit_file })
 
   local dir
+  wait("quickfix: the picker is gone", function()
+    return vim.fn.mode() == "n"
+  end)
+  -- its preview is a float, too
   vim.cmd("silent! cclose")
+  settled("quickfix: closed", no_picker)
   adapter.pick_dir({
     prompt = "Dir> ",
     cwd = lit,
@@ -129,10 +163,16 @@ local function run(name)
       dir = picked
     end,
   })
-  wait("pick_dir: open", engine.open)
+  settled("pick_dir: open", engine.open)
   wait("pick_dir: the folder is listed", function()
     return _G.on_screen("1/1") or _G.on_screen("1 / 1")
   end)
+  -- telescope raises an error, for any folder, when it is picked before the preview has listed it
+  if name == "telescope" then
+    wait("pick_dir: the preview of the folder", function()
+      return _G.on_screen("same.txt")
+    end)
+  end
   vim.api.nvim_input("<CR>")
   wait("pick_dir: picked", function()
     return dir
