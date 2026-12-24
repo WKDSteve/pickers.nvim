@@ -201,7 +201,7 @@ function M.open(opts)
       if item.kind == "toggle" then
         M.open({ engine_mod = engine_mod, dir = dir, filter = item.filter })
       elseif item.kind == "file" then
-        vim.cmd.edit(vim.fn.fnameescape(item.file))
+        require("pickers.engines.literal").edit(item.file)
       end
     end,
   })

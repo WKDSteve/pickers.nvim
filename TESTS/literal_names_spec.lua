@@ -203,4 +203,83 @@ describe("a folder called $NAME", function()
       assert.equals(vim.fs.normalize("~"), target("path=~"))
     end)
   end)
+
+  describe("in the hands of an engine", function()
+    local literal_mod = require("pickers.engines.literal")
+    local names = { "$" .. VAR, "a$" .. VAR, "a`b`", "[ab]", "{a,b}", "a b", "ä~1", "a%b", "#a" }
+    if vim.fn.has("win32") == 0 then vim.list_extend(names, { "a*b", "a?b", 'a"b', "a\nb" }) end
+
+    it("is not expanded where it is on disk", function()
+      for _, expand in ipairs({ vim.fs.normalize, vim.fn.expand }) do
+        local wrapped = literal_mod.wrap(expand)
+        for _, name in ipairs(names) do
+          local path = tmp .. "/" .. name .. "/file"
+          vim.fn.mkdir(vim.fs.dirname(path), "p")
+          -- a file that is still to be created
+          assert.equals(path, vim.fs.normalize(wrapped(path), { expand_env = false }))
+          vim.fn.writefile({ name }, path)
+          assert.equals(path, vim.fs.normalize(wrapped(path), { expand_env = false }))
+        end
+        -- once is enough
+        assert.equals(wrapped, literal_mod.wrap(wrapped))
+      end
+    end)
+
+    it("is expanded where a variable or `~` is meant", function()
+      local wrapped = literal_mod.wrap(vim.fs.normalize)
+      assert.equals(literal .. "/x", wrapped("$" .. VAR .. "_BASE/x"))
+      assert.equals(vim.fs.normalize("~/x"), wrapped("~/x"))
+      vim.fn.delete(literal, "rf")
+      assert.equals(other .. "/x", wrapped(literal .. "/x"))
+    end)
+
+    it("is the one pickers.nvim opens itself", function()
+      for _, name in ipairs(names) do
+        local path = tmp .. "/" .. name .. ".txt"
+        vim.fn.writefile({ "text" }, path)
+        for _, cmd in ipairs({ "edit", "vsplit" }) do
+          literal_mod.edit(path, cmd)
+          local shown = vim.api.nvim_buf_get_name(0)
+          assert.equals(path, vim.fs.normalize(shown, { expand_env = false }))
+          vim.cmd("silent! only | bwipeout!")
+        end
+      end
+    end)
+
+    it("is opened by telescope through its buffer", function()
+      local mods, saved = { "telescope.actions.set", "telescope.actions.state" }, {}
+      for _, mod in ipairs(mods) do
+        saved[mod] = package.loaded[mod]
+      end
+      local pre
+      local entry = { path = literal .. "/file" }
+      package.loaded["telescope.actions.set"] = {
+        edit = {
+          enhance = function(_, opts)
+            pre = opts.pre
+          end,
+        },
+      }
+      package.loaded["telescope.actions.state"] = {
+        get_selected_entry = function()
+          return entry
+        end,
+      }
+      vim.fn.writefile({ "text" }, entry.path)
+      local ok, err = pcall(function()
+        assert.is_true(literal_mod.telescope_mappings(nil)(1, function() end))
+        pre()
+        local shown = vim.api.nvim_buf_get_name(entry.bufnr)
+        assert.equals(entry.path, vim.fs.normalize(shown, { expand_env = false }))
+        -- an ordinary name stays telescope's business
+        entry = { path = tmp .. "/plain name.txt" }
+        pre()
+        assert.is_nil(entry.bufnr)
+      end)
+      for _, mod in ipairs(mods) do
+        package.loaded[mod] = saved[mod]
+      end
+      assert.is_true(ok, err)
+    end)
+  end)
 end)

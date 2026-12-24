@@ -10,7 +10,9 @@ a changelog.
 
 ---
 
-[x] **Fix: several folders on fzf-lua.** `files` over more than one root listed nothing: fd took the first folder for the pattern.
+[x] **Fix: several folders on fzf-lua.** `files` over more than one root listed nothing: fd took the first folder for the pattern. `TESTS/sheets/pickers-literal-fzf-lua.sheet.lua`.
+
+[x] **Fix: one folder in the list, another in the preview.** telescope, fzf-lua and snacks expand the paths they are given themselves, so with a folder called `$NAME` the list came from it and the preview or the opened file from the one the variable names. An absolute path that is on disk under exactly that name is now taken as it stands by all three (`pickers.engines.literal`), also in their own pickers once they are loaded. `TESTS/sheets/pickers-literal-*.sheet.lua`, `TESTS/literal_names_spec.lua`.
 
 [x] **Fix: `:Pickers dir` from a folder called `$NAME`** went to the folder the variable names (`cwd`, a number, `git`). A typed path or an alias still resolves `~` and `$VAR`, once. `TESTS/literal_names_spec.lua`.
 

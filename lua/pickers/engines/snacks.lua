@@ -614,4 +614,13 @@ function M.pick_dir(opts)
   )
 end
 
+-- A folder that is really called `$NAME` is searched, previewed and opened as that one (pickers.engines.literal).
+for _, name in ipairs({ "pick_files", "live_grep", "smart", "pick_item", "pick_dir" }) do
+  local open = M[name]
+  M[name] = function(...)
+    require("pickers.engines.literal").install("snacks")
+    return open(...)
+  end
+end
+
 return M

@@ -754,6 +754,8 @@ end
 for _, name in ipairs({ "pick_files", "live_grep", "smart", "pick_item", "pick_dir" }) do
   local open = M[name]
   M[name] = function(opts, ...)
+    -- a folder that is really called `$NAME` is searched, previewed and opened as that one
+    require("pickers.engines.literal").install("fzf-lua")
     local args, n = { ... }, select("#", ...)
     local ok, fv = pcall(require, "pickers.engines.fzf_version")
     if ok and pcall(require, "fzf-lua") and fv.install() and not fv.ready() then

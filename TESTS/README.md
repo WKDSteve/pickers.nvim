@@ -39,6 +39,7 @@ they name.
 | `pickers.actions-smart-telescope` | the same on the real telescope: its finder only starts the search, the rows follow when `rg`/`fd` are done |
 | `pickers.actions-smart-fzf-lua` | the same on the real fzf-lua: the reload hands fzf a writer that the search fills when `rg`/`fd` are done |
 | `pickers.actions-smart-snacks` | the smart action and `:FileGrep` with the real `rg` and `fd` on the real snacks: a word finds a file by its content, a regex query by its name (fd for that keystroke), `:FileGrep` by path and `grep=` content |
+| `pickers.literal-telescope`, `pickers.literal-fzf-lua`, `pickers.literal-snacks` | a folder that is really called `$NAME`, next to the one the variable points at, on each real engine: find files, grep, smart, filegrep and the folder picker show, preview, open and send to the quickfix list the literal one |
 | `pickers.scopes-folder-drives-snacks` | `:FindInFolder` lists the folders with the real `fd --type d`, the one picked becomes the root of a files picker; `:Pickers drives grep` probes the drives (PowerShell, `df`) and stops before a search |
 | `pickers.keys-system-snacks` | `<M-o>` and `<M-x>` on a row of the real snacks: the file goes to the default application and the file manager, both stand-ins (`fakes`), on lib.nvim's Linux dispatch on every system |
 | `pickers.builtins-git-github-telescope` | `:Pickers builtin git_status_filtered` with the real `git` and `:Pickers builtin gh_issue` with a stand-in `gh` that prints two issues, on the real telescope |
