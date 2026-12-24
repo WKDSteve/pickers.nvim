@@ -14,7 +14,27 @@ replaces. `require("pickers.config").issues()` lists what was dropped.
 ```lua
 require("pickers").setup({
   -- "auto" detects telescope first, then fzf-lua, then snacks.nvim
-  engine = "auto",                      -- "auto" | "telescope" | "fzf" | "snacks"
+  engine = "auto",                      -- "auto" | "telescope" | "fzf" | "snacks" | "native"
+
+  -- engine = "native": this plugin's own list (see FEATURES/ENGINES.md). It
+  -- answers lists of items; files, grep, smart, directories and the builtins
+  -- go to `fallback`.
+  native = {
+    width = 0.8,           -- share of the editor (0..1), or columns
+    height = 0.6,          -- share of the editor (0..1), or lines
+    prompt = "top",        -- "top" | "bottom"
+    limit = 300,           -- rows kept in order
+    budget_ms = 6,         -- a slice of filtering before keys get their turn
+    sync_ms = 300,         -- <CR> waits this long for a list still being filtered
+    scheme = "default",    -- scoring, as fzf's --scheme: "default" | "path"
+    fallback = "auto",     -- "auto" | "telescope" | "fzf" | "snacks"
+    keys = {               -- action -> keys, in the prompt
+      down = { "<C-n>", "<Down>" }, up = { "<C-p>", "<Up>" },
+      page_down = { "<PageDown>" }, page_up = { "<PageUp>" },
+      mark = { "<Tab>" }, mark_up = { "<S-Tab>" },
+      confirm = { "<CR>" }, close = { "<Esc>" },
+    },
+  },
 
   -- One-time "which CLI tools does this plugin want, and why" popup on the
   -- first setup() after install, built from docs/install.json by lib.nvim's

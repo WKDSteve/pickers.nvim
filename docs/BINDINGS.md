@@ -146,6 +146,21 @@ The path-copy/system rows carry a **direct key** (Ctrl/Alt, bound in insert *and
 
 **Preview switch in `pick_item` lists.** When the items carry `previews`, `<M-c>` (`<a-c>` in snacks, `alt-c` in fzf-lua) cycles the preview mode; `preview_toggle_key` moves it per call. It is not `<M-t>`, so `copy_project_root` keeps working in those lists. All three engines put the spec's `line` in view, for `file` and `lines` specs alike. telescope and snacks centre it in their preview window. fzf-lua's preview is fzf's own text window, so there the text starts a little above the line instead (the line sits in the middle of the window, and the mode line on top says `(from line N)` when lines above were left out); fzf's scroll offset is not used, so resizing, fullscreen or `:FzfLua resume` cannot move the preview away from the current mode.
 
+### Keys of the native list (`native.keys`)
+
+Only with `engine = "native"` (off by default). Bound in the prompt of the list, insert and normal mode; each action takes a list of keys. See [FEATURES/ENGINES.md](FEATURES/ENGINES.md#the-native-engine-own-list-off-by-default).
+
+| Action (`native.keys`) | Default | Does |
+| --- | --- | --- |
+| `down` | `<C-n>`, `<Down>` | Next row (wraps around) |
+| `up` | `<C-p>`, `<Up>` | Previous row (wraps around) |
+| `page_down` | `<PageDown>` | A screen down |
+| `page_up` | `<PageUp>` | A screen up |
+| `mark` | `<Tab>` | Mark the row and move down (lists with marks) |
+| `mark_up` | `<S-Tab>` | Mark the row and move up |
+| `confirm` | `<CR>` | Choose the marked rows, else the row under the cursor |
+| `close` | `<Esc>` | Close the list |
+
 ### Quickfix-window keys (`quickfix.keys`)
 
 Buffer-local to a quickfix or location buffer, bound by the `FileType qf` autocmd above. Each accepts a lhs string or `false`.

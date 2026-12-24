@@ -5,6 +5,29 @@
 ---@type Pickers.Config
 local M = {
   engine = "auto",
+  -- engine = "native": this plugin's own list (a prompt and the matching rows, drawn here; matching by
+  -- lib.nvim.pick.core with fzf's syntax). It answers lists of items; files, grep, smart, directories and the
+  -- builtins go to `fallback` until they are its own. See pickers.engines.native.
+  native = {
+    width = 0.8, -- share of the editor (0..1), or columns
+    height = 0.6, -- share of the editor (0..1), or lines
+    prompt = "top", -- "top": the best row is right below the prompt; "bottom"
+    limit = 300, -- rows kept in order; further down the list is ordered as it is scrolled to
+    budget_ms = 6, -- a slice of filtering may take this long before keys get their turn
+    sync_ms = 300, -- <CR> waits this long for a list that is still being filtered
+    scheme = "default", -- scoring, as fzf's --scheme: "default" or "path"
+    fallback = "auto", -- the engine for what the native one does not have: "auto"|"telescope"|"fzf"|"snacks"
+    keys = {
+      down = { "<C-n>", "<Down>" },
+      up = { "<C-p>", "<Up>" },
+      page_down = { "<PageDown>" },
+      page_up = { "<PageUp>" },
+      mark = { "<Tab>" },
+      mark_up = { "<S-Tab>" },
+      confirm = { "<CR>" },
+      close = { "<Esc>" },
+    },
+  },
   -- One-time "which CLI tools does this plugin want, and why" popup on
   -- first setup() after install (via lib.nvim.deps). false disables it for
   -- this plugin specifically, right here in the spec passed to setup() —

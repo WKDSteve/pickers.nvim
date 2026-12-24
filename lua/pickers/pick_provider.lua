@@ -205,6 +205,8 @@ local function list(opts)
   end
   table.sort(names)
   local mod = engine()
+  -- an engine with a list of its own redraws it in place (native)
+  if type(mod.list) == "function" then return mod.list(opts) end
 
   local items = type(opts.items) == "table" and vim.list_slice(opts.items) or {}
   local title, query, cursor_key = opts.title, opts.query, opts.cursor_key

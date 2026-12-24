@@ -20,8 +20,61 @@ fields a worked-in list needs (`query`, `multi`, `keys`, `preview`); they are
 what [`pickers.items`](ITEMS.md) is built on.
 
 - **Module:** [`engines/init.lua`](../../lua/pickers/engines/init.lua),
-  adapters in `engines/{telescope,fzf,snacks}.lua`
-- **Config:** `engine` (`"auto"` | `"telescope"` | `"fzf"` | `"snacks"`)
+  adapters in `engines/{telescope,fzf,snacks,native}.lua`
+- **Config:** `engine` (`"auto"` | `"telescope"` | `"fzf"` | `"snacks"` | `"native"`)
+
+## The native engine (own list, off by default)
+
+`engine = "native"` is a fourth backend with no picker library behind it: the
+prompt and the list are this plugin's own windows, and matching is
+`lib.nvim.pick.core` — fzf's extended search syntax (`'exact`, `^prefix`,
+`suffix$`, `!not`, `a | b`), smart case, the same ranking as fzf. `"auto"` never
+picks it; it has to be named.
+
+What it answers itself, for now:
+
+- **lists of items** (`pick_item`: everything built on [`pickers.items`](ITEMS.md),
+  `vim.ui.select` through the provider, a caller's own rows), with the initial
+  `query`, `multi` marks, the `keys` of the call and `cursor`;
+- **the list of `lib.nvim.pick`** ([PICK_PROVIDER.md](PICK_PROVIDER.md)), redrawn
+  in place: `set_items` keeps the cursor and the marks by `key`, `append` adds
+  rows to the open list, the rows of a producer show as they come, and the
+  highlights of `format` chunks are drawn.
+
+Files, grep, smart, the directory picker and the builtins are not its own yet.
+They go to the engine `native.fallback` names (`"auto"`: the first of telescope,
+fzf-lua and snacks that is installed), and `:checkhealth pickers` says which one
+that is. The preview is not there yet either: `file`, `previews` and `preview`
+of a list are ignored.
+
+A list of any length stays typeable: it is filtered in slices of
+`native.budget_ms`, only the rows of one screen are formatted and drawn, and
+only `native.limit` rows are kept in order (further down the list is ordered as
+it is scrolled to). `<CR>` waits up to `native.sync_ms` for a list that is still
+being filtered, so the row it takes is the best one for what is typed.
+
+| Key (in the prompt) | Does | `native.keys` |
+|---|---|---|
+| `<C-n>` / `<Down>`, `<C-p>` / `<Up>` | next / previous row, wrapping around | `down`, `up` |
+| `<PageDown>`, `<PageUp>` | a screen down / up | `page_down`, `page_up` |
+| `<Tab>`, `<S-Tab>` | mark the row and move down / up (lists with marks) | `mark`, `mark_up` |
+| `<CR>` | choose: the marked rows, else the row under the cursor | `confirm` |
+| `<Esc>` | close | `close` |
+
+The windows have the filetypes `pickers_input` and `pickers_list`, stay open
+when the focus leaves them, follow the size of the editor, and several lists
+can be open at once. `require("pickers.native.view").current()` is the list the
+cursor is in. The highlight groups are `PickersNativeMatch` (the matched
+characters, linked to `Special`) and `PickersNativeMark` (linked to
+`DiagnosticOk`).
+
+- **Module:** [`engines/native.lua`](../../lua/pickers/engines/native.lua),
+  [`native/view.lua`](../../lua/pickers/native/view.lua)
+- **Config:** `native` (`width`, `height`, `prompt`, `limit`, `budget_ms`,
+  `sync_ms`, `scheme`, `fallback`, `keys`)
+- **Needs:** a lib.nvim with `lib.nvim.pick.core`; without it the engine counts
+  as not installed
+- **Specs:** `TESTS/native_engine_spec.lua`
 
 ## Guaranteed versions
 

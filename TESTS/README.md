@@ -63,6 +63,14 @@ testing sheets step pickers.items-fzf-lua --run --format=text   # one sheet, ste
 
 ## Coverage
 
+`native_engine_spec.lua` covers the native engine (`engine = "native"`): which
+engine answers what, `pick_item` with real windows and the real matcher of
+lib.nvim (only one screen of rows in the buffer, typing, the match highlight,
+moving and wrapping, marks, the keys of a call, every way a list ends, two lists
+at once, a resize), and the list of `lib.nvim.pick` redrawn in place
+(`set_items`, `append`, a producer, headings, actions that keep the list open).
+With a lib.nvim that has no `lib.nvim.pick.core` it reports `n/a`.
+
 `items_spec.lua` covers `pickers.items` (the list of a caller's own rows): the
 neutral part on a fake engine (the check of a call, which rows an action gets,
 the restart that keeps the query, the columns), and what each adapter does with

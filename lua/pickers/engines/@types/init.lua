@@ -9,6 +9,7 @@
 ---| '"telescope"'
 ---| '"fzf"'
 ---| '"snacks"'
+---| '"native"'     # This plugin's own list for `pick_item` and `lib.nvim.pick.list`; never chosen by "auto"
 
 -- ###########################################################################
 -- Engine call-options (passed from action → engine)

@@ -1,7 +1,8 @@
 ---@module 'pickers.engines'
 ---@brief Engine loader: detects availability and returns the right adapter.
 ---@description
---- Priority order for "auto": telescope → fzf → snacks.
+--- Priority order for "auto": telescope → fzf → snacks. "native" (this plugin's own list) is never picked by
+--- "auto": it has to be named.
 --- The resolved engine module exposes:
 ---   pick_files(opts)   pick_item(opts)
 ---   live_grep(opts)    pick_dir(opts)
@@ -26,9 +27,21 @@ function M.ensure_mouse()
   end)
 end
 
+---The name callers pick an engine's own implementation by. An engine that hands part of its work to another one
+---(native: files, grep and the builtins) says so with `engine_name()`.
+---@internal
+---@param mod table
+---@param name string
+---@return table mod
+---@return string name
+local function named(mod, name)
+  if type(mod.engine_name) == "function" then return mod, mod.engine_name() end
+  return mod, name
+end
+
 ---Try to load and verify an engine module.
 ---@internal
----@param name string  "telescope"|"fzf"|"snacks"
+---@param name string  "telescope"|"fzf"|"snacks"|"native"
 ---@return table|nil
 local function try_load(name)
   local ok, mod = pcall(require, "pickers.engines." .. name)
@@ -46,7 +59,7 @@ function M.probe(requested)
   local want = (type(requested) == "string" and requested) or cfg.engine
   if want ~= "auto" then
     local mod = try_load(want)
-    if mod then return mod, want end
+    if mod then return named(mod, want) end
   end
   for _, name in ipairs({ "telescope", "fzf", "snacks" }) do
     local mod = try_load(name)
@@ -68,7 +81,7 @@ function M.load(requested)
 
   if want ~= "auto" then
     local mod = try_load(want)
-    if mod then return mod, want end
+    if mod then return named(mod, want) end
     notify.warn("Engine '" .. want .. "' not available — falling back to auto-detect")
   end
 

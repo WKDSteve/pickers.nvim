@@ -1,0 +1,522 @@
+---@module 'pickers.native.view'
+---@brief The list of the native engine: a prompt and the rows that match, drawn by this plugin itself.
+---@description
+--- The window and the prompt are `lib.nvim.ui.kit.picker` (mounted through `kit.layout`), the matching is
+--- `lib.nvim.pick.core`: a session filters the items in slices, this module draws the rows that fit into the
+--- window and nothing else. A list of 100 000 items costs a redraw of one screenful.
+---
+--- A row is told apart by the `key` of its item, or by its position in the items when no `key` is given;
+--- never by its text.
+
+local api = vim.api
+
+local M = {}
+
+local ns = api.nvim_create_namespace("pickers_native_list")
+
+---The open lists by the windows they own.
+---@type table<integer, Pickers.Native.View>
+local open_views = {}
+
+---Keys `kit.picker` binds itself, to its own idea of a list: every one of them is bound here again.
+local KIT_KEYS = {
+  down = { "<C-n>", "<Down>" },
+  up = { "<C-p>", "<Up>" },
+  confirm = { "<CR>" },
+}
+
+local function define_highlights()
+  api.nvim_set_hl(0, "PickersNativeMatch", { link = "Special", default = true })
+  api.nvim_set_hl(0, "PickersNativeMark", { link = "DiagnosticOk", default = true })
+end
+
+---One line of display text.
+---@param text any
+---@return string
+local function flat(text)
+  return (tostring(text):gsub("[\r\n\t]+", " "))
+end
+
+---@param item any
+---@return string
+local function plain(item)
+  if type(item) == "table" and item.text ~= nil then return tostring(item.text) end
+  return tostring(item)
+end
+
+---The list whose prompt or rows the cursor is in.
+---@return Pickers.Native.View|nil
+function M.current()
+  return open_views[api.nvim_get_current_win()]
+end
+
+---Whether what a list needs from lib.nvim is there.
+---@return boolean
+function M.available()
+  local ok_core = pcall(require, "lib.nvim.pick.core")
+  local ok_kit = pcall(require, "lib.nvim.ui.kit.picker")
+  return ok_core and ok_kit
+end
+
+---@param spec Pickers.Native.ViewSpec
+---@return Pickers.Native.View|nil
+function M.open(spec)
+  if not M.available() then return nil end
+  local core = require("lib.nvim.pick.core")
+  local kit_picker = require("lib.nvim.ui.kit.picker")
+  local autocmd = require("lib.nvim.bindings.autocmd")
+  local cfg = require("pickers.config").get().native or {}
+  define_highlights()
+
+  ---@type Pickers.Native.View
+  ---@diagnostic disable-next-line: missing-fields
+  local view = {}
+  local closed = false
+  ---@type table<any, true>
+  local marks = {}
+  local cur, top = math.max(1, spec.cursor or 1), 1
+  local want_key = spec.cursor_key
+  local last_query = spec.query or ""
+  local redraw_queued = false
+  local limit = cfg.limit or 300
+  local key_fn = spec.key
+  local session, picker, prompt, results, group
+
+  ---@param item any
+  ---@param idx integer
+  ---@return any
+  local function key_of(item, idx)
+    if key_fn then return key_fn(item) end
+    return idx
+  end
+
+  ---The text of a row and the highlights its `format` asks for.
+  ---@param item any
+  ---@return string text
+  ---@return { [1]: integer, [2]: integer, [3]: string }[]|nil spans  0-based bytes, end exclusive
+  local function line_of(item)
+    if spec.format then
+      local chunks = spec.format(item)
+      if type(chunks) ~= "table" then return flat(chunks), nil end
+      local parts, spans, col = {}, {}, 0
+      for _, chunk in ipairs(chunks) do
+        local piece = flat(chunk[1] or "")
+        if chunk[2] and #piece > 0 then spans[#spans + 1] = { col, col + #piece, chunk[2] } end
+        parts[#parts + 1] = piece
+        col = col + #piece
+      end
+      return table.concat(parts), spans
+    end
+    return flat((spec.text or plain)(item)), nil
+  end
+
+  ---What the typed words are matched against.
+  ---@param item any
+  ---@return string
+  local function match_text(item)
+    if spec.text then return flat(spec.text(item)) end
+    return (line_of(item))
+  end
+
+  ---@param item any
+  ---@return boolean
+  local function selectable(item)
+    return item ~= nil and (not spec.selectable or spec.selectable(item) ~= false)
+  end
+
+  ---@param row integer
+  ---@return any|nil item
+  ---@return integer|nil idx
+  local function item_at(row)
+    local items, idx = session:rows(row, row)
+    return items[1], idx[1]
+  end
+
+  local function redraw()
+    redraw_queued = false
+    if closed or not results:is_valid() then return end
+    local height = api.nvim_win_get_height(results.winid)
+    local width = api.nvim_win_get_width(results.winid)
+    local n = (session:count())
+
+    if want_key ~= nil then
+      -- the item the cursor belongs on, among the rows that are kept in order
+      local items, idx = session:rows(1, limit)
+      for i, item in ipairs(items) do
+        if key_of(item, idx[i]) == want_key then
+          cur, want_key = i, nil
+          break
+        end
+      end
+      if want_key ~= nil and not session:busy() then want_key = nil end
+    end
+
+    cur = math.max(1, math.min(cur, math.max(1, n)))
+    if cur < top then
+      top = cur
+    elseif cur > top + height - 1 then
+      top = cur - height + 1
+    end
+    top = math.max(1, math.min(top, math.max(1, n - height + 1)))
+
+    -- only the rows of this screen are asked for, formatted and highlighted
+    local items, idx = session:rows(top, top + height - 1)
+    local has_query = not session:query().empty
+    local prefix = spec.multi and 2 or 0
+    local lines, row_spans, row_marked = {}, {}, {}
+    for i, item in ipairs(items) do
+      local text, spans = line_of(item)
+      spans = spans or {}
+      if has_query then
+        -- where the query matched, when the row shows the very text that was matched
+        if not spec.text or match_text(item) == text then
+          for _, range in ipairs(session:positions(idx[i]).text or {}) do
+            spans[#spans + 1] = { range[1], range[2], "PickersNativeMatch", true }
+          end
+        end
+      end
+      if #text > width * 4 then
+        -- the window does not wrap: what lies beyond its width is never seen, and a line of 100 000 bytes
+        -- would be the cost of the redraw
+        text = vim.fn.strcharpart(text, 0, width)
+      end
+      local marked = spec.multi and marks[key_of(item, idx[i])] == true
+      lines[i] = (prefix > 0 and (marked and "+ " or "  ") or "") .. text
+      row_spans[i], row_marked[i] = spans, marked
+    end
+
+    results:set_lines(lines)
+    api.nvim_buf_clear_namespace(results.bufnr, ns, 0, -1)
+    for i, spans in ipairs(row_spans) do
+      local len = #lines[i]
+      if row_marked[i] then
+        pcall(
+          api.nvim_buf_set_extmark,
+          results.bufnr,
+          ns,
+          i - 1,
+          0,
+          { end_col = 1, hl_group = "PickersNativeMark" }
+        )
+      end
+      for _, span in ipairs(spans) do
+        local from, to = span[1] + prefix, math.min(span[2] + prefix, len)
+        if from < to then
+          pcall(api.nvim_buf_set_extmark, results.bufnr, ns, i - 1, from, {
+            end_col = to,
+            hl_group = span[3],
+            priority = span[4] and 200 or 100,
+          })
+        end
+      end
+    end
+    local row = math.max(1, math.min(cur - top + 1, math.max(1, #lines)))
+    pcall(api.nvim_win_set_cursor, results.winid, { row, 0 })
+  end
+
+  local function request_redraw()
+    if redraw_queued or closed then return end
+    redraw_queued = true
+    vim.schedule(redraw)
+  end
+
+  ---Take over what is in the prompt now.
+  local function apply_query()
+    if closed then return end
+    local typed = picker.query()
+    if typed == last_query then return end
+    last_query = typed
+    cur, top, want_key = 1, 1, nil
+    session:set_query(typed)
+    request_redraw()
+  end
+
+  ---What is typed in the prompt.
+  ---@return string
+  function view.query()
+    apply_query()
+    return last_query
+  end
+
+  ---The list as the prompt says it now, finished: an action reads the rows of what is typed, not of the
+  ---keystroke before. A list too long to finish in `sync_ms` is acted on as far as it is known.
+  function view.settle()
+    if closed then return end
+    apply_query()
+    session:sync(cfg.sync_ms or 300)
+    redraw()
+  end
+
+  ---The item under the cursor.
+  ---@return any|nil item
+  ---@return integer|nil idx  Its position in the items.
+  function view.current()
+    if closed then return nil, nil end
+    apply_query()
+    if (session:count()) == 0 then return nil, nil end
+    return item_at(cur)
+  end
+
+  ---The marked items, in the order of the items.
+  ---@return any[]
+  function view.marked()
+    local out = {}
+    if closed or next(marks) == nil then return out end
+    local _, total = session:count()
+    for idx = 1, total do
+      local item = session:item(idx)
+      if marks[key_of(item, idx)] then out[#out + 1] = item end
+    end
+    return out
+  end
+
+  ---What an action acts on: the marked items, else the one under the cursor; empty when the list shows nothing.
+  ---@return any[]
+  function view.selection()
+    local marked = spec.multi and view.marked() or {}
+    if #marked > 0 then return marked end
+    local item = view.current()
+    if item == nil then return {} end
+    return { item }
+  end
+
+  ---Move the cursor by `delta` rows. A single step wraps around, a page stops at the ends.
+  ---@param delta integer
+  function view.move(delta)
+    if closed then return end
+    apply_query()
+    local n = (session:count())
+    if n == 0 then return end
+    local step = delta < 0 and -1 or 1
+    local row = cur + delta
+    if row < 1 then
+      row = delta == -1 and n or 1
+    elseif row > n then
+      row = delta == 1 and 1 or n
+    end
+    if spec.selectable then
+      -- step over rows that cannot be acted on (headings), at most once around
+      for _ = 1, math.min(n, 1000) do
+        local item = item_at(row)
+        if item == nil or selectable(item) then break end
+        row = row + step
+        if row < 1 then
+          row = n
+        elseif row > n then
+          row = 1
+        end
+      end
+    end
+    cur = row
+    redraw()
+  end
+
+  ---Mark or unmark the row under the cursor, then move by `delta` (default one down).
+  ---@param delta? integer
+  function view.toggle_mark(delta)
+    if closed or not spec.multi then return end
+    local item, idx = view.current()
+    if item == nil or idx == nil or not selectable(item) then return end
+    local key = key_of(item, idx)
+    marks[key] = (not marks[key]) or nil
+    view.move(delta or 1)
+    redraw()
+  end
+
+  ---`<CR>`: hand the list to `on_confirm`, which closes it or leaves it open.
+  function view.confirm()
+    if closed then return end
+    view.settle()
+    if spec.on_confirm then spec.on_confirm(view) end
+  end
+
+  ---Replace the items. The cursor stays on its item and the marks of items that are still there stay, both by
+  ---`key`; without a `key` the cursor keeps its row and the marks are dropped.
+  ---@param items any[]
+  ---@param o? { keep_marks?: boolean, keep_cursor?: boolean, cursor_key?: any }
+  function view.set_items(items, o)
+    if closed then return end
+    o = o or {}
+    local keep = o.cursor_key
+    if keep == nil and o.keep_cursor ~= false and key_fn then
+      local item, idx = view.current()
+      if item ~= nil and idx ~= nil then keep = key_of(item, idx) end
+    end
+    if o.keep_marks == false or not key_fn then
+      marks = {}
+    elseif next(marks) ~= nil then
+      local present = {}
+      for _, item in ipairs(items) do
+        present[key_fn(item)] = true
+      end
+      for key in pairs(marks) do
+        if not present[key] then marks[key] = nil end
+      end
+    end
+    if o.keep_cursor == false and keep == nil then
+      cur, top = 1, 1
+    end
+    want_key = keep
+    session:set_items(items)
+    request_redraw()
+  end
+
+  ---Add items to the end (a source that streams).
+  ---@param batch any[]
+  function view.append(batch)
+    if closed or type(batch) ~= "table" or #batch == 0 then return end
+    session:append(batch)
+    request_redraw()
+  end
+
+  ---@param title string|nil
+  function view.set_title(title)
+    if not closed and prompt:is_valid() then prompt:set_title(title) end
+  end
+
+  ---Draw the rows again (their `format` reads something that changed).
+  function view.refresh()
+    request_redraw()
+  end
+
+  ---@return boolean
+  function view.is_closed()
+    return closed
+  end
+
+  ---Close the windows. `on_close` of the spec is told, as on every other way the list goes away.
+  function view.close()
+    if not closed then picker.close() end
+  end
+
+  ---The windows of the list.
+  ---@return { prompt: integer, list: integer }
+  function view.windows()
+    return { prompt = prompt.winid, list = results.winid }
+  end
+
+  -- ── keys ───────────────────────────────────────────────────────────────────
+  ---@type table<string, fun()>
+  local keymap = {}
+  ---@param keys string|string[]|nil
+  ---@param fn fun()
+  local function bind(keys, fn)
+    if type(keys) == "string" then keys = { keys } end
+    for _, lhs in ipairs(type(keys) == "table" and keys or {}) do
+      if type(lhs) == "string" and lhs ~= "" then
+        keymap[lhs] = function()
+          fn()
+        end
+      end
+    end
+  end
+  local function page()
+    return math.max(1, api.nvim_win_get_height(results.winid) - 1)
+  end
+  local actions = {
+    down = function()
+      view.move(1)
+    end,
+    up = function()
+      view.move(-1)
+    end,
+    page_down = function()
+      view.move(page())
+    end,
+    page_up = function()
+      view.move(-page())
+    end,
+    mark = function()
+      view.toggle_mark(1)
+    end,
+    mark_up = function()
+      view.toggle_mark(-1)
+    end,
+    confirm = view.confirm,
+    close = view.close,
+  }
+  for name, keys in pairs(KIT_KEYS) do
+    bind(keys, actions[name])
+  end
+  for name, keys in pairs(cfg.keys or {}) do
+    if actions[name] then bind(keys, actions[name]) end
+  end
+  for _, key in ipairs(spec.keys or {}) do
+    keymap[key.key] = function()
+      view.settle()
+      key.fn(view)
+    end
+  end
+
+  -- ── session and windows ────────────────────────────────────────────────────
+  if type(cfg.budget_ms) == "number" and cfg.budget_ms > 0 then
+    -- one budget for every open list: the scheduler is shared
+    core.scheduler().budget_ms = cfg.budget_ms
+  end
+  session = core.new({
+    text = match_text,
+    limit = limit,
+    scheme = cfg.scheme,
+    on_update = request_redraw,
+  })
+
+  local function on_closed()
+    if closed then return end
+    closed = true
+    if prompt then open_views[prompt.winid] = nil end
+    if results then open_views[results.winid] = nil end
+    if group then pcall(api.nvim_del_augroup_by_id, group) end
+    session:close()
+    if spec.on_close then spec.on_close() end
+  end
+
+  local rows = { { name = "prompt", height = 3 }, { name = "results" } }
+  if cfg.prompt == "bottom" then rows = { rows[2], rows[1] } end
+  picker = kit_picker.open({
+    spec = { width = cfg.width or 0.8, height = cfg.height or 0.6, gap = 0, rows = rows },
+    debounce = 0,
+    -- the query is taken over on TextChanged below, at once: the list is filtered in slices anyway
+    on_change = function() end,
+    keys = keymap,
+    on_close = on_closed,
+  })
+  if not picker then
+    session:close()
+    return nil
+  end
+  prompt, results = picker.slots.prompt, picker.slots.results
+  open_views[prompt.winid], open_views[results.winid] = view, view
+
+  api.nvim_set_option_value("filetype", "pickers_input", { buf = prompt.bufnr })
+  api.nvim_set_option_value("filetype", "pickers_list", { buf = results.bufnr })
+  api.nvim_set_option_value("wrap", false, { win = results.winid, scope = "local" })
+  if spec.title then prompt:set_title(spec.title) end
+
+  group = autocmd.group("pickers_native_" .. prompt.winid, true)
+  autocmd.create({ "TextChangedI", "TextChanged" }, apply_query, {
+    group = group,
+    buffer = prompt.bufnr,
+    record = false,
+    desc = "pickers.native: the query changed",
+  })
+  autocmd.create({ "VimResized", "WinResized" }, request_redraw, {
+    group = group,
+    record = false,
+    desc = "pickers.native: the list has another height",
+  })
+
+  for _, key in ipairs(spec.marked_keys or {}) do
+    marks[key] = true
+  end
+  session:set_query(last_query)
+  session:set_items(spec.items or {})
+  if last_query ~= "" then
+    api.nvim_buf_set_lines(prompt.bufnr, 0, -1, false, { last_query })
+    pcall(api.nvim_win_set_cursor, prompt.winid, { 1, #last_query })
+    vim.cmd("startinsert!")
+  end
+  redraw()
+  return view
+end
+
+return M
