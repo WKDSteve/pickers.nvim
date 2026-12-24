@@ -78,6 +78,10 @@ filetree.nvim and wants zero positions to differ (both read the rule from
 it the spec prints "n/a" and passes. It has its own file so that the modules of
 filetree.nvim are not loaded into the process of the other suites.
 
+`collection_commands_spec.lua` pins the argument counts of the generated
+collection commands (`:{Name}Files` / `Grep` / `Smart` take none, `FileGrep`
+keeps its query).
+
 Everything else lives in `pickers_spec.lua`, one commented suite per area. The
 suites read top to bottom as a tour of the plugin: config normalisation
 (collections, keymaps, `history`, `result_count`, `display`, and the removed

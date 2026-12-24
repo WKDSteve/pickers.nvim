@@ -24,19 +24,19 @@ function M.register(coll)
   if vim.fn.exists(":" .. files_cmd) ~= 2 then
     util.usercmd(files_cmd, function(_)
       require("pickers.command").handle({ fargs = { name, "files" } })
-    end, "[pickers coll] :" .. files_cmd .. " → :Pickers " .. name .. " files", "?")
+    end, "[pickers coll] :" .. files_cmd .. " → :Pickers " .. name .. " files", 0)
   end
 
   if vim.fn.exists(":" .. grep_cmd) ~= 2 then
     util.usercmd(grep_cmd, function(_)
       require("pickers.command").handle({ fargs = { name, "grep" } })
-    end, "[pickers coll] :" .. grep_cmd .. " → :Pickers " .. name .. " grep", "?")
+    end, "[pickers coll] :" .. grep_cmd .. " → :Pickers " .. name .. " grep", 0)
   end
 
   if vim.fn.exists(":" .. smart_cmd) ~= 2 then
     util.usercmd(smart_cmd, function(_)
       require("pickers.command").handle({ fargs = { name, "smart" } })
-    end, "[pickers coll] :" .. smart_cmd .. " → :Pickers " .. name .. " smart", "?")
+    end, "[pickers coll] :" .. smart_cmd .. " → :Pickers " .. name .. " smart", 0)
   end
 
   local filegrep_cmd = pascal .. "FileGrep"

@@ -26,7 +26,7 @@ end
 ---@param name     string
 ---@param fn       fun(opts: table)
 ---@param desc     string
----@param nargs    string|nil  default "*"
+---@param nargs    string|integer|nil  default "*"
 ---@param complete? fun(arglead: string, cmdline: string, cursorpos: integer): string[]
 function M.usercmd(name, fn, desc, nargs, complete)
   local opts = { desc = desc, nargs = nargs or "*" }
