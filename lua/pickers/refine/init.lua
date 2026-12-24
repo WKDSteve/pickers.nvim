@@ -43,7 +43,8 @@ local function clause_matches(clause, value)
       local ok, found = pcall(string.find, value, clause.term)
       hit = ok and found ~= nil
     else
-      hit = value:lower():find(clause.term:lower(), 1, true) ~= nil
+      local fold = require("pickers.smart.score").fold
+      hit = fold(value):find(fold(clause.term), 1, true) ~= nil
     end
   end
   if clause.negate then return not hit end

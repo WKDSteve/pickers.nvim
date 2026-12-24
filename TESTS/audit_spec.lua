@@ -534,3 +534,47 @@ describe("a $NAME in a file name", function()
     assert.is_true(vim.tbl_contains(texts, "f.txt"), vim.inspect(texts))
   end)
 end)
+
+describe("letters outside ASCII", function()
+  it("match whatever their case, as ASCII ones do", function()
+    local score = require("pickers.smart.score")
+    local w = { filename = 1, content = 1, both = 1 }
+    assert.is_number(score.score_file("übersicht", "docs/Übersicht.md", w))
+    assert.is_number(score.score_file("ÜBERSICHT", "docs/übersicht.md", w))
+  end)
+
+  it("smart and filegrep find the file by its name", function()
+    vim.fn.writefile({ "x" }, at("Übersicht.md"))
+    vim.fn.writefile({ "x" }, at("other.md"))
+    local search = require("pickers.smart.search")
+    local entry = {
+      root = tmp,
+      rels = { "Übersicht.md", "other.md" },
+      names = { "Übersicht.md", "other.md" },
+      lower = { ("Übersicht.md"):lower(), "other.md" },
+      done = true,
+      ok = true,
+    }
+    local listing = search.listing
+    search.listing = function()
+      return entry
+    end
+    local ok, files = pcall(search.listed, tmp, {}, "übers", 100)
+    local ok2, exact = pcall(search.listed, tmp, {}, "Übers", 100)
+    search.listing = listing
+    assert(ok and ok2)
+    assert.equals(1, #files)
+    assert.equals("Übersicht.md", files[1].path)
+    assert.equals(1, #exact)
+  end)
+
+  it("the quickfix filter, too", function()
+    local refine = require("pickers.refine")
+    local keep = refine.predicate({ { field = "t", term = "übers" } }, {
+      t = function(item)
+        return item
+      end,
+    })
+    assert.is_true(keep("Übersicht"))
+  end)
+end)
