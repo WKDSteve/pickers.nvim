@@ -179,7 +179,8 @@ local function list_lines(picker)
   if not ok or type(items) ~= "table" then return out end
   for _, it in ipairs(items) do
     local path = M.item_path(it)
-    out[#out + 1] = path and vim.fn.fnamemodify(path, ":~:.") or tostring(it.text or "")
+    local row = path and vim.fn.fnamemodify(path, ":~:.") or tostring(it.text or "")
+    out[#out + 1] = (row:gsub("[\r\n]+", " ")) -- one entry, one line: a buffer line has no break
   end
   return out
 end

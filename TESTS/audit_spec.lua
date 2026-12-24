@@ -456,3 +456,33 @@ describe("a generated preview", function()
     assert.same({ "a", "b" }, drawn(pm.new({ items = { item } }):spec(item)))
   end)
 end)
+
+describe("the mouse menu", function()
+  local mouse = require("pickers.preview_mouse")
+
+  ---@param items table[]
+  ---@param label string
+  local function click(items, label)
+    local picker = {
+      close = function() end,
+      current = function() end,
+      items = function()
+        return items
+      end,
+    }
+    for _, entry in ipairs(mouse.menu_items(picker, "list", vim.api.nvim_get_current_win())) do
+      if entry.name == label or entry.label == label then
+        return (entry.cmd or entry.action or entry.fn)()
+      end
+    end
+    error("no such entry: " .. label)
+  end
+
+  it("all entries in a new buffer: an entry of several lines is one line there", function()
+    click({ { text = "a\nb" }, { text = "c" } }, "Open all entries in a new buffer")
+    vim.wait(1000, function()
+      return vim.api.nvim_buf_line_count(0) > 1
+    end, 5)
+    assert.same({ "a b", "c" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+  end)
+end)
