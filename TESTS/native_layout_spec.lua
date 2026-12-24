@@ -308,8 +308,21 @@ end
 print("native layout: what was typed before")
 do
   same("a source is a file name", history.slug("Greek letters"), "greek-letters")
-  same("whatever it is called", history.slug("  Öffne: *.lua  "), "ffne-lua")
-  same("even nothing", history.slug("???"), "list")
+  check(
+    "a name that loses letters gets a hash of the whole name",
+    history.slug("  Öffne: *.lua  "):match("^ffne%-lua%-%x%x%x%x%x%x%x%x$") ~= nil,
+    history.slug("  Öffne: *.lua  ")
+  )
+  check("even nothing", history.slug("???"):match("^list%-%x%x%x%x%x%x%x%x$") ~= nil)
+  check(
+    "two names in another script are two files",
+    history.slug("Дела") ~= history.slug("Файлы")
+      and history.slug("Дела") == history.slug("Дела")
+  )
+  same("a count in brackets is not part of the name", history.slug("Files (23)"), "files")
+  same("whatever it counts", history.slug("Grep (3/1,200)"), history.slug("Grep (17/1,200)"))
+  same("brackets with words stay", history.slug("Files (all)"), "files-all")
+  same("a name that is only a count stays one", history.slug("(23)"), "23")
   -- the choice of the layout section above was a use of this source, too
   same("the query of an earlier choice is there", history.load("Greek letters"), { "a" })
   vim.fn.delete(history.path("Greek letters"))
@@ -333,6 +346,11 @@ do
   press(view, "<CR>")
   settle()
   same("the newest is last", history.load("Greek letters"), { "gam", "bet" })
+  same(
+    "the write leaves nothing beside the file",
+    vim.fn.readdir(hist_dir),
+    { "native-greek-letters.txt" }
+  )
 
   -- stepping through it
   view = open()

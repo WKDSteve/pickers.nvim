@@ -26,7 +26,8 @@ and this feature does not pretend otherwise:
   core, always on, one file per source, with no knob exposed anywhere in its
   opts schema. Setting `history.enabled` while on snacks is a no-op *for
   snacks* and still takes effect for the other two if they are installed.
-- **native** keeps one file per list (`native-<title>.txt`), written when a row
+- **native** keeps one file per list (`native-<title>.txt`; a count in brackets
+  such as "Files (23)" is not part of the name), written when a row
   was chosen or acted on; `<C-Up>`/`<C-Down>` step through it. See
   [ENGINES.md](ENGINES.md#the-native-engine-own-list-off-by-default).
 

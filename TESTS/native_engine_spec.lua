@@ -571,6 +571,45 @@ do
   vim.cmd("stopinsert")
 end
 
+print("native engine: an editor without room for the list")
+do
+  local kit = require("lib.nvim.ui.kit.picker")
+  local real_open = kit.open
+  ---@diagnostic disable-next-line: duplicate-set-field
+  kit.open = function()
+    return nil
+  end
+  said = {}
+  local cancelled = 0
+  native.pick_item({
+    items = { "a" },
+    prompt = "Rows",
+    on_select = function() end,
+    on_cancel = function()
+      cancelled = cancelled + 1
+    end,
+  })
+  settle()
+  check(
+    "the message says there is no room, not that lib.nvim is missing",
+    #said == 1
+      and said[1]:find("no room", 1, true) ~= nil
+      and not said[1]:find("needs lib.nvim", 1, true),
+    vim.inspect(said)
+  )
+  same("the call ends as a dismissal", cancelled, 1)
+  said = {}
+  local none = require("pickers.pick_provider").provider.list({ items = { "a" } })
+  check("the list of lib.nvim.pick gets none", none == nil or none.is_closed())
+  check(
+    "and the reason is said",
+    #said >= 1 and said[1]:find("no room", 1, true) ~= nil,
+    vim.inspect(said)
+  )
+  kit.open = real_open
+  said = {}
+end
+
 print("native engine: the cursor stays on its row while the list fills")
 do
   local provider = require("pickers.pick_provider").provider

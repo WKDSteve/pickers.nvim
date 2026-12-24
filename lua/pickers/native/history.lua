@@ -5,6 +5,10 @@
 --- is the name a list is opened under (its title): the list of buffers has its own queries, the list of tasks
 --- its own. Kept only with `history.enabled`, at most `history.limit` queries per source; a query that is
 --- typed again moves to the end.
+---
+--- The file is named after the source, without what changes from one opening to the next (a count in
+--- brackets: "Files (23)"). A name that loses letters on the way (anything but ASCII letters and digits) gets a
+--- short hash of the whole name, so that two sources in another script do not share one file.
 
 local M = {}
 
@@ -12,9 +16,16 @@ local M = {}
 ---@param source string
 ---@return string
 function M.slug(source)
-  local slug = source:lower():gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", "")
+  -- a count in brackets is not part of the name: "Files (23)", "Grep (3/120)"
+  local name = vim.trim((source:gsub("%s*%([%d%s/.,]+%)", "")))
+  if name == "" then name = source end
+  local slug = name:lower():gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", "")
+  -- %w is ASCII here: every other letter is gone from the slug
+  local lost = slug == "" or name:find("[\128-\255]") ~= nil
   if slug == "" then slug = "list" end
-  return slug:sub(1, 80)
+  slug = slug:sub(1, 80)
+  if lost then slug = slug .. "-" .. vim.fn.sha256(name):sub(1, 8) end
+  return slug
 end
 
 ---@return boolean
@@ -61,11 +72,10 @@ function M.add(source, query)
   end
   kept[#kept + 1] = query
   local from = math.max(1, #kept - limit + 1)
-  local fd = io.open(M.path(source), "wb")
-  if not fd then return false end
-  fd:write(table.concat(kept, "\n", from) .. "\n")
-  fd:close()
-  return true
+  -- beside the file, then over it: a list that is closed while Neovim exits never leaves half a history
+  local ok, write = pcall(require, "lib.nvim.fs.write.atomic")
+  if not ok then return false end
+  return (write(M.path(source), table.concat(kept, "\n", from) .. "\n", { mkdirp = true })) == true
 end
 
 return M

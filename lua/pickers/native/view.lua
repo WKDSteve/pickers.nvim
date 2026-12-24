@@ -71,8 +71,9 @@ end
 
 ---@param spec Pickers.Native.ViewSpec
 ---@return Pickers.Native.View|nil
+---@return "no_core"|"no_room"|nil why  Why there is no list: lib.nvim lacks its core, or the editor has no room.
 function M.open(spec)
-  if not M.available() then return nil end
+  if not M.available() then return nil, "no_core" end
   local core = require("lib.nvim.pick.core")
   local kit_picker = require("lib.nvim.ui.kit.picker")
   local autocmd = require("lib.nvim.bindings.autocmd")
@@ -916,7 +917,7 @@ function M.open(spec)
 
   if not mount() then
     session:close()
-    return nil
+    return nil, "no_room"
   end
 
   for _, key in ipairs(spec.marked_keys or {}) do

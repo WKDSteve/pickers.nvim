@@ -11,8 +11,9 @@
 --- or on the row under the cursor alone (everything that opens something). A row without a file has nothing
 --- to open or copy: the action says so and the list stays as it is.
 ---
---- Not in the table, because the native list has nothing behind them yet: `history_back`/`history_forward`
---- (no query history), `preview_toggle` (the layouts are a later step), `tab_next`/`tab_prev`.
+--- The query history (`history_back`/`history_forward`) and the layouts (`layout`) are the view's own
+--- (`pickers.native.view`); the cheatsheet lists them from here. Not in the table, because the native list has
+--- nothing behind them: `preview_toggle`, `tab_next`/`tab_prev`.
 
 local notify = require("lib.nvim.notify").create("[pickers.native]")
 

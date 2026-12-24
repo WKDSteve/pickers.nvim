@@ -17,6 +17,13 @@
 
 local notify = require("lib.nvim.notify").create("[pickers.engines.native]")
 
+---Why a list did not open, in words (`pickers.native.view.open`).
+---@type table<string, string>
+local NO_LIST = {
+  no_core = "the native list needs lib.nvim with lib.nvim.pick.core",
+  no_room = "the native list has no room: the editor is too small for its windows",
+}
+
 local M = {}
 
 ---@return boolean
@@ -163,7 +170,8 @@ function M.pick_item(opts)
     }
   end
 
-  view = require("pickers.native.view").open({
+  local why
+  view, why = require("pickers.native.view").open({
     items = opts.items,
     text = item_text,
     preview = preview,
@@ -192,7 +200,7 @@ function M.pick_item(opts)
     on_close = outcome.closed,
   })
   if not view then
-    notify.error("the native list needs lib.nvim with lib.nvim.pick.core")
+    notify.error(NO_LIST[why] or NO_LIST.no_core)
     outcome.closed()
     return
   end
@@ -294,7 +302,8 @@ function M.list(opts)
   end
 
   local streaming = type(opts.items) == "function"
-  view = require("pickers.native.view").open({
+  local why
+  view, why = require("pickers.native.view").open({
     preview = preview,
     preview_title = function(_, spec)
       return file_title(spec) or "Preview"
@@ -324,7 +333,11 @@ function M.list(opts)
     end,
     on_close = outcome.closed,
   })
-  if not view then return nil end
+  if not view then
+    -- too small an editor is said here: the caller only learns that there is no list
+    if why == "no_room" then notify.error(NO_LIST.no_room) end
+    return nil
+  end
 
   function handle.set_items(items, o)
     if not ended then view.set_items(vim.list_slice(items or {}), o) end
