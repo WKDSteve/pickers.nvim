@@ -126,3 +126,78 @@ describe("browse.rename and :w", function()
     assert.is_true(vim.bo.modified)
   end)
 end)
+
+describe("entry actions on fzf-lua", function()
+  local ICON = "\239\130\156\226\128\130" -- an icon and fzf-lua's separator (U+2002)
+
+  ---The part of fzf-lua's own `path.entry_to_file` these rows need.
+  local fake_path = {
+    entry_to_file = function(line, o)
+      local rest = line:gsub("^.*\226\128\130", "")
+      local file, lnum = rest:match("^(.-):(%d+):")
+      return { path = o.cwd .. "/" .. (file or rest), line = tonumber(lnum) or 0 }
+    end,
+  }
+
+  ---@param key string
+  ---@param line string
+  ---@param o table
+  ---@return string|nil
+  local function copied(key, line, o)
+    local got, resumed
+    local fakes = {
+      ["fzf-lua.path"] = fake_path,
+      ["fzf-lua"] = {
+        resume = function()
+          resumed = true
+        end,
+      },
+      ["pickers.entry_actions.path_copy"] = setmetatable({
+        run = function(_, paths)
+          got = paths[1]
+        end,
+      }, { __index = require("pickers.entry_actions.path_copy") }),
+    }
+    with_modules(fakes, { "pickers.entry_actions.adapters.fzf" }, function()
+      require("pickers.entry_actions.adapters.fzf").get_actions()[key]({ line }, o)
+      vim.wait(1000, function()
+        return resumed
+      end, 5)
+    end)
+    return got
+  end
+
+  it("a file name with a space is taken whole, below the picker's own root", function()
+    assert.equals(at("my file.txt"), copied("ctrl-y", ICON .. "my file.txt", { cwd = tmp }))
+    assert.equals(at("sub/my file.txt"), copied("ctrl-y", "sub/my file.txt", { cwd = tmp }))
+  end)
+
+  it("a grep row gives its file, not a word of the matched text", function()
+    assert.equals(at("a.lua"), copied("ctrl-y", ICON .. "a.lua:12:3:local x = 1", { cwd = tmp }))
+    assert.equals(at("a.lua"), copied("ctrl-y", "a.lua:12:3:\treturn x", { cwd = tmp }))
+  end)
+
+  it("the hidden file of a list row still counts", function()
+    assert.equals(at("b c.lua"), copied("ctrl-y", "[ M] b c.lua\t" .. at("b c.lua"), { cwd = "/" }))
+  end)
+
+  it("create file asks in the folder of the row", function()
+    local got
+    local fakes = {
+      ["fzf-lua.path"] = fake_path,
+      ["pickers.entry_actions.create_file"] = {
+        run = function(path)
+          got = path
+        end,
+      },
+    }
+    with_modules(fakes, { "pickers.entry_actions.adapters.fzf" }, function()
+      local actions = require("pickers.entry_actions.adapters.fzf").get_actions()
+      actions["ctrl-a"]({ "sub dir/f.txt" }, { cwd = tmp })
+      vim.wait(1000, function()
+        return got ~= nil
+      end, 5)
+    end)
+    assert.equals(at("sub dir/f.txt"), got)
+  end)
+end)

@@ -45,6 +45,7 @@
 
 local notify = require("lib.nvim.notify").create("[pickers.entry_actions.adapters.fzf]")
 local extract = require("pickers.entry_actions.extract.fzf")
+local report = require("pickers.engines.report")
 local create_file = require("pickers.entry_actions.create_file")
 local open_background = require("pickers.entry_actions.open_background")
 local path_copy = require("pickers.entry_actions.path_copy")
@@ -77,11 +78,38 @@ local function resume()
 end
 
 ---@internal
+---The path of one fzf line. fzf-lua's own `entry_to_file` reads it: it knows the icon column, the
+---`file:line:col:text` of a grep row and the root the row is relative to (`o.cwd`). A list row of
+---`pickers.engines.fzf` that carries a hidden `\t<file>` field is read by our extractor, as is every
+---line when fzf-lua cannot answer.
+---@param line string
+---@param o table|nil  fzf-lua's options of the run
+---@return string|nil
+local function path_of(line, o)
+  local shown, hidden = line:match("^([^\t]*)\t(.+)$")
+  local is_file = hidden
+    and report.is_absolute(hidden)
+    -- a grep row has a tab in its text, not a file
+    and (vim.uv.fs_stat(hidden) ~= nil or not shown:find(":%d+:"))
+  if not is_file and type(o) == "table" then
+    local ok, entry = pcall(function()
+      return require("fzf-lua.path").entry_to_file(line, o)
+    end)
+    if ok and type(entry) == "table" then
+      if type(entry.path) ~= "string" or entry.path == "" then return nil end
+      return report.absolute(entry.path, o.cwd)
+    end
+  end
+  return extract({ line })
+end
+
+---@internal
 ---Every path in `selected` (fzf hands over all Tab-selected lines, or just the
----current one), each run through the single-entry extractor.
+---current one).
 ---@param selected table|string|nil
+---@param o table|nil  fzf-lua's options of the run
 ---@return string[]
-local function extract_all(selected)
+local function extract_all(selected, o)
   -- A metadata table (`{ path = ... }`) is ONE entry, a list is many lines.
   if type(selected) == "table" and (selected.path or selected.filename) then
     local path = extract(selected)
@@ -91,7 +119,12 @@ local function extract_all(selected)
   local lines = type(selected) == "table" and selected or { selected }
   local paths = {}
   for _, line in ipairs(lines) do
-    local path = extract(type(line) == "string" and { line } or line)
+    local path
+    if type(line) == "string" then
+      path = path_of(line, o)
+    else
+      path = extract(line)
+    end
     if path then paths[#paths + 1] = path end
   end
   return paths
@@ -100,10 +133,10 @@ end
 ---@internal
 ---Path-copy entry action (see pickers.entry_actions.path_copy), then resume.
 ---@param fmt string
----@return fun(selected: table|string)
+---@return fun(selected: table|string, o: table|nil)
 local function do_copy(fmt)
-  return function(selected)
-    path_copy.run(fmt, extract_all(selected), { win = origin_win() })
+  return function(selected, o)
+    path_copy.run(fmt, extract_all(selected, o), { win = origin_win() })
     resume()
   end
 end
@@ -114,8 +147,9 @@ end
 ---its process before an action runs, so there is nothing to close and, unlike
 ---the copy actions, nothing to resume.
 ---@param selected table|string
-local function do_link_insert(selected)
-  local paths, win = extract_all(selected), origin_win()
+---@param o table|nil  fzf-lua's options of the run
+local function do_link_insert(selected, o)
+  local paths, win = extract_all(selected, o), origin_win()
   vim.defer_fn(function()
     link_insert.run(paths, { win = win })
   end, 50)
@@ -125,10 +159,10 @@ end
 ---System entry action (see pickers.entry_actions.system) on the first
 ---selected entry, then resume.
 ---@param action "open"|"reveal"
----@return fun(selected: table|string)
+---@return fun(selected: table|string, o: table|nil)
 local function do_system(action)
-  return function(selected)
-    system.run(action, extract_all(selected)[1])
+  return function(selected, o)
+    system.run(action, extract_all(selected, o)[1])
     resume()
   end
 end
@@ -139,8 +173,9 @@ end
 ---refusal (no OCR, not an image) resumes the picker, a read does not -- the
 ---text in its split is the answer.
 ---@param selected table|string
-local function do_ocr_image(selected)
-  local abs = ocr_image.target(extract_all(selected)[1])
+---@param o table|nil  fzf-lua's options of the run
+local function do_ocr_image(selected, o)
+  local abs = ocr_image.target(extract_all(selected, o)[1])
   if not abs then
     resume()
     return
@@ -156,8 +191,9 @@ end
 ---a refusal (no tree, no path) resumes the picker, a reveal does not -- the
 ---tree is the answer.
 ---@param selected table|string
-local function do_tree_reveal(selected)
-  local abs = tree_reveal.target(extract_all(selected)[1])
+---@param o table|nil  fzf-lua's options of the run
+local function do_tree_reveal(selected, o)
+  local abs = tree_reveal.target(extract_all(selected, o)[1])
   if not abs then
     resume()
     return
@@ -169,8 +205,9 @@ end
 
 ---@internal
 ---@param selected table|string
-local function do_open_background(selected)
-  local path = extract(selected)
+---@param o table|nil  fzf-lua's options of the run
+local function do_open_background(selected, o)
+  local path = extract_all(selected, o)[1]
   if not path then
     notify.warn("No valid path found")
     return
@@ -183,8 +220,9 @@ end
 
 ---@internal
 ---@param selected table|string
-local function do_create_file(selected)
-  local path = extract(selected)
+---@param o table|nil  fzf-lua's options of the run
+local function do_create_file(selected, o)
+  local path = extract_all(selected, o)[1]
   if not path then
     notify.warn("No valid path found")
     return
