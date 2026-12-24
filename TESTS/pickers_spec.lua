@@ -2948,6 +2948,29 @@ do
     vim.inspect(paths_unstaged)
   )
 
+  -- `git rm --cached`: git lists the path twice, lib.nvim keeps the staged code in `index_code`.
+  local function codes(entry, filter)
+    return vim.tbl_map(function(r)
+      return r.path .. ":" .. r.code
+    end, gsf.build_rows({ ["kept.lua"] = entry }, filter))
+  end
+  local uncached = { code = "??", index_code = "D " }
+  local staged_codes = codes(uncached, "staged")
+  check(
+    "git_status_filtered.build_rows: 'staged' lists a file after git rm --cached, as D",
+    vim.deep_equal(staged_codes, { "kept.lua:D " }),
+    vim.inspect(staged_codes)
+  )
+  check(
+    "git_status_filtered.build_rows: ... 'all' and 'unstaged' list it once, as untracked",
+    vim.deep_equal(codes(uncached, "all"), { "kept.lua:??" })
+      and vim.deep_equal(codes(uncached, "unstaged"), { "kept.lua:??" })
+  )
+  check(
+    "git_status_filtered.build_rows: without index_code (older lib.nvim) 'staged' leaves it out",
+    #codes({ code = "??" }, "staged") == 0 and #codes({ code = "??" }, "all") == 1
+  )
+
   check("git_status_filtered.build_rows: nil map -> empty", #gsf.build_rows(nil, "all") == 0)
 
   -- to_items: pure string joins, no filesystem access.

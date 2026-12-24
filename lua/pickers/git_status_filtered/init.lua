@@ -89,14 +89,19 @@ end
 ---Filter `map` (a `Lib.Git.StatusMap`) down to `filter`, sorted by path.
 ---Pure -- takes an already-parsed status map, so it is testable with a
 ---fixture, no git process and no repo needed.
----@param map table<string, { code: string, orig_path: string|nil }>
+---
+---After `git rm --cached` git lists a path twice, `D ` and `??`; lib.nvim keeps
+---the staged one in `index_code` (an older lib.nvim has no such field). Under
+---"staged" the file is listed with that code, otherwise with `??`.
+---@param map table<string, { code: string, orig_path: string|nil, index_code: string|nil }>
 ---@param filter Pickers.GitStatusFiltered.Filter
 ---@return Pickers.GitStatusFiltered.Row[]
 function M.build_rows(map, filter)
   local out = {}
   for path, entry in pairs(map or {}) do
-    if M.matches_filter(entry.code, filter) then
-      out[#out + 1] = { path = path, code = entry.code, orig_path = entry.orig_path }
+    local code = filter == "staged" and entry.index_code or entry.code
+    if M.matches_filter(code, filter) then
+      out[#out + 1] = { path = path, code = code, orig_path = entry.orig_path }
     end
   end
   table.sort(out, function(a, b)
