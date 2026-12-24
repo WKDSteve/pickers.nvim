@@ -210,18 +210,45 @@ describe("a folder called $NAME", function()
     if vim.fn.has("win32") == 0 then vim.list_extend(names, { "a*b", "a?b", 'a"b', "a\nb" }) end
 
     it("is not expanded where it is on disk", function()
-      for _, expand in ipairs({ vim.fs.normalize, vim.fn.expand }) do
-        local wrapped = literal_mod.wrap(expand)
-        for _, name in ipairs(names) do
-          local path = tmp .. "/" .. name .. "/file"
-          vim.fn.mkdir(vim.fs.dirname(path), "p")
-          -- a file that is still to be created
-          assert.equals(path, vim.fs.normalize(wrapped(path), { expand_env = false }))
-          vim.fn.writefile({ name }, path)
-          assert.equals(path, vim.fs.normalize(wrapped(path), { expand_env = false }))
+      local wrapped = literal_mod.wrap(vim.fs.normalize)
+      for _, name in ipairs(names) do
+        local path = tmp .. "/" .. name .. "/file"
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+        -- a file that is still to be created
+        assert.equals(path, vim.fs.normalize(wrapped(path), { expand_env = false }))
+        vim.fn.writefile({ name }, path)
+        assert.equals(path, vim.fs.normalize(wrapped(path), { expand_env = false }))
+      end
+      -- once is enough
+      assert.equals(wrapped, literal_mod.wrap(wrapped))
+    end)
+
+    it("is not expanded by fzf-lua, with either separator", function()
+      local mods, saved = { "fzf-lua.libuv", "fzf-lua.utils" }, {}
+      for _, mod in ipairs(mods) do
+        saved[mod] = package.loaded[mod]
+      end
+      -- what the two functions of fzf-lua do
+      local libuv, utils = { expand = vim.fn.expand }, {}
+      utils.pcall_expand = function(path)
+        return vim.fn.expand((path:gsub("%-", "\\-")))
+      end
+      package.loaded["fzf-lua.libuv"], package.loaded["fzf-lua.utils"] = libuv, utils
+      literal_mod.install("fzf-lua")
+      for _, mod in ipairs(mods) do
+        package.loaded[mod] = saved[mod]
+      end
+      local seps = vim.fn.has("win32") == 1 and { "/", "\\" } or { "/" }
+      for _, name in ipairs({ "$" .. VAR, "a-b$" .. VAR, "[id]-x", "[a-b]", "{a,b}", "a`b`" }) do
+        local path = tmp .. "/" .. name .. "/c-d.txt"
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+        vim.fn.writefile({ name }, path)
+        for _, sep in ipairs(seps) do
+          for _, expand in ipairs({ libuv.expand, utils.pcall_expand }) do
+            local got = expand((path:gsub("/", sep)))
+            assert.equals(path, vim.fs.normalize(got, { expand_env = false }))
+          end
         end
-        -- once is enough
-        assert.equals(wrapped, literal_mod.wrap(wrapped))
       end
     end)
 

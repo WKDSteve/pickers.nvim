@@ -48,13 +48,24 @@ end
 ---@type table<function, true>
 local wrapped = setmetatable({}, { __mode = "k" })
 
+---The separators `vim.fn.expand()` answers with, nothing else of it. Not even a path with stand-ins may go through it
+---on Windows: it drops a backslash in front of a control character and keeps the one fzf-lua puts before a `-`.
+---@param path string
+---@return string
+local function own_separators(path)
+  if package.config:sub(1, 1) == "/" or vim.o.shellslash then return path end
+  return (path:gsub("/", "\\"))
+end
+
 ---`expand` that leaves the name of a literal path alone (its slashes are still tidied up).
 ---@param expand fun(path: string, ...: any): string
+---@param tidy (fun(path: string): string)|nil  for a literal path instead of `expand`, where that is `vim.fn.expand()`
 ---@return fun(path: string, ...: any): string
-function M.wrap(expand)
+function M.wrap(expand, tidy)
   if wrapped[expand] then return expand end
   local function literal(path, ...)
     if not M.is_literal(path) then return expand(path, ...) end
+    if tidy then return tidy(path) end
     return (expand((path:gsub(SPECIAL, STAND_IN)), ...):gsub("[\1-\8]", BACK))
   end
   wrapped[literal] = true
@@ -70,8 +81,8 @@ local INSTALL = {
   end,
   ["fzf-lua"] = function()
     local libuv, utils = require("fzf-lua.libuv"), require("fzf-lua.utils")
-    libuv.expand = M.wrap(libuv.expand)
-    utils.pcall_expand = M.wrap(utils.pcall_expand)
+    libuv.expand = M.wrap(libuv.expand, own_separators)
+    utils.pcall_expand = M.wrap(utils.pcall_expand, own_separators)
   end,
   snacks = function()
     require("snacks")
