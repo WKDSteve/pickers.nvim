@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a killed `fd` or `df` counted as finished.** `vim.system` reports a process a signal ended as `code = 0` with the output up to that point: the snacks folder picker opened with a part of the folders, and `:Pickers drives` kept a part of the mounts for a minute. The first is an error now, the second falls back to the fixed list (`/`, `/media` ...). `TESTS/pickers_spec.lua`.
+
 [x] **One guaranteed version per foreign engine.** telescope, fzf-lua and snacks each have one commit pickers.nvim is tested with, named in `pickers.engines.versions` only: `.testing.lua` reads the CI checkouts from it, `plugin_spec({ own_engine = true })` pins the engine to it (`pin_engine = false` turns that off), and `:checkhealth pickers` warns about another installed version. See docs/FEATURES/ENGINES.md. `TESTS/engine_versions_spec.lua`.
 
 [x] **pickers.nvim answers `lib.nvim.pick`.** `setup()` registers `pickers.pick_provider`: `select`, `files`/`grep`/`smart`, `list` and `builtin` of consumers (diff.nvim, gitsuite.nvim) go to the configured engine, with an end that is reported once, choice or dismissal. The engine adapters learned `on_cancel`, `on_open` and `cursor` for `pick_item` and `on_pick` for files and grep; equal rows no longer fold into one on fzf-lua. See docs/FEATURES/PICK_PROVIDER.md.

@@ -6401,6 +6401,26 @@ do
     captured and captured.items[1] and captured.items[1].file
   )
 
+  -- A real process ended by a signal is `code = 0` with a part of the output: half the folders
+  -- must not open as if they were all of them.
+  if vim.fn.has("win32") == 0 then
+    captured = nil
+    local gone
+    vim.system = function(_cmd, opts, cb)
+      return orig_system({ "sh", "-c", "echo sub_a; kill -9 $$" }, opts, function(res)
+        cb(res)
+        vim.schedule(function()
+          gone = true
+        end)
+      end)
+    end
+    snacks_engine.pick_dir({ cwd = abs_cwd, prompt = "Folder> ", on_select = function() end })
+    vim.wait(5000, function()
+      return gone == true
+    end)
+    check("pick_dir/snacks: a killed fd opens no picker", gone == true and captured == nil)
+  end
+
   vim.system = orig_system
   vim.fn.executable = orig_executable
   package.loaded["pickers.engines.snacks"] = nil
@@ -7865,6 +7885,39 @@ do
     return got3 ~= nil
   end)
   check("drives.clear: forces the next call to shell out again", seen_cmd ~= nil)
+
+  -- A real process ended by a signal is `code = 0` with a part of the output: the mounts it got to
+  -- are not all of them, and would stay cached as such.
+  if not is_win then
+    local stubbed = vim.system
+    vim.system = function(_cmd, opts, cb)
+      return orig_system(
+        { "sh", "-c", "echo Mounted on; echo '" .. vim.fn.getcwd() .. "'; kill -9 $$" },
+        opts,
+        cb
+      )
+    end
+    drives.clear()
+    local half
+    drives.roots(function(r)
+      half = r
+    end)
+    vim.wait(5000, function()
+      return half ~= nil
+    end)
+    check(
+      "drives.roots: a killed df gives the fixed list, not half of its own",
+      half ~= nil and has(half, "/") and not has(half, vim.fn.getcwd()),
+      vim.inspect(half)
+    )
+    vim.system = stubbed
+    drives.clear()
+    drives.roots(function() end)
+    vim.wait(2000, function()
+      return seen_cmd ~= nil
+    end)
+    vim.wait(50)
+  end
 
   -- M.get(): the cached roots become a Pickers.Source with the expected
   -- prompt and noise-exclusion globs.
