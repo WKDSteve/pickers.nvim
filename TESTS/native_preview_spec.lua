@@ -364,10 +364,17 @@ do
   same("the first is shown", first(), "a")
   pv.show({ lines = { "b" } }, "b.txt")
   vim.wait(pause * 0.6)
+  local since_c = vim.uv.hrtime()
   pv.show({ lines = { "c" } }, "c.txt")
   vim.wait(pause * 0.6)
-  -- the pause since "b" is over, the one since "c" is not
-  same("a row that follows starts the wait again", first(), "a")
+  local shown = first()
+  -- the pause since "b" is over, the one since "c" is not: unless this machine was so busy that the wait
+  -- itself took longer than the pause
+  if (vim.uv.hrtime() - since_c) / 1e6 < pause * 0.9 then
+    same("a row that follows starts the wait again", shown, "a")
+  else
+    print("n/a  the machine was too busy to tell a restarted wait from one that ran out")
+  end
   check(
     "the last row is shown once nothing follows",
     vim.wait(2000, function()
