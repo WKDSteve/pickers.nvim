@@ -321,4 +321,34 @@ describe("the folder picker", function()
     assert(ok, err)
     assert.equals(at("sub"), picked)
   end)
+
+  it("fzf-lua: the icon in front of a row is not part of the folder", function()
+    local picked
+    local fakes = {
+      ["fzf-lua"] = {
+        files = function(o)
+          o.actions["default"]({ "\239\129\187\226\128\130sub dir/" }, { cwd = tmp })
+        end,
+      },
+      ["fzf-lua.path"] = {
+        entry_to_file = function(line, o)
+          return { path = o.cwd .. "/" .. line:gsub("^.*\226\128\130", "") }
+        end,
+      },
+      ["pickers.engines.fzf_version"] = {
+        install = function()
+          return false
+        end,
+      },
+    }
+    with_modules(fakes, { "pickers.engines.fzf" }, function()
+      require("pickers.engines.fzf").pick_dir({
+        cwd = tmp,
+        on_select = function(path)
+          picked = path
+        end,
+      })
+    end)
+    assert.equals(at("sub dir"), picked)
+  end)
 end)

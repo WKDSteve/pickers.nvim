@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: the folder scope on fzf-lua failed with file icons on.** The icon in front of the row became part of the path ("Not a valid directory"). `TESTS/audit_spec.lua`.
+
 [x] **Fix: the folder scope on telescope never opened anything.** `fd` prints absolute paths for an absolute search path, and the engine joined them onto the cwd again: every pick ended in "Not a valid directory". snacks had the same defect and its fix long ago. `TESTS/audit_spec.lua`.
 
 [x] **Fix: `zF` could replace a new quickfix list with the old one.** "Is this still the list I filtered?" compared the changedtick only, and every list of the stack counts its own from the same start: after a new `:grep` the full old list was written over its result. The id of the list is compared, too. `TESTS/audit_spec.lua`.
