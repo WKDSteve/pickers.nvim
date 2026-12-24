@@ -142,6 +142,18 @@ describe("browse and the spelling of paths", function()
     assert.same({ "README.md" }, names)
   end)
 
+  it("a hard link of the new name is an entry of its own, not the file in another case", function()
+    vim.fn.writefile({ "x" }, at("Readme.md"))
+    if vim.uv.fs_lstat(at("README.md")) then
+      print("n/a  the case of a path does not count here")
+      return
+    end
+    assert(vim.uv.fs_link(at("Readme.md"), at("README.md")))
+    local ok, err = browse.rename(at("Readme.md"), at("README.md"))
+    assert.is_false(ok)
+    assert.matches("^exists", err)
+  end)
+
   it("the root of a drive lists the root, not the working directory", function()
     if not windows then
       print("n/a  no drives here")

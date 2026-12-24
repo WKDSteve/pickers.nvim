@@ -187,7 +187,16 @@ end
 local function case_only(from, to)
   if norm(from) == norm(to) or norm(from):lower() ~= norm(to):lower() then return false end
   local a, b = vim.uv.fs_lstat(from), vim.uv.fs_lstat(to)
-  return a ~= nil and b ~= nil and a.ino == b.ino and a.dev == b.dev
+  if not (a and b and a.ino == b.ino and a.dev == b.dev) then return false end
+  -- two hard links of one file are the same file, too: then the folder has an entry of the new name already, and
+  -- a rename onto it does nothing and says it did
+  local scan = vim.uv.fs_scandir(vim.fs.dirname(norm(to)))
+  local name = scan and vim.uv.fs_scandir_next(scan)
+  while name do
+    if name == vim.fs.basename(norm(to)) then return false end
+    name = vim.uv.fs_scandir_next(scan)
+  end
+  return scan ~= nil
 end
 
 ---@internal
