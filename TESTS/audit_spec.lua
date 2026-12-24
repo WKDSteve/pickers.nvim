@@ -590,3 +590,34 @@ describe("copy the folder of an entry", function()
     assert.equals("/", copy.build("dirname", "/"))
   end)
 end)
+
+describe(":PickersRepeat", function()
+  ---Dispatches `:Pickers <fargs>` and repeats it; what the engine got both times.
+  ---@param opts table
+  ---@return table first
+  ---@return table again
+  local function twice(opts)
+    local calls = {}
+    local engine = {
+      pick_files = function(o)
+        calls[#calls + 1] = o
+      end,
+    }
+    local engines = {
+      load = function()
+        return engine
+      end,
+    }
+    with_modules({ ["pickers.engines"] = engines }, { "pickers.last" }, function()
+      require("pickers.command").handle(opts)
+      require("pickers.last").run()
+    end)
+    return calls[1], calls[2]
+  end
+
+  it("keeps the search flags of the command", function()
+    local first, again = twice({ fargs = { "cwd", "files", "all" } })
+    assert.is_true(first.find.no_ignore)
+    assert.same(first.find, again.find)
+  end)
+end)

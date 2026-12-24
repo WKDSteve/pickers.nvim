@@ -69,7 +69,13 @@ end
 ---@param query    string|nil  initial query for the picker (pickers.tabs carries it across a switch)
 local function dispatch_action(action, source, engine_mod, find_all, query)
   if query and query ~= "" then source.query = query end
-  require("pickers.last").set(action, source)
+  local repeated = source
+  if type(find_all) == "table" and (action == "files" or action == "filegrep") then
+    -- the flags of this one call are part of what :PickersRepeat reopens
+    local find = vim.tbl_deep_extend("force", source.find or {}, find_all)
+    repeated = vim.tbl_extend("force", source, { find = find })
+  end
+  require("pickers.last").set(action, repeated)
   if action == "grep" then
     require("pickers.actions.grep").run(source, engine_mod)
   elseif action == "smart" then

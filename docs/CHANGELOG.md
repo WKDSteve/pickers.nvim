@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: `:PickersRepeat` forgot the search flags** of `:Pickers cwd files all` (or `hidden+...`): the same picker came back without the hidden and ignored files. `TESTS/audit_spec.lua`.
+
 [x] **Fix: "copy the parent directory" on a folder entry copied the folder itself.** `TESTS/audit_spec.lua`.
 
 [x] **Fix: umlauts and other letters outside ASCII were matched case-sensitively** by smart, filegrep and the quickfix filter: `übersicht` did not find `Übersicht.md`. ASCII letters always ignored the case. `TESTS/audit_spec.lua`.
