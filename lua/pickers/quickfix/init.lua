@@ -376,16 +376,18 @@ function M.apply(win)
   local qfbuf = vim.api.nvim_win_get_buf(win)
   local h = handle_for(qfbuf)
   local orig = originals[qfbuf]
-  if not orig or orig.tick ~= list_tick(win) then
-    -- Nothing remembered yet, or the list changed since we last wrote to
-    -- it -- a fresh :grep, an LSP references list, anything not from our
-    -- own apply()/restore() -- so the remembered "original" is for a list
-    -- that is gone; start over from what is actually showing now, and
-    -- drop clauses that were built against it.
+  if orig and orig.tick ~= list_tick(win) then
+    -- The list changed since we last wrote to it -- a fresh :grep, an LSP
+    -- references list, anything not from our own apply()/restore() -- so the
+    -- remembered "original" is for a list that is gone; start over from what
+    -- is actually showing now, and drop clauses that were built against it.
+    orig = nil
+    h:clear()
+  end
+  if not orig then
     local items, title = list_of(win)
     orig = { items = items, title = title }
     originals[qfbuf] = orig
-    h:clear()
   end
   local kept = h:apply(orig.items)
   set_list(win, kept, h:title(orig.title, #kept, #orig.items))
@@ -416,6 +418,13 @@ function M.filter(win)
   win = win or vim.api.nvim_get_current_win()
   local qfbuf = vim.api.nvim_win_get_buf(win)
   local h = handle_for(qfbuf)
+  local orig = originals[qfbuf]
+  if orig and orig.tick ~= list_tick(win) then
+    -- Another list by now: forget the old one before the prompt adds a clause,
+    -- not in apply(), which could not tell the new clause from the old ones.
+    originals[qfbuf] = nil
+    h:clear()
+  end
   h:prompt(function()
     if vim.api.nvim_win_is_valid(win) then
       if h:is_active() then

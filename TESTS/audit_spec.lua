@@ -201,3 +201,52 @@ describe("entry actions on fzf-lua", function()
     assert.equals(at("sub dir/f.txt"), got)
   end)
 end)
+
+describe("quickfix filter", function()
+  local quickfix = require("pickers.quickfix")
+
+  ---@param title string
+  ---@param names string[]
+  local function new_list(title, names)
+    local items = {}
+    for i, name in ipairs(names) do
+      items[i] = { filename = at(name), lnum = 1, text = name }
+    end
+    vim.fn.setqflist({}, " ", { title = title, items = items })
+  end
+
+  ---`zf`, "text contains <term>".
+  ---@param term string
+  local function type_filter(term)
+    local select, input = vim.ui.select, vim.ui.input
+    vim.ui.select = function(choices, _, cb)
+      for _, c in ipairs(choices) do
+        if c.field == "text" and not c.negate then return cb(c) end
+      end
+    end
+    vim.ui.input = function(_, cb)
+      cb(term)
+    end
+    local ok, err = pcall(quickfix.filter)
+    vim.ui.select, vim.ui.input = select, input
+    assert(ok, err)
+  end
+
+  it("the first filter typed into a list is applied", function()
+    new_list("A", { "one", "two", "three" })
+    vim.cmd("copen")
+    type_filter("two")
+    assert.equals(1, #vim.fn.getqflist())
+    quickfix.restore()
+    assert.equals(3, #vim.fn.getqflist())
+  end)
+
+  it("so is the first one after the list was replaced, without the old clauses", function()
+    new_list("A", { "one", "two" })
+    vim.cmd("copen")
+    type_filter("two")
+    vim.fn.setqflist({}, "r", { title = "B", items = { { text = "x1" }, { text = "x2" } } })
+    type_filter("x2")
+    assert.equals(1, #vim.fn.getqflist())
+  end)
+end)
