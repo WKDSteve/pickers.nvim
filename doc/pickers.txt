@@ -252,6 +252,7 @@ collection automatically becomes:
   • A `:Pickers <name>` scope (tab-completed alongside built-ins)
   • Compat commands  `:{PascalName}Files` / `:{PascalName}Grep` /
     `:{PascalName}Smart` / `:{PascalName}FileGrep [query]`
+    (the first three take no argument; one that is typed is ignored)
   • Optional keymaps (if `keys.files` / `keys.grep` / `keys.smart` /
     `keys.filegrep` are set)
 

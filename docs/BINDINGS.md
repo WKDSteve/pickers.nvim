@@ -75,6 +75,8 @@ Additionally, optional `keys.files` / `keys.grep` / `keys.smart` / `keys.filegre
 | **Smart** | `:{PascalName}Smart` | `:Pickers {name} smart` | `:NotesLuaSmart` $\rightarrow$ `:Pickers notes_lua smart` |
 | **FileGrep** | `:{PascalName}FileGrep [query]` | `:Pickers {name} filegrep` | `:NotesLuaFileGrep` $\rightarrow$ `:Pickers notes_lua filegrep` |
 
+`Files`, `Grep` and `Smart` take no argument: one that is typed is ignored, and `<Tab>` offers nothing.
+
 ---
 
 ## 4. Autocommands (`autocmds`)

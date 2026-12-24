@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **`<Tab>` after `:{PascalName}Files`, `Grep` and `Smart` of a collection** typed a tab character. They take no argument, so it offers nothing, as after `:FindConfig` and the like. `TESTS/pickers_spec.lua`.
+
 [x] **Fix: grep on fzf-lua listed two notices among the hits** ("Added missing '--line-number' flag to 'rg'"). The two flags are passed now. `TESTS/sheets/pickers-literal-fzf-lua.sheet.lua`.
 
 [x] **Fix: several folders on fzf-lua.** `files` over more than one root listed nothing: fd took the first folder for the pattern. `TESTS/sheets/pickers-literal-fzf-lua.sheet.lua`.
