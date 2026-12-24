@@ -33,9 +33,16 @@ require("pickers").setup({
       page_down = { "<C-f>" }, page_up = { "<C-b>" },
       mark = { "<Tab>" }, mark_up = { "<S-Tab>" },
       confirm = { "<CR>" }, close = { "<Esc>" },
+      history_back = { "<C-Up>" }, history_forward = { "<C-Down>" }, -- with history.enabled
+      layout = { "<M-p>" },                                           -- the next of `layouts`
     },
+    counter = true,        -- "12/340" in the frame of the prompt
+    layout = "default",    -- "default" (preview beside the rows) | "vertical" (above them) | "select" (none)
+    layouts = { "default", "vertical", "select" }, -- what the layout key steps through
+    select = { width = 0.5, height = 0.4 },        -- the size of the "select" layout
     preview = {            -- of a list whose rows have one; scrolls with keys.preview_scroll_*
       width = 0.5,         -- share of the list's width
+      height = 0.5,        -- share of the list's height, in the "vertical" layout
       max_bytes = 1048576, -- of a file, the first megabyte is read
       max_line_len = 2000, -- of a line, this many bytes are shown
       debounce_ms = 40,    -- the first preview at once, a following one after this long without a new row

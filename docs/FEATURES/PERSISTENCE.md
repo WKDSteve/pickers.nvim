@@ -26,6 +26,9 @@ and this feature does not pretend otherwise:
   core, always on, one file per source, with no knob exposed anywhere in its
   opts schema. Setting `history.enabled` while on snacks is a no-op *for
   snacks* and still takes effect for the other two if they are installed.
+- **native** keeps one file per list (`native-<title>.txt`), written when a row
+  was chosen or acted on; `<C-Up>`/`<C-Down>` step through it. See
+  [ENGINES.md](ENGINES.md#the-native-engine-own-list-off-by-default).
 
 - **Module:** [`history/init.lua`](../../lua/pickers/history/init.lua)
 - **Config:** `history = { enabled, fzf_scope, dir, limit }` (default off)

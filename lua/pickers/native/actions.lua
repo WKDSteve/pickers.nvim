@@ -300,6 +300,9 @@ local MOVES = {
   { "page_up", "A screen up" },
   { "mark", "Mark the row, then down" },
   { "mark_up", "Mark the row, then up" },
+  { "history_back", "Previous query of this list (with history.enabled)" },
+  { "history_forward", "Next query of this list" },
+  { "layout", "Next layout" },
   { "confirm", "Choose" },
   { "close", "Close" },
 }
@@ -316,6 +319,10 @@ function M.lines(view)
   local list = {}
   for _, move in ipairs(MOVES) do
     local lhs = ((cfg.native or {}).keys or {})[move[1]]
+    -- the history keys do nothing without a history
+    if move[1]:find("^history_") and not require("pickers.native.history").enabled() then
+      lhs = nil
+    end
     if type(lhs) == "string" then lhs = { lhs } end
     if type(lhs) == "table" and #lhs > 0 then
       list[#list + 1] = { table.concat(lhs, " / "), move[2] }

@@ -161,6 +161,9 @@ Only with `engine = "native"` (off by default). Bound in the prompt of the list,
 | (`preview_toggle_key` of the call) | `<M-c>` | Next preview mode, in a list whose items carry `previews` |
 | `mark` | `<Tab>` | Mark the row and move down (lists with marks) |
 | `mark_up` | `<S-Tab>` | Mark the row and move up |
+| `history_back` | `<C-Up>` | The query typed into this list before (with `history.enabled`) |
+| `history_forward` | `<C-Down>` | The next newer query; past the newest, what you had typed |
+| `layout` | `<M-p>` | The next layout of `native.layouts`: `default`, `vertical`, `select` |
 | `confirm` | `<CR>` | Choose the marked rows, else the row under the cursor |
 | `close` | `<Esc>` | Close the list |
 

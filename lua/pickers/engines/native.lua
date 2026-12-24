@@ -172,6 +172,7 @@ function M.pick_item(opts)
       return file_title(spec) or "Preview"
     end,
     title = opts.prompt,
+    source = opts.prompt,
     query = opts.query,
     cursor = opts.cursor,
     multi = opts.multi == true,
@@ -306,6 +307,7 @@ function M.list(opts)
     multi = opts.marks ~= false,
     marked_keys = opts.marked_keys,
     title = opts.title,
+    source = opts.title,
     query = opts.query,
     cursor_key = opts.cursor_key,
     keys = with_actions(keys, finish),

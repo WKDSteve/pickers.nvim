@@ -44,6 +44,10 @@ local function plain(item)
   return tostring(item)
 end
 
+---The arrangements of a list. `default`: the preview beside the rows; `vertical`: the preview above them;
+---`select`: no preview, a smaller window.
+local LAYOUTS = { default = true, vertical = true, select = true }
+
 ---The list whose prompt or rows the cursor is in.
 ---@return Pickers.Native.View|nil
 function M.current()
@@ -94,6 +98,16 @@ function M.open(spec)
   local preview ---@type Pickers.Native.Preview|nil
   local preview_win ---@type integer|nil
   local previewed ---@type integer|false|nil  The item the preview shows (its position), false: none.
+  local layout = LAYOUTS[cfg.layout] and cfg.layout or "default" ---@type string
+  local title = spec.title
+  local mounted = 0 -- which set of windows is the current one: a layout change opens new ones
+  local counter_shown ---@type string|nil
+  local used = false -- a row was chosen or acted on: what was typed is worth remembering
+  local history = require("pickers.native.history")
+  local past ---@type string[]|nil  The queries of this source, oldest first (read on the first step back).
+  local past_at ---@type integer|nil  Where in them the prompt is; nil: at what the user typed.
+  local past_typed = "" -- what the user had typed before stepping back
+  local past_text ---@type string|nil  The query the prompt was given from the history.
 
   ---@param item any
   ---@param idx integer
@@ -238,6 +252,16 @@ function M.open(spec)
     local row = math.max(1, math.min(cur - top + 1, math.max(1, #lines)))
     pcall(api.nvim_win_set_cursor, results.winid, { row, 0 })
 
+    if cfg.counter ~= false then
+      -- how many rows match, of how many: in the frame of the prompt, written only when it changes
+      local matched, total = session:count()
+      local text = (" %d/%d%s "):format(matched, total, session:busy() and " …" or "")
+      if text ~= counter_shown then
+        counter_shown = text
+        pcall(api.nvim_win_set_config, prompt.winid, { footer = text, footer_pos = "right" })
+      end
+    end
+
     if preview then
       -- the preview follows the row under the cursor; the same row is not read again
       local item, at = nil, false
@@ -247,12 +271,12 @@ function M.open(spec)
       end
       if at ~= previewed then
         previewed = at
-        local what, title = nil, nil
+        local what, shown_as = nil, nil
         if item ~= nil then
           what = spec.preview(item)
-          title = spec.preview_title and spec.preview_title(item, what) or nil
+          shown_as = spec.preview_title and spec.preview_title(item, what) or nil
         end
-        preview.show(what, title)
+        preview.show(what, shown_as)
       end
     end
   end
@@ -268,6 +292,10 @@ function M.open(spec)
     if closed then return end
     local typed = picker.query()
     if typed == last_query then return end
+    -- typed over a query of the history: the next step back starts at the newest again
+    if typed ~= past_text then
+      past_at, past_text = nil, nil
+    end
     last_query = typed
     cur, top, want_key, snap = 1, 1, nil, 1
     session:set_query(typed)
@@ -412,6 +440,7 @@ function M.open(spec)
   function view.confirm()
     if closed then return end
     view.settle()
+    used = true
     if spec.on_confirm then spec.on_confirm(view) end
   end
 
@@ -455,9 +484,10 @@ function M.open(spec)
     request_redraw()
   end
 
-  ---@param title string|nil
-  function view.set_title(title)
-    if not closed and prompt:is_valid() then prompt:set_title(title) end
+  ---@param new_title string|nil
+  function view.set_title(new_title)
+    title = new_title
+    if not closed and prompt:is_valid() then prompt:set_title(new_title) end
   end
 
   ---Draw the rows again (their `format` reads something that changed).
@@ -555,6 +585,15 @@ function M.open(spec)
     preview_up = function()
       view.scroll_preview(-1)
     end,
+    history_back = function()
+      view.history(-1)
+    end,
+    history_forward = function()
+      view.history(1)
+    end,
+    layout = function()
+      view.next_layout()
+    end,
     confirm = view.confirm,
     close = view.close,
   }
@@ -570,7 +609,10 @@ function M.open(spec)
   bind(shared.preview_scroll_up or nil, actions.preview_up)
   for _, key in ipairs(spec.keys or {}) do
     keymap[canon(key.key)] = function()
-      if not key.quick then view.settle() end
+      if not key.quick then
+        view.settle()
+        used = true
+      end
       key.fn(view)
     end
   end
@@ -596,124 +638,236 @@ function M.open(spec)
     if preview then preview.close() end
     if group then pcall(api.nvim_del_augroup_by_id, group) end
     session:close()
+    if used then pcall(history.add, spec.source, last_query) end
     if spec.on_close then spec.on_close() end
   end
 
-  local pcfg = cfg.preview or {}
-  local body = { name = "results" }
-  if spec.preview then
-    local share = math.min(0.9, math.max(0.1, pcfg.width or 0.5))
-    body =
-      { cols = { { name = "results", width = 1 - share }, { name = "preview", width = share } } }
-  end
-  local rows = { { name = "prompt", height = 3 }, body }
-  if cfg.prompt == "bottom" then rows = { rows[2], rows[1] } end
-  picker = kit_picker.open({
-    spec = { width = cfg.width or 0.8, height = cfg.height or 0.6, gap = 0, rows = rows },
-    debounce = 0,
-    -- the query is taken over on TextChanged below, at once: the list is filtered in slices anyway
-    on_change = function() end,
-    keys = keymap,
-    on_close = on_closed,
-  })
-  if not picker then
-    session:close()
-    return nil
-  end
-  prompt, results = picker.slots.prompt, picker.slots.results
-  open_views[prompt.winid], open_views[results.winid] = view, view
-
-  api.nvim_set_option_value("filetype", "pickers_input", { buf = prompt.bufnr })
-  api.nvim_set_option_value("filetype", "pickers_list", { buf = results.bufnr })
-  api.nvim_set_option_value("wrap", false, { win = results.winid, scope = "local" })
-  local slot = spec.preview and picker.slots.preview or nil
-  if slot then
-    preview_win = slot.winid
-    open_views[preview_win] = view
-    api.nvim_set_option_value("filetype", "pickers_preview", { buf = slot.bufnr })
-    api.nvim_set_option_value("wrap", false, { win = preview_win, scope = "local" })
-    preview = require("pickers.native.preview").new(preview_win, pcfg)
-  end
-  if spec.title then prompt:set_title(spec.title) end
-
-  -- ── mouse ──────────────────────────────────────────────────────────────────
-  -- The focus stays in the prompt, and a key is looked up in the buffer that has the focus: so the clicks are
-  -- bound there (and in the rows, should the focus get there) and ask where the pointer is. A click that is
-  -- not on a row is passed on as it came. The right click is `pickers.preview_mouse`, as for every engine.
-  if require("pickers.config").get().preview_mouse ~= false then
-    ---@return integer|nil line  The line of the list window under the pointer.
-    local function pointed()
-      local pos = vim.fn.getmousepos()
-      if pos.winid == results.winid and pos.line > 0 then return pos.line end
-      return nil
+  ---Open the windows of the list in its layout.
+  ---@return boolean ok
+  local function mount()
+    local pcfg = cfg.preview or {}
+    local with_preview = spec.preview ~= nil and layout ~= "select"
+    local body = { name = "results" }
+    if with_preview and layout == "default" then
+      local share = math.min(0.9, math.max(0.1, pcfg.width or 0.5))
+      body =
+        { cols = { { name = "results", width = 1 - share }, { name = "preview", width = share } } }
     end
-    ---@param lhs string
-    ---@param fn fun(line: integer)
-    ---@param desc string
-    local function on_row(lhs, fn, desc)
-      for _, buf in ipairs({ prompt.bufnr, results.bufnr }) do
-        vim.keymap.set({ "n", "i" }, lhs, function()
-          local line = pointed()
-          if not line or closed then return lhs end
-          vim.schedule(function()
-            if closed then return end
-            fn(line)
-            if api.nvim_get_current_win() == results.winid then
-              pcall(api.nvim_set_current_win, prompt.winid)
-            end
-          end)
-          return ""
-        end, {
-          buffer = buf,
-          expr = true,
-          replace_keycodes = true,
-          silent = true,
-          desc = desc,
-        })
+    local rows = { { name = "prompt", height = 3 }, body }
+    if cfg.prompt == "bottom" then rows = { rows[2], rows[1] } end
+    if with_preview and layout == "vertical" then
+      -- the preview on top: the prompt and its rows stay together below it
+      local share = math.min(0.8, math.max(0.2, pcfg.height or 0.5))
+      table.insert(rows, 1, { name = "preview", height = share })
+    end
+    local size = layout == "select" and (cfg.select or {}) or cfg
+    mounted = mounted + 1
+    local mine = mounted
+    picker = kit_picker.open({
+      spec = {
+        width = size.width or (layout == "select" and 0.5 or 0.8),
+        height = size.height or (layout == "select" and 0.4 or 0.6),
+        gap = 0,
+        rows = rows,
+      },
+      debounce = 0,
+      -- the query is taken over on TextChanged below, at once: the list is filtered in slices anyway
+      on_change = function() end,
+      keys = keymap,
+      on_close = function()
+        -- windows a layout change put away are not the end of the list
+        if mine == mounted then on_closed() end
+      end,
+    })
+    if not picker then return false end
+    prompt, results = picker.slots.prompt, picker.slots.results
+    open_views[prompt.winid], open_views[results.winid] = view, view
+
+    api.nvim_set_option_value("filetype", "pickers_input", { buf = prompt.bufnr })
+    api.nvim_set_option_value("filetype", "pickers_list", { buf = results.bufnr })
+    api.nvim_set_option_value("wrap", false, { win = results.winid, scope = "local" })
+    local slot = with_preview and picker.slots.preview or nil
+    if slot then
+      preview_win = slot.winid
+      open_views[preview_win] = view
+      api.nvim_set_option_value("filetype", "pickers_preview", { buf = slot.bufnr })
+      api.nvim_set_option_value("wrap", false, { win = preview_win, scope = "local" })
+      preview = require("pickers.native.preview").new(preview_win, pcfg)
+    end
+    if title then prompt:set_title(title) end
+
+    -- ── mouse ──────────────────────────────────────────────────────────────────
+    -- The focus stays in the prompt, and a key is looked up in the buffer that has the focus: so the clicks are
+    -- bound there (and in the rows, should the focus get there) and ask where the pointer is. A click that is
+    -- not on a row is passed on as it came. The right click is `pickers.preview_mouse`, as for every engine.
+    if require("pickers.config").get().preview_mouse ~= false then
+      ---@return integer|nil line  The line of the list window under the pointer.
+      local function pointed()
+        local pos = vim.fn.getmousepos()
+        if pos.winid == results.winid and pos.line > 0 then return pos.line end
+        return nil
+      end
+      ---@param lhs string
+      ---@param fn fun(line: integer)
+      ---@param desc string
+      local function on_row(lhs, fn, desc)
+        for _, buf in ipairs({ prompt.bufnr, results.bufnr }) do
+          vim.keymap.set({ "n", "i" }, lhs, function()
+            local line = pointed()
+            if not line or closed then return lhs end
+            vim.schedule(function()
+              if closed then return end
+              fn(line)
+              if api.nvim_get_current_win() == results.winid then
+                pcall(api.nvim_set_current_win, prompt.winid)
+              end
+            end)
+            return ""
+          end, {
+            buffer = buf,
+            expr = true,
+            replace_keycodes = true,
+            silent = true,
+            desc = desc,
+          })
+        end
+      end
+      on_row("<LeftMouse>", function(line)
+        view.select_line(line)
+      end, "pickers: put the cursor on the clicked row")
+      local resolved = require("pickers.keys").resolve().mouse_confirm
+      for _, lhs in ipairs(resolved and resolved.lhs or {}) do
+        on_row(lhs, function(line)
+          if view.select_line(line) then view.confirm() end
+        end, "pickers: choose the clicked row")
+      end
+      on_row("<ScrollWheelDown>", function()
+        view.move(3)
+      end, "pickers: move down the list")
+      on_row("<ScrollWheelUp>", function()
+        view.move(-3)
+      end, "pickers: move up the list")
+    end
+
+    group = autocmd.group("pickers_native_" .. prompt.winid, true)
+    autocmd.create({ "TextChangedI", "TextChanged" }, apply_query, {
+      group = group,
+      buffer = prompt.bufnr,
+      record = false,
+      desc = "pickers.native: the query changed",
+    })
+    autocmd.create({ "VimResized", "WinResized" }, request_redraw, {
+      group = group,
+      record = false,
+      desc = "pickers.native: the list has another height",
+    })
+
+    -- A click into the rows or the preview takes the focus there with the prompt's Insert mode still on, and
+    -- the maps of those windows (double click, a selection to copy) are Normal mode maps. kit.picker puts
+    -- Insert mode back when the focus returns to the prompt.
+    for _, buf in ipairs({ results.bufnr, slot and slot.bufnr or nil }) do
+      autocmd.create("WinEnter", function()
+        if api.nvim_get_mode().mode:find("^i") then vim.cmd("stopinsert") end
+      end, {
+        group = group,
+        buffer = buf,
+        record = false,
+        desc = "pickers.native: the rows and the preview are read in Normal mode",
+      })
+    end
+    return true
+  end
+
+  ---Put `text` into the prompt, the cursor behind it.
+  ---@param text string
+  local function set_prompt(text)
+    api.nvim_buf_set_lines(prompt.bufnr, 0, -1, false, { text })
+    pcall(api.nvim_win_set_cursor, prompt.winid, { 1, #text })
+    if api.nvim_get_current_win() == prompt.winid then vim.cmd("startinsert!") end
+  end
+
+  ---The layout of the list.
+  ---@return string
+  function view.layout()
+    return layout
+  end
+
+  ---Show the list in the layout `name`: new windows, the same rows, query, cursor and marks.
+  ---@param name string  "default", "vertical" or "select".
+  ---@return boolean changed
+  function view.set_layout(name)
+    if closed or not LAYOUTS[name] or name == layout then return false end
+    apply_query()
+    local typed = last_query
+    local old, old_group = picker, group
+    if prompt then open_views[prompt.winid] = nil end
+    if results then open_views[results.winid] = nil end
+    if preview_win then open_views[preview_win] = nil end
+    if preview then preview.close() end
+    preview, preview_win, previewed, counter_shown = nil, nil, nil, nil
+    layout = name
+    if old_group then pcall(api.nvim_del_augroup_by_id, old_group) end
+    if not mount() then
+      -- no room for it: the list is over
+      mounted = mounted + 1
+      pcall(old.close)
+      closed = true
+      session:close()
+      if spec.on_close then spec.on_close() end
+      return false
+    end
+    pcall(old.close)
+    if typed ~= "" then set_prompt(typed) end
+    redraw()
+    return true
+  end
+
+  ---The next layout of `native.layouts` that shows this list differently.
+  function view.next_layout()
+    if closed then return end
+    local order = type(cfg.layouts) == "table" and cfg.layouts
+      or { "default", "vertical", "select" }
+    local at = 0
+    for i, name in ipairs(order) do
+      if name == layout then at = i end
+    end
+    for step = 1, #order do
+      local name = order[(at + step - 1) % #order + 1]
+      -- without a preview, "vertical" is "default"
+      local same = not spec.preview and name ~= "select" and layout ~= "select"
+      if LAYOUTS[name] and name ~= layout and not same then
+        view.set_layout(name)
+        return
       end
     end
-    on_row("<LeftMouse>", function(line)
-      view.select_line(line)
-    end, "pickers: put the cursor on the clicked row")
-    local resolved = require("pickers.keys").resolve().mouse_confirm
-    for _, lhs in ipairs(resolved and resolved.lhs or {}) do
-      on_row(lhs, function(line)
-        if view.select_line(line) then view.confirm() end
-      end, "pickers: choose the clicked row")
-    end
-    on_row("<ScrollWheelDown>", function()
-      view.move(3)
-    end, "pickers: move down the list")
-    on_row("<ScrollWheelUp>", function()
-      view.move(-3)
-    end, "pickers: move up the list")
   end
 
-  group = autocmd.group("pickers_native_" .. prompt.winid, true)
-  autocmd.create({ "TextChangedI", "TextChanged" }, apply_query, {
-    group = group,
-    buffer = prompt.bufnr,
-    record = false,
-    desc = "pickers.native: the query changed",
-  })
-  autocmd.create({ "VimResized", "WinResized" }, request_redraw, {
-    group = group,
-    record = false,
-    desc = "pickers.native: the list has another height",
-  })
+  ---Step through what was typed into this source before: `delta` -1 is one query back, 1 one forward; past
+  ---the newest the prompt has what the user typed again.
+  ---@param delta integer
+  function view.history(delta)
+    if closed or not spec.source then return end
+    past = past or history.load(spec.source)
+    if #past == 0 then return end
+    apply_query()
+    if past_at == nil then past_typed = last_query end
+    local at = (past_at or (#past + 1)) + delta
+    if at < 1 then at = 1 end
+    local text
+    if at > #past then
+      past_at, text = nil, past_typed
+    else
+      past_at, text = at, past[at]
+    end
+    past_text = text
+    set_prompt(text)
+    apply_query()
+    if past_at == nil then past_text = nil end
+  end
 
-  -- A click into the rows or the preview takes the focus there with the prompt's Insert mode still on, and
-  -- the maps of those windows (double click, a selection to copy) are Normal mode maps. kit.picker puts
-  -- Insert mode back when the focus returns to the prompt.
-  for _, buf in ipairs({ results.bufnr, slot and slot.bufnr or nil }) do
-    autocmd.create("WinEnter", function()
-      if api.nvim_get_mode().mode:find("^i") then vim.cmd("stopinsert") end
-    end, {
-      group = group,
-      buffer = buf,
-      record = false,
-      desc = "pickers.native: the rows and the preview are read in Normal mode",
-    })
+  if not mount() then
+    session:close()
+    return nil
   end
 
   for _, key in ipairs(spec.marked_keys or {}) do
@@ -721,11 +875,7 @@ function M.open(spec)
   end
   session:set_query(last_query)
   session:set_items(spec.items or {})
-  if last_query ~= "" then
-    api.nvim_buf_set_lines(prompt.bufnr, 0, -1, false, { last_query })
-    pcall(api.nvim_win_set_cursor, prompt.winid, { 1, #last_query })
-    vim.cmd("startinsert!")
-  end
+  if last_query ~= "" then set_prompt(last_query) end
   redraw()
   return view
 end

@@ -84,6 +84,11 @@ without a cancel, the cheatsheet of the open list, click, double click and
 wheel through a stand-in of `getmousepos`, and the right-click menu of
 `pickers.preview_mouse` on a row and in the preview.
 
+`native_layout_spec.lua` covers its layouts (where the windows are, what stays
+through a change, `native.layout`/`native.layouts`), the count in the frame of
+the prompt, and the query history in a temp folder (per source, only after a
+choice, stepping back and forward, the limit).
+
 `items_spec.lua` covers `pickers.items` (the list of a caller's own rows): the
 neutral part on a fake engine (the check of a call, which rows an action gets,
 the restart that keeps the query, the columns), and what each adapter does with

@@ -20,6 +20,7 @@
 ---@field multi boolean?  Rows can be marked.
 ---@field marked_keys any[]?  Open with these keys marked.
 ---@field title string?
+---@field source string?  The name the queries of this list are remembered under (`history`); none: no history.
 ---@field query string?  What is typed in the prompt when the list opens.
 ---@field cursor integer?  Open with the cursor on this row.
 ---@field cursor_key any?  Open with the cursor on the item with this key.
@@ -50,6 +51,10 @@
 ---@field text fun(item: any): string
 ---@field origin fun(): integer|nil
 ---@field keys fun(): Pickers.Native.Key[]
+---@field layout fun(): string
+---@field set_layout fun(name: string): boolean
+---@field next_layout fun()
+---@field history fun(delta: integer)
 ---@field is_closed fun(): boolean
 ---@field close fun()
 ---@field windows fun(): { prompt: integer, list: integer, preview: integer|nil }
@@ -64,12 +69,17 @@
 ---@field sync_ms? number  How long `<CR>` waits for a list that is still being filtered (default 300).
 ---@field scheme? "default"|"path"  How matches are scored, as fzf's `--scheme` (default "default").
 ---@field fallback? Pickers.Engine  The engine that answers what the native one does not have yet (default "auto").
----@field keys? table<string, string[]>  Action (`down`, `up`, `page_down`, `page_up`, `mark`, `mark_up`, `confirm`, `close`) -> keys.
+---@field keys? table<string, string[]>  Action (`down`, `up`, `page_down`, `page_up`, `mark`, `mark_up`, `history_back`, `history_forward`, `layout`, `confirm`, `close`) -> keys.
 ---@field preview? Pickers.NativePreviewConfig
+---@field counter? boolean  Matching rows of all rows in the frame of the prompt (default true).
+---@field layout? "default"|"vertical"|"select"  How a list opens (default "default").
+---@field layouts? string[]  The layouts the `layout` key steps through, in this order.
+---@field select? { width?: number, height?: number }  Size of the "select" layout (default 0.5 x 0.4).
 
 ---`native.preview` of the configuration.
 ---@class Pickers.NativePreviewConfig
 ---@field width? number  Share of the list's width the preview takes (default 0.5).
+---@field height? number  Share of the list's height the preview takes in the "vertical" layout (default 0.5).
 ---@field max_bytes? integer  Bytes of a file that are read (default 1 MB).
 ---@field max_line_len? integer  Bytes of a line that are shown (default 2000).
 ---@field debounce_ms? integer  Wait before a preview that is not the first (default 40).

@@ -26,11 +26,22 @@ local M = {
       mark_up = { "<S-Tab>" },
       confirm = { "<CR>" },
       close = { "<Esc>" },
+      -- what was typed into this list before (only with history.enabled); <C-p>/<C-n> are up and down here
+      history_back = { "<C-Up>" },
+      history_forward = { "<C-Down>" },
+      layout = { "<M-p>" }, -- the next of `layouts`
     },
+    counter = true, -- "12/340" in the frame of the prompt: matching rows of all rows
+    -- How a list is arranged: "default" (the preview beside the rows), "vertical" (the preview above them),
+    -- "select" (no preview, the smaller window of `select`). The `layout` key steps through `layouts`.
+    layout = "default",
+    layouts = { "default", "vertical", "select" },
+    select = { width = 0.5, height = 0.4 },
     -- The preview of a list whose rows have one. It scrolls with keys.preview_scroll_down / _up (which page
     -- the list when it has no preview) and switches its mode with <M-c>, as on every engine.
     preview = {
       width = 0.5, -- share of the list's width
+      height = 0.5, -- share of the list's height, in the "vertical" layout
       max_bytes = 1048576, -- of a file, the first megabyte is read
       max_line_len = 2000, -- of a line, this many bytes are shown
       debounce_ms = 40, -- the first preview at once, a following one after this long without a new row

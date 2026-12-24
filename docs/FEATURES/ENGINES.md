@@ -97,6 +97,22 @@ the preview, and a right click on a row or in the preview opens
 [the menu every engine has](UI.md#mouse-in-the-preview-and-the-result-list).
 `preview_mouse = false` switches all of it off.
 
+A list has three layouts: `default` (the preview beside the rows), `vertical`
+(the preview above them) and `select` (no preview, the smaller window of
+`native.select`). `native.layout` is how lists open, and `<M-p>`
+(`native.keys.layout`) goes to the next of `native.layouts` while the list is
+open; what is typed, the cursor and the marks stay. A list without a preview has
+two of them. The frame of the prompt shows how many rows match, of how many
+(`12/340`, with `…` while the list is still being filtered; `native.counter =
+false` switches it off).
+
+With `history.enabled`, what was typed is kept per list (by its title, in
+`native-<title>.txt` under `history.dir`, `history.limit` queries) when a row
+was chosen or acted on, not when the list was dismissed. `<C-Up>` and `<C-Down>`
+(`native.keys.history_back`/`history_forward`) step through it; past the newest
+the prompt has what you had typed. `keys.history_back`/`history_forward`
+(`<C-p>`/`<C-n>`) are not used here: they move the cursor in this list.
+
 The windows have the filetypes `pickers_input`, `pickers_list` and
 `pickers_preview`, stay open
 when the focus leaves them, follow the size of the editor, and several lists
@@ -108,13 +124,15 @@ characters, linked to `Special`) and `PickersNativeMark` (linked to
 - **Module:** [`engines/native.lua`](../../lua/pickers/engines/native.lua),
   [`native/view.lua`](../../lua/pickers/native/view.lua),
   [`native/preview.lua`](../../lua/pickers/native/preview.lua),
-  [`native/actions.lua`](../../lua/pickers/native/actions.lua)
+  [`native/actions.lua`](../../lua/pickers/native/actions.lua),
+  [`native/history.lua`](../../lua/pickers/native/history.lua)
 - **Config:** `native` (`width`, `height`, `prompt`, `limit`, `budget_ms`,
-  `sync_ms`, `scheme`, `fallback`, `keys`, `preview`)
+  `sync_ms`, `scheme`, `fallback`, `keys`, `preview`, `counter`, `layout`,
+  `layouts`, `select`), `history`
 - **Needs:** a lib.nvim with `lib.nvim.pick.core`; without it the engine counts
   as not installed
 - **Specs:** `TESTS/native_engine_spec.lua`, `TESTS/native_preview_spec.lua`,
-  `TESTS/native_actions_spec.lua`
+  `TESTS/native_actions_spec.lua`, `TESTS/native_layout_spec.lua`
 
 ## Guaranteed versions
 
