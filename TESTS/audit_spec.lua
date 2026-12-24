@@ -662,3 +662,58 @@ describe("the tab title", function()
     assert.same({ "P>  [2/3 cwd x]", "P>  [2/3 cwd x]", "P>  [2/3 cwd x]" }, prompts)
   end)
 end)
+
+describe("the drives", function()
+  ---@param stdout string
+  ---@return string[]
+  local function roots(stdout)
+    local got, cmd
+    local system, isdirectory = vim.system, vim.fn.isdirectory
+    vim.system = function(argv, _, cb)
+      cmd = argv
+      cb({ code = 0, signal = 0, stdout = stdout })
+    end
+    vim.fn.isdirectory = function()
+      return 1
+    end
+    local function no()
+      return false
+    end
+    local ok, err = pcall(with_modules, {
+      ["lib.nvim.cross.platform.is_wsl"] = no,
+      ["lib.nvim.cross.platform.is_windows"] = no,
+    }, { "pickers.sources.drives" }, function()
+      local drives = require("pickers.sources.drives")
+      drives.clear()
+      drives.roots(function(r)
+        got = r
+      end)
+      vim.wait(1000, function()
+        return got ~= nil
+      end, 5)
+      drives.clear()
+    end)
+    vim.system, vim.fn.isdirectory = system, isdirectory
+    assert(ok, err)
+    -- GNU df: "options -P and --output are mutually exclusive"
+    assert.is_false(vim.tbl_contains(cmd, "-P"))
+    return got
+  end
+
+  it("leaves out pseudo file systems and mounts below another one", function()
+    local head = "Type     Mounted on\n"
+    assert.same(
+      { "/" },
+      roots(head .. "tmpfs /run\next4 /\nvfat /boot/efi\nexfat /media/my disk\n")
+    )
+    assert.same({ "/" }, roots(head .. "overlay /\next4 /data\n"))
+    assert.same(
+      { "/data", "/data2", "/my disk" },
+      roots(head .. "ext4 /data2\nproc /proc\next4 /data/in\next4 /data\nexfat /my disk\n")
+    )
+  end)
+
+  it("takes the fixed list when df does not know the option", function()
+    assert.same({ "/", "/Volumes", "/media", "/mnt" }, roots(""))
+  end)
+end)

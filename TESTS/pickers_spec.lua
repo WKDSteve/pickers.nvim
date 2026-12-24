@@ -7838,7 +7838,7 @@ do
   if is_win then
     next_stdout = win_drive .. "\\  \r\n" .. win_drive .. "\\\r\n"
   else
-    next_stdout = "Mounted on\n/   \n/\n"
+    next_stdout = "Type Mounted on\next4 /   \next4 /\n"
   end
 
   local got
@@ -7875,7 +7875,7 @@ do
 
   -- M.clear() forces the next call to re-probe rather than wait out the TTL.
   drives.clear()
-  next_stdout = is_win and (win_drive .. "\\\r\n") or "Mounted on\n/\n"
+  next_stdout = is_win and (win_drive .. "\\\r\n") or "Type Mounted on\next4 /\n"
   seen_cmd = nil
   local got3
   drives.roots(function(r)
@@ -7892,7 +7892,7 @@ do
     local stubbed = vim.system
     vim.system = function(_cmd, opts, cb)
       return orig_system(
-        { "sh", "-c", "echo Mounted on; echo '" .. vim.fn.getcwd() .. "'; kill -9 $$" },
+        { "sh", "-c", "echo Type Mounted on; echo 'ext4 " .. vim.fn.getcwd() .. "'; kill -9 $$" },
         opts,
         cb
       )
