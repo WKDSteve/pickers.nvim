@@ -47,6 +47,7 @@
 ---@field refresh_preview fun()
 ---@field scroll_preview fun(delta: integer, sideways: boolean?)
 ---@field select_line fun(line: integer): boolean
+---@field pointed fun(): integer|nil  The line of the list window under the pointer; nil below the last row.
 ---@field rows fun(): any[]
 ---@field text fun(item: any): string
 ---@field origin fun(): integer|nil

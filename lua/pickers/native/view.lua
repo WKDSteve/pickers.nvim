@@ -92,6 +92,11 @@ function M.open(spec)
   local redraw_queued = false
   -- the row the list itself put the cursor on (not the user): from there it may step off a heading
   local snap = cur ---@type integer|false
+  -- The row the user put the cursor on, by its place in the items: `cur` is only a row number, and while a list
+  -- fills or is still being ordered another row can come to stand there. As long as the query is the same the
+  -- cursor follows this row; a new query starts at the first row again.
+  local held ---@type integer|nil
+  local drawn = {} ---@type integer[]  The place in the items of each line the list window shows.
   local limit = cfg.limit or 300
   local key_fn = spec.key
   local session, picker, prompt, results, group
@@ -159,6 +164,22 @@ function M.open(spec)
     return items[1], idx[1]
   end
 
+  ---Put the cursor back on the row it was put on, wherever the list has that row now.
+  local function follow_held()
+    if held == nil then return end
+    local _, at = item_at(cur)
+    if at == held then return end
+    local _, idx = session:rows(1, limit)
+    for row = 1, #idx do
+      if idx[row] == held then
+        cur = row
+        return
+      end
+    end
+    -- no longer among the rows that are kept in order: once the list is finished, it is gone for good
+    if not session:busy() then held = nil end
+  end
+
   local function redraw()
     redraw_queued = false
     if closed or not results:is_valid() then return end
@@ -171,13 +192,14 @@ function M.open(spec)
       local items, idx = session:rows(1, limit)
       for i, item in ipairs(items) do
         if key_of(item, idx[i]) == want_key then
-          cur, want_key, snap = i, nil, false
+          cur, want_key, snap, held = i, nil, false, idx[i]
           break
         end
       end
       if want_key ~= nil and not session:busy() then want_key = nil end
     end
 
+    follow_held()
     cur = math.max(1, math.min(cur, math.max(1, n)))
     if snap and spec.selectable and want_key == nil then
       -- a list that starts with a heading opens on the first row that can be chosen
@@ -225,6 +247,7 @@ function M.open(spec)
     end
 
     results:set_lines(lines)
+    drawn = idx
     api.nvim_buf_clear_namespace(results.bufnr, ns, 0, -1)
     for i, spans in ipairs(row_spans) do
       local len = #lines[i]
@@ -297,7 +320,7 @@ function M.open(spec)
       past_at, past_text = nil, nil
     end
     last_query = typed
-    cur, top, want_key, snap = 1, 1, nil, 1
+    cur, top, want_key, snap, held = 1, 1, nil, 1, nil
     session:set_query(typed)
     request_redraw()
   end
@@ -325,6 +348,7 @@ function M.open(spec)
     if closed then return nil, nil end
     apply_query()
     if (session:count()) == 0 then return nil, nil end
+    follow_held()
     return item_at(cur)
   end
 
@@ -359,6 +383,8 @@ function M.open(spec)
     local n = (session:count())
     if n == 0 then return end
     local step = delta < 0 and -1 or 1
+    follow_held()
+    cur = math.max(1, math.min(cur, n))
     local row = cur + delta
     snap = false
     if row < 1 then
@@ -380,21 +406,49 @@ function M.open(spec)
       end
     end
     cur = row
+    held = select(2, item_at(row))
     redraw()
   end
 
-  ---Put the cursor on the row that line `line` of the list window shows (a click).
+  ---Put the cursor on the row that line `line` of the list window shows (a click). It is the row that line was
+  ---drawn with: the list may have put another one there since.
   ---@param line integer
   ---@return boolean moved  false: no row there, or one the cursor steps over
   function view.select_line(line)
     if closed or type(line) ~= "number" or line < 1 then return false end
+    local typed = last_query
     apply_query()
-    local row = top + line - 1
-    local item = item_at(row)
+    -- what was typed since the rows were drawn is a new list: the line shows none of its rows
+    if last_query ~= typed then return false end
+    local idx = drawn[line]
+    if idx == nil then return false end
+    local item = session:item(idx)
     if item == nil or not selectable(item) then return false end
-    cur, snap, want_key = row, false, nil
+    cur, snap, want_key, held = top + line - 1, false, nil, idx
     redraw()
+    if select(2, item_at(cur)) ~= idx then
+      -- the list no longer has that row
+      held = nil
+      return false
+    end
     return true
+  end
+
+  ---The line of the list window the pointer is on, nil when it is on none. Below the last row `getmousepos()`
+  ---names the last line; only the row of the window tells the two apart (as `lib.nvim.contextmenu` does it).
+  ---@return integer|nil
+  function view.pointed()
+    if closed or not results:is_valid() then return nil end
+    local pos = vim.fn.getmousepos()
+    if pos.winid ~= results.winid or pos.line < 1 then return nil end
+    local border = api.nvim_win_get_config(pos.winid).border
+    local edge = type(border) == "table" and border[2] or "" -- the top one
+    edge = type(edge) == "table" and edge[1] or edge
+    local row = pos.winrow - (edge ~= "" and 1 or 0) - vim.fn.getwininfo(pos.winid)[1].winbar
+    -- the window shows one line of the buffer per row, never wrapped or folded
+    local first = vim.fn.line("w0", pos.winid)
+    if row ~= pos.line - first + 1 or drawn[pos.line] == nil then return nil end
+    return pos.line
   end
 
   ---Every row of the list as it is filtered now, in its order.
@@ -471,6 +525,7 @@ function M.open(spec)
       cur, top, snap = 1, 1, 1
     end
     want_key = keep
+    held = nil -- the places are those of the new items
     previewed = nil -- the same place may hold another item now
     session:set_items(items)
     request_redraw()
@@ -701,19 +756,13 @@ function M.open(spec)
     -- bound there (and in the rows, should the focus get there) and ask where the pointer is. A click that is
     -- not on a row is passed on as it came. The right click is `pickers.preview_mouse`, as for every engine.
     if require("pickers.config").get().preview_mouse ~= false then
-      ---@return integer|nil line  The line of the list window under the pointer.
-      local function pointed()
-        local pos = vim.fn.getmousepos()
-        if pos.winid == results.winid and pos.line > 0 then return pos.line end
-        return nil
-      end
       ---@param lhs string
       ---@param fn fun(line: integer)
       ---@param desc string
       local function on_row(lhs, fn, desc)
         for _, buf in ipairs({ prompt.bufnr, results.bufnr }) do
           vim.keymap.set({ "n", "i" }, lhs, function()
-            local line = pointed()
+            local line = view.pointed()
             if not line or closed then return lhs end
             vim.schedule(function()
               if closed then return end

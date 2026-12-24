@@ -571,6 +571,130 @@ do
   vim.cmd("stopinsert")
 end
 
+print("native engine: the cursor stays on its row while the list fills")
+do
+  local provider = require("pickers.pick_provider").provider
+  local function text(item)
+    return item.title
+  end
+  ---@param on_select fun(item: any)
+  local function filling(on_select)
+    local emit
+    local handle = provider.list({
+      items = function(push)
+        emit = push
+        return function() end
+      end,
+      text = text,
+      on_select = on_select,
+    })
+    local view = View.current()
+    emit({ { title = "xaxb one" }, { title = "xxaxxb two" }, { title = "xxxaxxxb three" } })
+    type_in(view, "ab")
+    return handle, view, emit
+  end
+
+  -- <CR> right after a better row came in: the row the user went to is chosen, not what stands there now
+  local chosen
+  local handle, view, emit = filling(function(item)
+    chosen = item
+  end)
+  press(view, "<Down>")
+  local mine = handle.current()
+  check("the cursor is on the second row", cursor_row(view) == 2 and mine ~= nil)
+  emit({ { title = "ab best" } })
+  press(view, "<CR>")
+  settle()
+  check(
+    "<CR> chooses the row the cursor was put on",
+    chosen == mine,
+    chosen and chosen.title or "nothing"
+  )
+
+  -- the same while the rows are only drawn again
+  handle, view, emit = filling(function() end)
+  press(view, "<Down>")
+  mine = handle.current()
+  emit({ { title = "ab best" } })
+  view.settle()
+  same("the better row is first", lines_of(view)[1], "  ab best")
+  check("and the cursor went down with its row", handle.current() == mine and cursor_row(view) == 3)
+  press(view, "<Up>")
+  check("a step from there is a step from that row", cursor_row(view) == 2)
+
+  -- a click chooses what the clicked line shows, not what the list would put there now
+  mine = handle.current()
+  local shown = lines_of(view)[3]
+  emit({ { title = "ab better" } })
+  check("a click on a drawn line is taken", view.select_line(3) == true)
+  check(
+    "and is on the row that line showed",
+    handle.current() ~= mine and ("  " .. handle.current().title) == shown,
+    handle.current().title
+  )
+  check("a line that shows no row is not one", view.select_line(40) == false)
+
+  -- typing starts at the first row again
+  type_in(view, "a")
+  check("a new query is back on the first row", cursor_row(view) == 1)
+  type_in(view, "ab")
+  check("and stays there without a step of the user", cursor_row(view) == 1)
+  emit({ { title = "ab" } })
+  view.settle()
+  check(
+    "a list nobody moved in keeps the cursor on the best row",
+    cursor_row(view) == 1 and handle.current().title == "ab",
+    handle.current().title
+  )
+  handle.close()
+  settle()
+
+  -- a mark goes to the row the cursor was put on
+  handle, view, emit = filling(function() end)
+  press(view, "<Down>")
+  mine = handle.current()
+  emit({ { title = "ab best" } })
+  press(view, "<Tab>")
+  check("a mark marks the row the cursor was put on", handle.marked()[1] == mine)
+  handle.close()
+  settle()
+
+  -- a list that is filtered in slices: the rest of the run brings the better row
+  local crowd = {}
+  for i = 1, 60000 do
+    crowd[i] = { title = "xaxxb " .. i }
+  end
+  crowd[#crowd] = { title = "ab last" }
+  local picked
+  handle = provider.list({
+    items = crowd,
+    text = text,
+    on_select = function(item)
+      picked = item
+    end,
+  })
+  view = View.current()
+  local buf = api.nvim_win_get_buf(view.windows().prompt)
+  api.nvim_buf_set_lines(buf, 0, -1, false, { "ab" })
+  api.nvim_exec_autocmds("TextChangedI", { buffer = buf })
+  view.move(1)
+  mine = handle.current()
+  if mine == nil or mine.title == "ab last" or cursor_row(view) ~= 2 then
+    print("n/a  the first slice already had every row (or none)")
+  else
+    press(view, "<CR>")
+    settle()
+    check(
+      "<CR> on a list that is still filtered chooses the row the cursor was on",
+      picked == mine,
+      picked and picked.title or "nothing"
+    )
+  end
+  if not handle.is_closed() then handle.close() end
+  settle()
+  vim.cmd("stopinsert")
+end
+
 vim.notify = real_notify
 
 -- ── Summary ─────────────────────────────────────────────────────────────────

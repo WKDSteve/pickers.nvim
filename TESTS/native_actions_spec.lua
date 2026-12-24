@@ -102,10 +102,18 @@ local real_mousepos = vim.fn.getmousepos
 vim.fn.getmousepos = function()
   return vim.tbl_extend("force", real_mousepos(), pointer)
 end
+---Put the pointer on `line` of `win`, as `getmousepos()` reports it: the row counts the top border. With
+---`below`, that many rows under the line: under the last line Neovim still names the last one.
 ---@param win integer
 ---@param line integer
-local function point(win, line)
-  pointer = { winid = win, line = line, column = 1, winrow = line, wincol = 1 }
+---@param below? integer
+local function point(win, line, below)
+  local border = api.nvim_win_get_config(win).border
+  local edge = type(border) == "table" and border[2] or ""
+  edge = type(edge) == "table" and edge[1] or edge
+  local first = vim.fn.line("w0", win)
+  local row = line - first + 1 + (edge ~= "" and 1 or 0) + (below or 0)
+  pointer = { winid = win, line = line, column = 1, winrow = row, wincol = 1 }
 end
 
 -- the menu
@@ -405,7 +413,20 @@ do
 
   point(wins.list, 9)
   press(view, "<LeftMouse>")
+  same("a click on a line that is not there moves nothing", view.current().text, "three")
+  -- under the last row Neovim names the last line: only the row of the window says it is none
+  point(wins.list, 4, 3)
+  local void = press(view, "<LeftMouse>")
   same("a click below the last row moves nothing", view.current().text, "three")
+  check("and is passed on", void ~= "" and void ~= nil, vim.inspect(void))
+  press(view, "<2-LeftMouse>")
+  settle()
+  check("a double click there chooses nothing", not view.is_closed() and seen.selected == nil)
+  point(wins.list, 4)
+  press(view, "<LeftMouse>")
+  same("the last row itself is one", view.current().text, "no file")
+  point(wins.list, 3)
+  press(view, "<LeftMouse>")
 
   point(wins.list, 1)
   press(view, "<ScrollWheelDown>")
@@ -489,6 +510,11 @@ do
   vim.fn.setreg('"', "")
   entry("Copy path").cmd()
   same("an entry acts on that row", vim.fn.getreg('"'), two)
+  point(wins.list, 4, 3)
+  menu = nil
+  right.callback()
+  settle()
+  same("a right click below the last row leaves the cursor", view.current().text, "two")
   vim.fn.setreg('"', "")
   entry("Copy all entries").cmd()
   same("the list entries take every row", #vim.split(vim.fn.getreg('"'), "\n"), 4)

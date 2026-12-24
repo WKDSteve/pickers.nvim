@@ -314,9 +314,10 @@ function M.native.handle(view)
     preview = { win = { win = wins.preview } },
     list = {
       win = { win = wins.list },
-      -- the rows of the list window are its lines
-      row2idx = function(_, line)
-        return line
+      -- the rows of the list window are its lines; a pointer below the last row is on none (the line the
+      -- caller read names the last one there)
+      row2idx = function()
+        return view.pointed()
       end,
       view = function(_, line)
         view.select_line(line)
