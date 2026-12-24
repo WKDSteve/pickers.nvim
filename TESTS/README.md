@@ -71,6 +71,12 @@ at once, a resize), and the list of `lib.nvim.pick` redrawn in place
 (`set_items`, `append`, a producer, headings, actions that keep the list open).
 With a lib.nvim that has no `lib.nvim.pick.core` it reports `n/a`.
 
+`native_preview_spec.lua` covers its preview with real files in a temp folder:
+the one buffer that is refilled, the limits on a file and on a line, a binary
+and a missing file, the first preview at once and the next after the pause, a
+read that comes back late, the modes and their key, a `preview` function, the
+list of `lib.nvim.pick`, and a picture handed to a stand-in of images.nvim.
+
 `items_spec.lua` covers `pickers.items` (the list of a caller's own rows): the
 neutral part on a fake engine (the check of a call, which rows an action gets,
 the restart that keeps the query, the columns), and what each adapter does with

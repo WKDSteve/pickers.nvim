@@ -83,6 +83,9 @@ function M.open(spec)
   local limit = cfg.limit or 300
   local key_fn = spec.key
   local session, picker, prompt, results, group
+  local preview ---@type Pickers.Native.Preview|nil
+  local preview_win ---@type integer|nil
+  local previewed ---@type integer|false|nil  The item the preview shows (its position), false: none.
 
   ---@param item any
   ---@param idx integer
@@ -226,6 +229,24 @@ function M.open(spec)
     end
     local row = math.max(1, math.min(cur - top + 1, math.max(1, #lines)))
     pcall(api.nvim_win_set_cursor, results.winid, { row, 0 })
+
+    if preview then
+      -- the preview follows the row under the cursor; the same row is not read again
+      local item, at = nil, false
+      if n > 0 then
+        local one, one_idx = session:rows(cur, cur)
+        item, at = one[1], one_idx[1] or false
+      end
+      if at ~= previewed then
+        previewed = at
+        local what, title = nil, nil
+        if item ~= nil then
+          what = spec.preview(item)
+          title = spec.preview_title and spec.preview_title(item, what) or nil
+        end
+        preview.show(what, title)
+      end
+    end
   end
 
   local function request_redraw()
@@ -394,6 +415,29 @@ function M.open(spec)
     request_redraw()
   end
 
+  ---Show the preview of the row under the cursor again, now (its mode changed).
+  function view.refresh_preview()
+    if closed or not preview then return end
+    local item = view.current()
+    local what = item ~= nil and spec.preview(item) or nil
+    preview.show(
+      what,
+      item ~= nil and spec.preview_title and spec.preview_title(item, what) or nil,
+      true
+    )
+  end
+
+  ---Scroll the preview by `delta` half pages; a list without a preview moves by pages instead.
+  ---@param delta integer
+  function view.scroll_preview(delta)
+    if closed then return end
+    if preview then
+      preview.scroll(delta)
+    else
+      view.move(delta * math.max(1, api.nvim_win_get_height(results.winid) - 1))
+    end
+  end
+
   ---@return boolean
   function view.is_closed()
     return closed
@@ -405,9 +449,9 @@ function M.open(spec)
   end
 
   ---The windows of the list.
-  ---@return { prompt: integer, list: integer }
+  ---@return { prompt: integer, list: integer, preview: integer|nil }
   function view.windows()
-    return { prompt = prompt.winid, list = results.winid }
+    return { prompt = prompt.winid, list = results.winid, preview = preview_win }
   end
 
   -- ── keys ───────────────────────────────────────────────────────────────────
@@ -447,6 +491,12 @@ function M.open(spec)
     mark_up = function()
       view.toggle_mark(-1)
     end,
+    preview_down = function()
+      view.scroll_preview(1)
+    end,
+    preview_up = function()
+      view.scroll_preview(-1)
+    end,
     confirm = view.confirm,
     close = view.close,
   }
@@ -456,9 +506,13 @@ function M.open(spec)
   for name, keys in pairs(cfg.keys or {}) do
     if actions[name] then bind(keys, actions[name]) end
   end
+  -- the preview scrolls with the keys every engine of this plugin scrolls it with
+  local shared = require("pickers.config").get().keys or {}
+  bind(shared.preview_scroll_down or nil, actions.preview_down)
+  bind(shared.preview_scroll_up or nil, actions.preview_up)
   for _, key in ipairs(spec.keys or {}) do
     keymap[key.key] = function()
-      view.settle()
+      if not key.quick then view.settle() end
       key.fn(view)
     end
   end
@@ -480,12 +534,21 @@ function M.open(spec)
     closed = true
     if prompt then open_views[prompt.winid] = nil end
     if results then open_views[results.winid] = nil end
+    if preview_win then open_views[preview_win] = nil end
+    if preview then preview.close() end
     if group then pcall(api.nvim_del_augroup_by_id, group) end
     session:close()
     if spec.on_close then spec.on_close() end
   end
 
-  local rows = { { name = "prompt", height = 3 }, { name = "results" } }
+  local pcfg = cfg.preview or {}
+  local body = { name = "results" }
+  if spec.preview then
+    local share = math.min(0.9, math.max(0.1, pcfg.width or 0.5))
+    body =
+      { cols = { { name = "results", width = 1 - share }, { name = "preview", width = share } } }
+  end
+  local rows = { { name = "prompt", height = 3 }, body }
   if cfg.prompt == "bottom" then rows = { rows[2], rows[1] } end
   picker = kit_picker.open({
     spec = { width = cfg.width or 0.8, height = cfg.height or 0.6, gap = 0, rows = rows },
@@ -505,6 +568,14 @@ function M.open(spec)
   api.nvim_set_option_value("filetype", "pickers_input", { buf = prompt.bufnr })
   api.nvim_set_option_value("filetype", "pickers_list", { buf = results.bufnr })
   api.nvim_set_option_value("wrap", false, { win = results.winid, scope = "local" })
+  local slot = spec.preview and picker.slots.preview or nil
+  if slot then
+    preview_win = slot.winid
+    open_views[preview_win] = view
+    api.nvim_set_option_value("filetype", "pickers_preview", { buf = slot.bufnr })
+    api.nvim_set_option_value("wrap", false, { win = preview_win, scope = "local" })
+    preview = require("pickers.native.preview").new(preview_win, pcfg)
+  end
   if spec.title then prompt:set_title(spec.title) end
 
   group = autocmd.group("pickers_native_" .. prompt.winid, true)

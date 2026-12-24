@@ -8,7 +8,8 @@
 --- names ("auto": the first of telescope, fzf-lua, snacks that is installed), and `engine_name()` tells callers
 --- that pick an engine's own implementation by name to take that one's.
 ---
---- Not here yet: the preview (`file`, `previews`, `preview` of `pick_item` are ignored).
+--- The preview of a list is `pickers.native.preview`: the modes of `pickers.preview_modes` (`previews`, `file`,
+--- `preview` of `pick_item`), switched with `preview_toggle_key`.
 
 local notify = require("lib.nvim.notify").create("[pickers.engines.native]")
 
@@ -72,10 +73,37 @@ local function item_text(item)
   return tostring(item)
 end
 
+---The name of a file for the title of its preview.
+---@param spec Pickers.PreviewSpec|nil
+---@return string|nil
+local function file_title(spec)
+  if spec and type(spec.file) == "string" then return vim.fn.fnamemodify(spec.file, ":t") end
+  return nil
+end
+
 ---@param opts Pickers.PickItemOpts
 function M.pick_item(opts)
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
   local view ---@type Pickers.Native.View|nil
+
+  -- the preview: the modes of the call, else the file of an item
+  local modes = require("pickers.preview_modes").new(opts)
+  local preview ---@type (fun(item: any): Pickers.PreviewSpec|nil)|nil
+  if modes then
+    preview = function(item)
+      return modes:spec(item)
+    end
+  else
+    for _, item in ipairs(opts.items or {}) do
+      if type(item) == "table" and item.file then
+        preview = function(row)
+          if type(row) == "table" and row.file then return { file = row.file, line = row.line } end
+          return nil
+        end
+        break
+      end
+    end
+  end
 
   ---@param v Pickers.Native.View
   ---@return Pickers.ItemEnv
@@ -100,10 +128,26 @@ function M.pick_item(opts)
       end,
     }
   end
+  if modes and modes.key then
+    keys[#keys + 1] = {
+      key = modes.key,
+      desc = "next preview mode",
+      quick = true,
+      fn = function(v)
+        modes:toggle()
+        v.refresh_preview()
+      end,
+    }
+  end
 
   view = require("pickers.native.view").open({
     items = opts.items,
     text = item_text,
+    preview = preview,
+    preview_title = function(_, spec)
+      if modes and not modes.callback then return modes:label() end
+      return file_title(spec) or "Preview"
+    end,
     title = opts.prompt,
     query = opts.query,
     cursor = opts.cursor,
@@ -204,8 +248,30 @@ function M.list(opts)
     }
   end
 
+  -- `preview(item, surface)` draws into the surface itself or answers a description
+  local preview ---@type (fun(item: any): Pickers.PreviewSpec|nil)|nil
+  if type(opts.preview) == "function" then
+    preview = function(item)
+      local drawn
+      local surface = {
+        set_lines = function(_, lines)
+          drawn = lines
+        end,
+      }
+      local ok, desc = pcall(opts.preview, item, surface)
+      if not ok then return { lines = { "preview failed: " .. tostring(desc) } } end
+      if type(desc) == "table" then return desc end
+      if drawn then return { lines = drawn } end
+      return nil
+    end
+  end
+
   local streaming = type(opts.items) == "function"
   view = require("pickers.native.view").open({
+    preview = preview,
+    preview_title = function(_, spec)
+      return file_title(spec) or "Preview"
+    end,
     items = streaming and {} or vim.list_slice(opts.items or {}),
     text = opts.text,
     format = opts.format,

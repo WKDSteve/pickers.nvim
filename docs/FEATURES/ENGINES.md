@@ -44,8 +44,21 @@ What it answers itself, for now:
 Files, grep, smart, the directory picker and the builtins are not its own yet.
 They go to the engine `native.fallback` names (`"auto"`: the first of telescope,
 fzf-lua and snacks that is installed), and `:checkhealth pickers` says which one
-that is. The preview is not there yet either: `file`, `previews` and `preview`
-of a list are ignored.
+that is.
+
+A list whose rows have something to show gets a preview window beside it: the
+`file` of an item (with its `line` in view and marked), the switchable
+`previews` of [`pickers.preview_modes`](ITEMS.md) (`<M-c>`, or the call's
+`preview_toggle_key`; the title lists the modes), or what a `preview` function
+answers per item. It is one buffer that is refilled, never the file itself as a
+buffer: no swap file, no filetype autocommands, no language server for a file
+that was only looked at. A file is read off the main loop, its first megabyte
+at most (`native.preview.max_bytes`), each line cut to 2000 bytes
+(`max_line_len`); a binary file is not shown as text. The first preview comes
+at once, the following ones after 40 ms (`debounce_ms`), so holding a key down
+reads the row the cursor stops on, not every row it passes. A picture or the
+first page of a PDF is drawn by images.nvim where
+[the images integration](IMAGES.md) is available.
 
 A list of any length stays typeable: it is filtered in slices of
 `native.budget_ms`, only the rows of one screen are formatted and drawn, and
@@ -56,12 +69,15 @@ being filtered, so the row it takes is the best one for what is typed.
 | Key (in the prompt) | Does | `native.keys` |
 |---|---|---|
 | `<C-n>` / `<Down>`, `<C-p>` / `<Up>` | next / previous row, wrapping around | `down`, `up` |
-| `<PageDown>`, `<PageUp>` | a screen down / up | `page_down`, `page_up` |
+| `<C-f>`, `<C-b>` | a screen down / up | `page_down`, `page_up` |
+| `<PageDown>`, `<PageUp>` | scroll the preview (a list without one moves by a screen) | `keys.preview_scroll_down`, `keys.preview_scroll_up` |
+| `<M-c>` | next preview mode (lists with `previews`) | `preview_toggle_key` of the call |
 | `<Tab>`, `<S-Tab>` | mark the row and move down / up (lists with marks) | `mark`, `mark_up` |
 | `<CR>` | choose: the marked rows, else the row under the cursor | `confirm` |
 | `<Esc>` | close | `close` |
 
-The windows have the filetypes `pickers_input` and `pickers_list`, stay open
+The windows have the filetypes `pickers_input`, `pickers_list` and
+`pickers_preview`, stay open
 when the focus leaves them, follow the size of the editor, and several lists
 can be open at once. `require("pickers.engines.native").current()` is the list the
 cursor is in. The highlight groups are `PickersNativeMatch` (the matched
@@ -69,12 +85,13 @@ characters, linked to `Special`) and `PickersNativeMark` (linked to
 `DiagnosticOk`).
 
 - **Module:** [`engines/native.lua`](../../lua/pickers/engines/native.lua),
-  [`native/view.lua`](../../lua/pickers/native/view.lua)
+  [`native/view.lua`](../../lua/pickers/native/view.lua),
+  [`native/preview.lua`](../../lua/pickers/native/preview.lua)
 - **Config:** `native` (`width`, `height`, `prompt`, `limit`, `budget_ms`,
-  `sync_ms`, `scheme`, `fallback`, `keys`)
+  `sync_ms`, `scheme`, `fallback`, `keys`, `preview`)
 - **Needs:** a lib.nvim with `lib.nvim.pick.core`; without it the engine counts
   as not installed
-- **Specs:** `TESTS/native_engine_spec.lua`
+- **Specs:** `TESTS/native_engine_spec.lua`, `TESTS/native_preview_spec.lua`
 
 ## Guaranteed versions
 

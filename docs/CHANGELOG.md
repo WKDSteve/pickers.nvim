@@ -14,6 +14,10 @@ a changelog.
 
 [x] **A fourth engine: `engine = "native"`, this plugin's own list.** Prompt and list are its own windows (on `lib.nvim.ui.kit.picker`), matching is `lib.nvim.pick.core` (fzf's syntax and ranking, filtered in slices, only the rows of one screen drawn). It answers `pick_item` and the list of `lib.nvim.pick`, which it redraws in place (`set_items` keeps cursor and marks by `key`, `append`, producers, `format` highlights). Files, grep, smart, directories and the builtins go to `native.fallback`; no preview yet. Off unless named: "auto" never picks it. `TESTS/native_engine_spec.lua`.
 
+[x] **The native engine previews.** A list whose rows have a `file`, `previews` or a `preview` function gets a preview window: one buffer that is refilled (no file is loaded as a buffer), a file read off the main loop with limits (first megabyte, 2000 bytes a line, no binary as text), the first preview at once and the next after 40 ms, the modes of `pickers.preview_modes` on `<M-c>`, pictures and PDF pages through the images integration. The preview scrolls with `keys.preview_scroll_down`/`_up`; the list pages with `<C-f>`/`<C-b>` now. `TESTS/native_preview_spec.lua`.
+
+[x] **A fourth engine: `engine = "native"`, this plugin's own list.** Prompt and list are its own windows (on `lib.nvim.ui.kit.picker`), matching is `lib.nvim.pick.core` (fzf's syntax and ranking, filtered in slices, only the rows of one screen drawn). It answers `pick_item` and the list of `lib.nvim.pick`, which it redraws in place (`set_items` keeps cursor and marks by `key`, `append`, producers, `format` highlights). Files, grep, smart, directories and the builtins go to `native.fallback`. Off unless named: "auto" never picks it. `TESTS/native_engine_spec.lua`.
+
 [x] **Fix: grep on fzf-lua listed two notices among the hits** ("Added missing '--line-number' flag to 'rg'"). The two flags are passed now. `TESTS/sheets/pickers-literal-fzf-lua.sheet.lua`.
 
 [x] **Fix: several folders on fzf-lua.** `files` over more than one root listed nothing: fd took the first folder for the pattern. `TESTS/sheets/pickers-literal-fzf-lua.sheet.lua`.

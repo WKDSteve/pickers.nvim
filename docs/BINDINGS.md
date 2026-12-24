@@ -154,8 +154,11 @@ Only with `engine = "native"` (off by default). Bound in the prompt of the list,
 | --- | --- | --- |
 | `down` | `<C-n>`, `<Down>` | Next row (wraps around) |
 | `up` | `<C-p>`, `<Up>` | Previous row (wraps around) |
-| `page_down` | `<PageDown>` | A screen down |
-| `page_up` | `<PageUp>` | A screen up |
+| `page_down` | `<C-f>` | A screen down |
+| `page_up` | `<C-b>` | A screen up |
+| (`keys.preview_scroll_down`) | `<PageDown>` | Scroll the preview down; a list without a preview moves a screen down |
+| (`keys.preview_scroll_up`) | `<PageUp>` | Scroll the preview up; a list without a preview moves a screen up |
+| (`preview_toggle_key` of the call) | `<M-c>` | Next preview mode, in a list whose items carry `previews` |
 | `mark` | `<Tab>` | Mark the row and move down (lists with marks) |
 | `mark_up` | `<S-Tab>` | Mark the row and move up |
 | `confirm` | `<CR>` | Choose the marked rows, else the row under the cursor |

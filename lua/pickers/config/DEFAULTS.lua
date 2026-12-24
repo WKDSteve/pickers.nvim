@@ -20,12 +20,20 @@ local M = {
     keys = {
       down = { "<C-n>", "<Down>" },
       up = { "<C-p>", "<Up>" },
-      page_down = { "<PageDown>" },
-      page_up = { "<PageUp>" },
+      page_down = { "<C-f>" },
+      page_up = { "<C-b>" },
       mark = { "<Tab>" },
       mark_up = { "<S-Tab>" },
       confirm = { "<CR>" },
       close = { "<Esc>" },
+    },
+    -- The preview of a list whose rows have one. It scrolls with keys.preview_scroll_down / _up (which page
+    -- the list when it has no preview) and switches its mode with <M-c>, as on every engine.
+    preview = {
+      width = 0.5, -- share of the list's width
+      max_bytes = 1048576, -- of a file, the first megabyte is read
+      max_line_len = 2000, -- of a line, this many bytes are shown
+      debounce_ms = 40, -- the first preview is shown at once, the following ones after this
     },
   },
   -- One-time "which CLI tools does this plugin want, and why" popup on

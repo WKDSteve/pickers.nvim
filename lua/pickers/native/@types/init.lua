@@ -7,6 +7,7 @@
 ---@field key string  Vim notation; bound in the prompt, insert and normal mode.
 ---@field desc string?
 ---@field fn fun(view: Pickers.Native.View)  Called with the list finished for what is typed.
+---@field quick boolean?  Do not wait for the list first (a key that does not act on a row).
 
 ---What a list is opened with.
 ---@class Pickers.Native.ViewSpec
@@ -22,6 +23,8 @@
 ---@field cursor integer?  Open with the cursor on this row.
 ---@field cursor_key any?  Open with the cursor on the item with this key.
 ---@field keys Pickers.Native.Key[]?
+---@field preview (fun(item: any): Pickers.PreviewSpec|nil)?  The preview of a row; with it the list has a preview window.
+---@field preview_title (fun(item: any, spec: Pickers.PreviewSpec|nil): string|nil)?
 ---@field on_confirm (fun(view: Pickers.Native.View))?  `<CR>`; closes the list or leaves it open.
 ---@field on_close fun()?  The windows are gone, whichever way.
 
@@ -39,9 +42,11 @@
 ---@field append fun(batch: any[])
 ---@field set_title fun(title: string|nil)
 ---@field refresh fun()
+---@field refresh_preview fun()
+---@field scroll_preview fun(delta: integer)
 ---@field is_closed fun(): boolean
 ---@field close fun()
----@field windows fun(): { prompt: integer, list: integer }
+---@field windows fun(): { prompt: integer, list: integer, preview: integer|nil }
 
 ---`native` of the configuration.
 ---@class Pickers.NativeConfig
@@ -54,5 +59,13 @@
 ---@field scheme? "default"|"path"  How matches are scored, as fzf's `--scheme` (default "default").
 ---@field fallback? Pickers.Engine  The engine that answers what the native one does not have yet (default "auto").
 ---@field keys? table<string, string[]>  Action (`down`, `up`, `page_down`, `page_up`, `mark`, `mark_up`, `confirm`, `close`) -> keys.
+---@field preview? Pickers.NativePreviewConfig
+
+---`native.preview` of the configuration.
+---@class Pickers.NativePreviewConfig
+---@field width? number  Share of the list's width the preview takes (default 0.5).
+---@field max_bytes? integer  Bytes of a file that are read (default 1 MB).
+---@field max_line_len? integer  Bytes of a line that are shown (default 2000).
+---@field debounce_ms? integer  Wait before a preview that is not the first (default 40).
 
 return {}
