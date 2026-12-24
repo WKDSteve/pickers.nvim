@@ -130,6 +130,7 @@ require("lazy").setup({
   require("pickers").plugin_spec({
     engine      = "snacks",       -- "telescope" | "fzf" | "snacks" ("auto" not supported here)
     own_engine  = true,           -- opt-in; false/unset is the default (unchanged) behaviour
+    pin_engine  = true,           -- default: the engine's guaranteed version; false = whatever lazy.nvim takes
     engine_opts = {},             -- passed to Snacks.setup() / telescope.setup() / fzf-lua's setup()
     picker_opts = {},              -- passed to require("pickers").setup() (engine= is filled in for you)
   }),
@@ -143,6 +144,10 @@ alone can't install a missing engine, since lazy.nvim resolves a plugin's
 `dependencies` *before* `config()` runs, so the engine choice has to be
 known at spec-build time instead. `own_engine = true` requires an explicit
 `engine` — there's no single engine to install for `"auto"`.
+
+The engine is pinned to the version pickers.nvim is tested with (see
+[Guaranteed versions](FEATURES/ENGINES.md#guaranteed-versions)), so
+`:Lazy update` leaves it alone. `pin_engine = false` turns the pin off.
 
 ## packer.nvim
 
@@ -170,7 +175,8 @@ use {
 :checkhealth pickers
 ```
 
-Verifies: lib.nvim · telescope/fzf-lua/snacks.nvim · rg · fd/fdfind ·
+Verifies: lib.nvim · telescope/fzf-lua/snacks.nvim and whether each is the
+guaranteed version · rg · fd/fdfind ·
 repos_dir · registered aliases · whether image previews are active and whether
 PDF pages can be rasterized · each collection directory · the tools declared in
 [`install.json`](install.json) · the `:Pickers` command tree.

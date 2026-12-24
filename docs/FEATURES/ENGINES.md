@@ -23,6 +23,41 @@ what [`pickers.items`](ITEMS.md) is built on.
   adapters in `engines/{telescope,fzf,snacks}.lua`
 - **Config:** `engine` (`"auto"` | `"telescope"` | `"fzf"` | `"snacks"`)
 
+## Guaranteed versions
+
+telescope.nvim, fzf-lua and snacks.nvim are developed elsewhere and change
+without notice. pickers.nvim guarantees one version of each, the one its tests
+run against with the real engine:
+
+| Engine | Guaranteed commit |
+|---|---|
+| [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim) | `1e1bab730218eaf97fce743be3f56e51075928ac` |
+| [fzf-lua](https://github.com/ibhagwan/fzf-lua) | `22f0bbd3140a8a3b34fec75e5a640513ca6d4ce3` |
+| [snacks.nvim](https://github.com/folke/snacks.nvim) | `882c996cf28183f4d63640de0b4c02ec886d01f2` |
+
+Another version may work just as well; it is only not tested. `:checkhealth
+pickers` names the installed version and warns when it is another one.
+
+- **You declare the engine yourself:** add `commit = "<sha>"` from the table to
+  its spec.
+- **[`plugin_spec()`](../installation.md#optional-engine-ownership--auto-install)
+  installs it** (`own_engine = true`): it is pinned for you.
+- **A newer version, at your own risk:** leave `commit` out of your spec, or
+  pass `pin_engine = false` to `plugin_spec()`.
+
+- **Module:** [`engines/versions.lua`](../../lua/pickers/engines/versions.lua),
+  the only place that names the commits (the CI reads it too)
+
+### Raising a guaranteed version
+
+1. Change the commit in `lua/pickers/engines/versions.lua` and in the table
+   above (a test compares the two).
+2. Write the workflow anew, it holds the same commits: `testing init
+   --workflow=public --force`.
+3. Run every test sheet of that engine against a checkout of the new commit
+   (`TELESCOPE_NVIM_DIR`, `FZF_LUA_DIR` or `SNACKS_NVIM_DIR` names it).
+4. Land it only when the CI is green on Linux, Windows and macOS.
+
 ## Per-call engine override
 
 `pickers.command.handle({ fargs = {…}, engine = "telescope" })` runs one

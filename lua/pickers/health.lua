@@ -49,6 +49,37 @@ local function check_soft_dependencies()
   end
 end
 
+---The installed version of an engine against the guaranteed one
+---(`pickers.engines.versions`). Another version is a warning, never an error:
+---it may well work, it is only not what the tests ran against.
+---@param engine "telescope"|"fzf"|"snacks"
+---@return nil
+local function check_engine_version(engine)
+  local versions = require("pickers.engines.versions")
+  local want = versions.ENGINES[engine]
+  local st = versions.status(engine)
+  local guaranteed = want.commit:sub(1, 8)
+  if st.state == "guaranteed" then
+    vim.health.ok(("%s %s is the guaranteed version"):format(want.name, guaranteed))
+  elseif st.state == "other" then
+    vim.health.warn(
+      ("%s %s is not guaranteed: pickers.nvim is tested with %s"):format(
+        want.name,
+        st.installed:sub(1, 8),
+        guaranteed
+      ),
+      { ('pin it in your plugin manager: commit = "%s"'):format(want.commit) }
+    )
+  else
+    vim.health.info(
+      ("%s: installed version unknown (no commit to read), guaranteed is %s"):format(
+        want.name,
+        guaranteed
+      )
+    )
+  end
+end
+
 ---Run all `:checkhealth pickers` sections: dependencies, picker engines, CLI
 ---tools, configuration, and collections.
 function M.check()
@@ -87,18 +118,21 @@ function M.check()
 
   if has_telescope then
     vim.health.ok("telescope.nvim available")
+    check_engine_version("telescope")
   else
     note("telescope.nvim not found")
   end
 
   if has_fzf then
     vim.health.ok("fzf-lua available")
+    check_engine_version("fzf")
   else
     note("fzf-lua not found")
   end
 
   if has_snacks then
     vim.health.ok("snacks.nvim (picker) available")
+    check_engine_version("snacks")
   else
     note("snacks.nvim (picker) not found")
   end

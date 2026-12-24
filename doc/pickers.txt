@@ -138,6 +138,7 @@ Optional engine ownership + auto-install~
       require("pickers").plugin_spec({
         engine      = "snacks",     -- "telescope"|"fzf"|"snacks" ("auto" unsupported here)
         own_engine  = true,         -- opt-in; default false (unchanged behaviour)
+        pin_engine  = true,         -- default; false = no pin to the guaranteed version
         engine_opts = {},           -- passed to the engine's own setup()
         picker_opts = {},              -- passed to pickers.setup() (engine= filled in for you)
       }),
@@ -918,7 +919,8 @@ Run: >
   :checkhealth pickers
 <
 
-Checks: lib.nvim availability, telescope / fzf-lua / snacks.nvim presence,
+Checks: lib.nvim availability, telescope / fzf-lua / snacks.nvim presence
+and whether each is the guaranteed version (docs/FEATURES/ENGINES.md),
 rg / fd in PATH, repos_dir existence, registered aliases count, image
 previews (|pickers-images|), and each collection directory.
 

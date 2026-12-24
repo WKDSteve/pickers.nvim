@@ -30,6 +30,9 @@ separate picker modules consolidated into one grammar —
 `:Pickers <scope> <action>` — with the engine auto-detected and every scope,
 action and native picker completing with `<Tab>`.
 
+One version of each engine is guaranteed, the one the tests run against: see
+[Guaranteed versions](docs/FEATURES/ENGINES.md#guaranteed-versions).
+
 ---
 
 ## Around it

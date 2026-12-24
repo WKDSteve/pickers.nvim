@@ -2,6 +2,11 @@
 -- Written by `testing migrate`; edit freely (it is never overwritten). Every key is optional; the
 -- keys are documented in testing.nvim's docs/CONFIG.md. Loading this file executes it (same trust
 -- as running the specs).
+
+-- The guaranteed versions of the picker engines have one source: lua/pickers/engines/versions.lua.
+local here = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
+local versions = dofile(here .. "/lua/pickers/engines/versions.lua")
+
 return {
   -- Lua module root of the project.
   plugin = "pickers",
@@ -70,23 +75,23 @@ return {
       -- the sheets were written against; without one a feature sheet is a skip, which is red under CI.
       checkouts = {
         {
-          repo = "nvim-lua/plenary.nvim",
-          ref = "74b06c6c75e4eeb3108ec01852001636d85a932b",
+          repo = versions.PLENARY.repo,
+          ref = versions.PLENARY.commit,
           why = "telescope.nvim needs it for the sheet pickers-items-telescope",
         },
         {
-          repo = "nvim-telescope/telescope.nvim",
-          ref = "1e1bab730218eaf97fce743be3f56e51075928ac",
+          repo = versions.ENGINES.telescope.repo,
+          ref = versions.ENGINES.telescope.commit,
           why = "the real telescope picker of the sheet pickers-items-telescope",
         },
         {
-          repo = "ibhagwan/fzf-lua",
-          ref = "22f0bbd3140a8a3b34fec75e5a640513ca6d4ce3",
+          repo = versions.ENGINES.fzf.repo,
+          ref = versions.ENGINES.fzf.commit,
           why = "the real fzf-lua picker of the sheet pickers-items-fzf-lua",
         },
         {
-          repo = "folke/snacks.nvim",
-          ref = "882c996cf28183f4d63640de0b4c02ec886d01f2",
+          repo = versions.ENGINES.snacks.repo,
+          ref = versions.ENGINES.snacks.commit,
           why = "the real snacks picker of the sheet pickers-items-snacks",
         },
         {

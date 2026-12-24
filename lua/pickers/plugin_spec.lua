@@ -31,26 +31,32 @@
 --- zero engine config of their own -- not a replacement for the default
 --- "you own the engine, pickers.nvim just detects it" model.
 ---
+--- The engine it installs is pinned to the version pickers.nvim guarantees
+--- (`pickers.engines.versions`); `pin_engine = false` leaves the version to
+--- lazy.nvim.
+---
 --- `engine = "auto"` (or unset) with `own_engine = true` is out of scope --
 --- there is no single engine to install -- and raises an error immediately
 --- (at spec-build time, not buried inside a later `config()` failure).
 
 local M = {}
 
+local versions = require("pickers.engines.versions")
+
 ---@type table<string, { repo: string, dependencies: string[]|nil, setup_module: string }>
 local ENGINE_PLUGINS = {
   telescope = {
-    repo = "nvim-telescope/telescope.nvim",
-    dependencies = { "nvim-lua/plenary.nvim" },
+    repo = versions.ENGINES.telescope.repo,
+    dependencies = { versions.PLENARY.repo },
     setup_module = "telescope",
   },
   fzf = {
-    repo = "ibhagwan/fzf-lua",
+    repo = versions.ENGINES.fzf.repo,
     dependencies = nil,
     setup_module = "fzf-lua",
   },
   snacks = {
-    repo = "folke/snacks.nvim",
+    repo = versions.ENGINES.snacks.repo,
     dependencies = nil,
     setup_module = "snacks",
   },
@@ -59,6 +65,7 @@ local ENGINE_PLUGINS = {
 ---@class Pickers.PluginSpecOpts
 ---@field engine       Pickers.Engine|nil    Required when `own_engine = true`; must be "telescope"|"fzf"|"snacks" ("auto" is out of scope)
 ---@field own_engine   boolean|nil           Default: false. See module @brief.
+---@field pin_engine   boolean|nil           Default: true. Pin the engine to its guaranteed commit; `false`: whatever version lazy.nvim takes. Only with `own_engine = true`.
 ---@field engine_opts  table|nil             Passed to the engine's own `setup()` (telescope/fzf-lua/snacks), when `own_engine = true`.
 ---@field picker_opts  Pickers.Config|nil    Passed to `require("pickers").setup()`. `engine` is filled in automatically from `opts.engine` unless already set.
 
@@ -109,6 +116,7 @@ function M.plugin_spec(opts)
   return {
     {
       engine_plugin.repo,
+      commit = opts.pin_engine ~= false and versions.ENGINES[opts.engine].commit or nil,
       -- Loaded together with the pickers.nvim entry below (its `dependencies`
       -- lists this repo, and that entry is eager) -- explicit here too rather
       -- than relying on that implicitly (LUA-93).
