@@ -594,7 +594,11 @@ function M.pick_dir(opts)
         actions.select_default:replace(function(bufnr)
           actions.close(bufnr)
           local sel = action_state.get_selected_entry()
-          if sel then opts.on_select(vim.fs.normalize(sel.path or sel.value or sel[1])) end
+          if sel then
+            opts.on_select(
+              vim.fs.normalize(sel.path or sel.value or sel[1], { expand_env = false })
+            )
+          end
         end)
         return true
       end),

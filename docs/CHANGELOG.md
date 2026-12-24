@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a file or folder with `$NAME` in its name.** Where that variable is set, the pick was reported, opened from the mouse menu, browsed and counted under a path with the value in it, one that does not exist. `TESTS/audit_spec.lua`.
+
 [x] **Fix: a double click (or the menu) in the preview of a CRLF file jumped to the line of the hit**, not to the one clicked: the preview has no `\r`, the file read for the comparison has. `TESTS/audit_spec.lua`.
 
 [x] **Fix: "Open all entries in a new buffer" with an entry of several lines** closed the picker, left an empty buffer and raised ("item contains newlines"). Such an entry is one line there. `TESTS/audit_spec.lua`.

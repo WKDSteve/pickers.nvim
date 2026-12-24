@@ -26,13 +26,13 @@ function M.is_absolute(path)
 end
 
 ---`path` as an absolute, normalised path; a relative one is taken against `root`
----(the nvim cwd when none is given).
+---(the nvim cwd when none is given). A `$NAME` in it is part of the file name, not a variable.
 ---@param path string
 ---@param root string|nil
 ---@return string
 function M.absolute(path, root)
   if not M.is_absolute(path) then path = (root or vim.uv.cwd()) .. "/" .. path end
-  return vim.fs.normalize(path)
+  return vim.fs.normalize(path, { expand_env = false })
 end
 
 ---Report `path` to `on_select`, scheduled and guarded.

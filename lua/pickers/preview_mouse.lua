@@ -72,7 +72,7 @@ function M.item_path(item)
   end
   path = path or item.file
   if type(path) ~= "string" or path == "" then return nil end
-  return vim.fs.normalize(path)
+  return vim.fs.normalize(path, { expand_env = false })
 end
 
 ---Text of the visual selection when called in visual mode, else nil.

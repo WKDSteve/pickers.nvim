@@ -24,10 +24,11 @@ local M = {}
 ---@return string|nil
 local function absolute(path, cwd)
   if type(path) ~= "string" or path == "" then return nil end
-  if not vim.startswith(path, "/") and not path:match("^%a:[/\\]") and not path:match("^~") then
+  if not vim.startswith(path, "/") and not path:match("^%a:[/\\]") and not path:match("^~/") then
     path = (cwd or vim.uv.cwd()) .. "/" .. path
   end
-  return vim.fs.normalize(vim.fn.fnamemodify(vim.fs.normalize(path), ":p"))
+  local literal = { expand_env = false }
+  return vim.fs.normalize(vim.fn.fnamemodify(vim.fs.normalize(path, literal), ":p"), literal)
 end
 
 -- ── telescope ────────────────────────────────────────────────────────────────
