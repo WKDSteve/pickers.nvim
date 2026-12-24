@@ -30,7 +30,8 @@ return function(selected)
       -- prefer that clean field over the icon-strip heuristic below, which
       -- assumes a single-field "icon path" line and would otherwise mangle
       -- both the tab and the path embedded after it.
-      local tail = path and path:match("\t(.+)$")
+      -- An index may stand between the two (rows that read the same).
+      local tail = path and (path:match("^[^\t]*\t%d+\t(.+)$") or path:match("\t(.+)$"))
       if tail and tail ~= "" then
         path = tail
       else
