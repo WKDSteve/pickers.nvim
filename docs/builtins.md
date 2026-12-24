@@ -113,7 +113,10 @@ Two different things that both talk about "git status":
   rows at the top of the list (`[x] show: ...`) rather than a key of its own:
   when it was written `pick_item()` had no per-call keys on any of the three
   engines ([`pickers.items`](FEATURES/ITEMS.md) has them since; the rows stay,
-  they need no key to remember). Picking a file row opens it; `pickers.entry_actions` (`<C-y>`/`<M-y>`/
+  they need no key to remember). git runs in the background and the list opens
+  once it has answered; asked twice, the newer call wins, and an answer that
+  arrives after you went elsewhere (window, buffer, cwd, Insert mode) is
+  dropped. Picking a file row opens it; `pickers.entry_actions` (`<C-y>`/`<M-y>`/
   `<M-l>`, `[a`/`ML`, …) apply automatically, same as any other `pick_item()`-based
   list here.
 

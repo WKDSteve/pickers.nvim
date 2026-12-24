@@ -3036,12 +3036,13 @@ do
     ["x.lua"] = { code = "M ", orig_path = nil },
     ["y.lua"] = { code = " M", orig_path = nil },
   }
+  -- answers at once: the order and the staleness of the two calls are git_status_async_spec.lua's subject
   package.loaded["lib.nvim.git"] = {
-    repo_root = function()
-      return fake_root
+    run_async = function(_, _, on_done)
+      on_done({ ok = true, stdout = fake_root .. "\n" })
     end,
-    status_porcelain = function()
-      return fake_map, nil
+    status_porcelain_async = function(_, on_done)
+      on_done(fake_map, nil)
     end,
   }
 
@@ -3077,6 +3078,10 @@ do
     if it.kind == "toggle" and it.filter == "staged" then staged_toggle = it end
   end
   last_opts.on_select(staged_toggle)
+  -- the list is reopened on the next turn
+  vim.wait(1000, function()
+    return last_opts.prompt:find("staged only", 1, true) ~= nil
+  end)
   check(
     "git_status_filtered.open: toggling to 'staged' reopens with only the staged row",
     last_opts.prompt:find("staged only", 1, true) ~= nil
