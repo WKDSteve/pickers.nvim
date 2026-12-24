@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: "Open all entries in a new buffer" with an entry of several lines** closed the picker, left an empty buffer and raised ("item contains newlines"). Such an entry is one line there. `TESTS/audit_spec.lua`.
+
 [x] **Fix: a generated preview with a line break in one of its lines raised** on telescope and snacks ("String cannot contain newlines"), at every move of the cursor; the message of a preview that failed did the same. Such a line is split. `TESTS/audit_spec.lua`.
 
 [x] **Fix: list rows on fzf-lua that came back as another item.** A text with a line break became two rows and the callback got a piece of it as a string; a text with a tab was cut there and its preview read "could not read ..."; two rows with the same text and file folded into one, so the last was opened whichever was picked. `TESTS/audit_spec.lua`.
