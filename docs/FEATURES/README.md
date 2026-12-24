@@ -31,7 +31,7 @@ appears once, where a reader would look for it.
 
 - **[ENGINES](ENGINES.md)** — which backend runs a picker, how it is resolved,
   and the per-call override.
-- **[SCOPES](SCOPES.md)** — *where* a picker searches: the eight built-in
+- **[SCOPES](SCOPES.md)** — *where* a picker searches: the seven built-in
   scopes, `dir`'s navigation forms, and user-defined collections.
 - **[ACTIONS](ACTIONS.md)** — *what* it searches for: `files`, `grep`, and the
   merged-and-ranked `smart`, plus the search-flag escalation.
