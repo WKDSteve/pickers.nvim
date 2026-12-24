@@ -352,3 +352,67 @@ describe("the folder picker", function()
     assert.equals(at("sub dir"), picked)
   end)
 end)
+
+describe("pick_item on fzf-lua", function()
+  ---What fzf gets, and what comes back for row `n`.
+  ---@param items (string|table)[]
+  ---@param n integer
+  ---@return string[] lines
+  ---@return any picked
+  ---@return string|nil preview
+  local function pick(items, n)
+    local lines, picked, preview
+    local fakes = {
+      ["fzf-lua"] = {
+        fzf_exec = function(l, o)
+          lines = l
+          if o.preview then preview = o.preview({ l[n] }) end
+          o.actions["default"]({ l[n] }, {})
+        end,
+      },
+      ["pickers.engines.fzf_version"] = {
+        install = function()
+          return false
+        end,
+      },
+    }
+    with_modules(fakes, { "pickers.engines.fzf" }, function()
+      require("pickers.engines.fzf").pick_item({
+        prompt = "P",
+        items = items,
+        on_select = function(item)
+          picked = item
+        end,
+      })
+    end)
+    return lines, picked, preview
+  end
+
+  it("a text of several lines is one row, and the item comes back", function()
+    local item = { text = "first\nsecond" }
+    local lines, picked = pick({ item, "other" }, 1)
+    assert.equals("first second", lines[1])
+    assert.equals(item, picked)
+  end)
+
+  it("a tab in the text does not hide the file behind it", function()
+    vim.fn.writefile({ "content" }, at("f.txt"))
+    local item = { text = "f.txt:3:\tlocal x", file = at("f.txt") }
+    local lines, picked, preview = pick({ item }, 1)
+    assert.equals("f.txt:3: local x\t" .. at("f.txt"), lines[1])
+    assert.equals(item, picked)
+    assert.equals("content", preview)
+  end)
+
+  it("two rows of one file that read the same stay two", function()
+    vim.fn.writefile({ "content" }, at("f.txt"))
+    local a = { text = "return x", file = at("f.txt"), lnum = 3 }
+    local b = { text = "return x", file = at("f.txt"), lnum = 9 }
+    local lines, picked, preview = pick({ a, b }, 1)
+    assert.are_not.equal(lines[1], lines[2])
+    assert.equals(3, picked.lnum)
+    assert.equals("content", preview)
+    -- the entry actions read the file out of such a row, too
+    assert.equals(at("f.txt"), require("pickers.entry_actions.extract.fzf")({ lines[1] }))
+  end)
+end)

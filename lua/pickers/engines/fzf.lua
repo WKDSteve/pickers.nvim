@@ -523,6 +523,17 @@ local function with_extras(opts, lines, exec_opts)
   return with_outcome(opts, exec_opts)
 end
 
+---The shown text of an item: one line and no tab, which separates the hidden
+---fields. A line break would make two rows of it, neither known to `by_line`.
+---@internal
+---@param it string|Pickers.Item
+---@param keep_tab boolean|nil  the hidden field is read from the end of the line, a tab does no harm
+---@return string
+local function row_text(it, keep_tab)
+  local text = tostring((type(it) == "table") and it.text or it)
+  return (text:gsub(keep_tab and "[\r\n]+" or "[\r\n\t]+", " "))
+end
+
 ---Pick one item from a list (used by repos / collection sources, and by
 ---consumers like filetree.nvim's template picker). Items may be plain
 ---strings (unchanged — exact original code path, zero risk to existing
@@ -566,7 +577,7 @@ function M.pick_item(opts)
   if modes then
     local lines, by_line = {}, {}
     for i, it in ipairs(opts.items) do
-      local text = (type(it) == "table") and it.text or it
+      local text = row_text(it, true)
       lines[i] = text .. "\t" .. i
       by_line[lines[i]] = it
     end
@@ -628,7 +639,7 @@ function M.pick_item(opts)
     local lines, by_line = {}, {}
     local seen, equal = {}, false
     for i, it in ipairs(opts.items) do
-      local text = (type(it) == "table") and it.text or it
+      local text = row_text(it)
       lines[i] = text
       equal = equal or seen[text] ~= nil
       seen[text] = true
@@ -669,9 +680,11 @@ function M.pick_item(opts)
 
   local lines, by_line = {}, {}
   for i, it in ipairs(opts.items) do
-    local text = (type(it) == "table") and it.text or it
+    local text = row_text(it)
     local file = (type(it) == "table") and it.file or nil
     local line = file and (text .. "\t" .. file) or text
+    -- the same text and file again (two hits in one file): the index keeps the rows apart
+    if by_line[line] ~= nil then line = ("%s\t%d\t%s"):format(text, i, file or "") end
     lines[i] = line
     by_line[line] = it
   end
@@ -687,8 +700,8 @@ function M.pick_item(opts)
       }, history_fzf_opts("item") or {}, cheatsheet_header()),
       preview = function(selected)
         local line = (type(selected) == "table") and selected[1] or selected
-        local file = line and line:match("\t(.+)$")
-        if not file then return "" end
+        local file = line and (line:match("^[^\t]*\t%d+\t(.*)$") or line:match("\t(.+)$"))
+        if not file or file == "" then return "" end
         local ok_read, read_lines = pcall(vim.fn.readfile, file)
         if not ok_read then return "could not read " .. file end
         return table.concat(read_lines, "\n")

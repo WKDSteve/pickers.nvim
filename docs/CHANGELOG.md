@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: list rows on fzf-lua that came back as another item.** A text with a line break became two rows and the callback got a piece of it as a string; a text with a tab was cut there and its preview read "could not read ..."; two rows with the same text and file folded into one, so the last was opened whichever was picked. `TESTS/audit_spec.lua`.
+
 [x] **Fix: the folder scope on fzf-lua failed with file icons on.** The icon in front of the row became part of the path ("Not a valid directory"). `TESTS/audit_spec.lua`.
 
 [x] **Fix: the folder scope on telescope never opened anything.** `fd` prints absolute paths for an absolute search path, and the engine joined them onto the cwd again: every pick ended in "Not a valid directory". snacks had the same defect and its fix long ago. `TESTS/audit_spec.lua`.
