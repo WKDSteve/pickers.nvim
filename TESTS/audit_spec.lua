@@ -74,6 +74,17 @@ describe("browse", function()
   )
 end)
 
+describe("browse.new_dir", function()
+  it("a file of that name is reported, not raised", function()
+    local browse = require("pickers.browse")
+    vim.fn.writefile({ "x" }, at("name"))
+    local ok, made = pcall(browse.new_dir, at("name"))
+    assert.is_true(ok, tostring(made))
+    assert.is_false(made)
+    assert.equals(1, vim.fn.filereadable(at("name")))
+  end)
+end)
+
 describe("browse.rename", function()
   local browse = require("pickers.browse")
 
