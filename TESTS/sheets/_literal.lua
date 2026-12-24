@@ -56,15 +56,15 @@ local function as_is(name)
   return (vim.fs.normalize(name, { expand_env = false }):gsub("/+$", ""))
 end
 
----Until `cond()`; an error that names `what` and shows the screen after 60 s (a loaded machine takes 30 to start fzf).
+---Until `cond()`; an error that names `what` and shows the screen after 45 s (a loaded machine takes 30 to start fzf).
 ---@param what string
 ---@param cond fun(): any
 local function wait(what, cond)
-  local co, deadline = coroutine.running(), vim.uv.now() + 60000
+  local co, deadline = coroutine.running(), vim.uv.now() + 45000
   while not cond() do
     if vim.uv.now() > deadline then
       error(
-        ("%s: not within 60 s; said: %s; the screen:\n%s"):format(
+        ("%s: not within 45 s; said: %s; the screen:\n%s"):format(
           what,
           table.concat(_G.notes, " | "),
           _G.screen_text()
@@ -170,7 +170,12 @@ local function run(name)
   -- telescope raises an error, for any folder, when it is picked before the preview has listed it
   if name == "telescope" then
     wait("pick_dir: the preview of the folder", function()
-      return _G.on_screen("same.txt")
+      -- not on the screen: the columns before the name can fill the window
+      for _, win in ipairs(vim.api.nvim_list_wins()) do
+        local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
+        if table.concat(lines, "\n"):find("same.txt", 1, true) then return true end
+      end
+      return false
     end)
   end
   vim.api.nvim_input("<CR>")

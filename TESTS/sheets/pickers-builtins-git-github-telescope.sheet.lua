@@ -36,7 +36,9 @@ local GH = [[local issues = {
   _G.fake = require("testing.fake_programs").new({ gh = { stdout = vim.json.encode(issues) } })
   vim.env.PATH = _G.fake:path()
   -- picking an issue would open the browser: recorded instead
-  vim.ui.open = function(url) _G.opened_url = url end]]
+  vim.ui.open = function(url) _G.opened_url = url end
+  -- what opens it on Windows and WSL
+  package.loaded["lib.nvim.cross.open_default"] = vim.ui.open]]
 
 return {
   id = "pickers.builtins-git-github-telescope",
