@@ -527,6 +527,8 @@ function M.pick_item(opts)
     opts.on_open(function()
       outcome.take()
       if picker then picker:close() end
+    end, function()
+      return picker.input:get()
     end)
   end
 end
