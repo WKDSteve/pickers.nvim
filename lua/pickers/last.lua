@@ -37,7 +37,10 @@ function M.run()
   local engine_mod = require("pickers.engines").load()
   if not engine_mod then return end
 
-  require("pickers.command").dispatch(_last.action, _last.source, engine_mod)
+  -- the same picker with an empty prompt: `:PickersResume` is the one that keeps the query
+  local source = vim.tbl_extend("force", {}, _last.source)
+  source.query = nil
+  require("pickers.command").dispatch(_last.action, source, engine_mod)
 end
 
 return M
