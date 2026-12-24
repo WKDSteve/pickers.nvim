@@ -513,3 +513,24 @@ describe("a double click in the preview", function()
     assert.truthy(asked:find("dos.txt:3", 1, true), asked)
   end)
 end)
+
+describe("a $NAME in a file name", function()
+  local LIT = "$HOME.txt"
+
+  it("is not replaced by the environment variable", function()
+    local report = require("pickers.engines.report")
+    assert.equals("/r/" .. LIT, report.absolute(LIT, "/r"))
+    local mouse = require("pickers.preview_mouse")
+    assert.equals("/r/" .. LIT, mouse.item_path({ file = "/r/" .. LIT }))
+  end)
+
+  it("the browser opens a folder called so", function()
+    local browse = require("pickers.browse")
+    vim.fn.mkdir(at("$HOME"))
+    vim.fn.writefile({ "x" }, at("$HOME/f.txt"))
+    local texts = vim.tbl_map(function(e)
+      return e.text
+    end, browse.entries(at("$HOME"), { actions = false }))
+    assert.is_true(vim.tbl_contains(texts, "f.txt"), vim.inspect(texts))
+  end)
+end)

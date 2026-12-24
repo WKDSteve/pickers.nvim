@@ -138,7 +138,7 @@ function M.patch(cfg)
     if vim.bo[bufnr].buftype ~= "" then return end
     local name = vim.api.nvim_buf_get_name(bufnr)
     if name == "" or vim.fn.filereadable(name) == 0 then return end
-    M.record(cfg, vim.fs.normalize(name))
+    M.record(cfg, vim.fs.normalize(name, { expand_env = false }))
   end
 
   ---@internal

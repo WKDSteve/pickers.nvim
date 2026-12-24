@@ -43,7 +43,7 @@ local ACTIONS = {
 ---@param p string
 ---@return string
 local function norm(p)
-  p = vim.fs.normalize(p)
+  p = vim.fs.normalize(p, { expand_env = false })
   if #p > 1 and p:sub(-1) == "/" then p = p:sub(1, -2) end
   return p
 end
@@ -68,7 +68,12 @@ function M.entries(dir, opts)
   ---@type { name: string, is_dir: boolean, path: string }[]
   local read = {}
   local ok = pcall(function()
-    for name, kind in vim.fs.dir(dir) do
+    -- not `vim.fs.dir`, which expands a `$NAME` in the path
+    local scan = assert(vim.uv.fs_scandir(dir))
+    local function next_entry()
+      return vim.uv.fs_scandir_next(scan)
+    end
+    for name, kind in next_entry do
       if opts.hidden ~= false or name:sub(1, 1) ~= "." then
         local path = dir .. "/" .. name
         read[#read + 1] = { name = name, is_dir = (listing.is_dir(path, kind)), path = path }

@@ -99,7 +99,12 @@ local function confirm_with(on_select)
     -- is no single picked file to report.
     local target = #items <= 1 and require("snacks.picker.util").path(items[1] or item) or nil
     require("snacks.picker.actions").jump(picker, item, action)
-    if target then require("pickers.engines.report").call(on_select, vim.fs.normalize(target)) end
+    if target then
+      require("pickers.engines.report").call(
+        on_select,
+        vim.fs.normalize(target, { expand_env = false })
+      )
+    end
   end
 end
 
@@ -117,7 +122,7 @@ local function pick_confirm(outcome, on_pick)
       local path = util.path(it)
       if path then
         out[#out + 1] = {
-          file = vim.fs.normalize(path),
+          file = vim.fs.normalize(path, { expand_env = false }),
           lnum = it.pos and it.pos[1] or nil,
           col = it.pos and (it.pos[2] + 1) or nil,
           text = it.line,
@@ -565,7 +570,7 @@ function M.pick_dir(opts)
           -- fd prints absolute paths when its search path is absolute (it is: `cwd`),
           -- relative ones otherwise: only a relative line is joined onto `cwd`.
           local dir = vim.fn.isabsolutepath(line) == 1 and line or (cwd .. "/" .. line)
-          dirs[#dirs + 1] = vim.fs.normalize(dir)
+          dirs[#dirs + 1] = vim.fs.normalize(dir, { expand_env = false })
         end
 
         if #dirs == 0 then
