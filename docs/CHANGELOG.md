@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: "copy the parent directory" on a folder entry copied the folder itself.** `TESTS/audit_spec.lua`.
+
 [x] **Fix: umlauts and other letters outside ASCII were matched case-sensitively** by smart, filegrep and the quickfix filter: `übersicht` did not find `Übersicht.md`. ASCII letters always ignored the case. `TESTS/audit_spec.lua`.
 
 [x] **Fix: a file or folder with `$NAME` in its name.** Where that variable is set, the pick was reported, opened from the mouse menu, browsed and counted under a path with the value in it, one that does not exist. `TESTS/audit_spec.lua`.
