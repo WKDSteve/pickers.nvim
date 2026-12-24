@@ -109,7 +109,7 @@ end
 ---@param item Pickers.GithubItem|string
 function M.open(item)
   if type(item) ~= "table" or not item.url then return end
-  local ok = pcall(vim.ui.open, item.url)
+  local ok = pcall(require("pickers.system_open"), item.url)
   if not ok then notify.warn("could not open " .. item.url) end
 end
 
