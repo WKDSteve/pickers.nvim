@@ -581,7 +581,8 @@ function M.pick_dir(opts)
               value = entry,
               display = entry,
               ordinal = entry,
-              path = cwd .. "/" .. entry,
+              -- fd prints absolute paths when its search path is absolute (`cwd` is)
+              path = require("pickers.engines.report").absolute(entry, cwd),
             }
           end,
         }

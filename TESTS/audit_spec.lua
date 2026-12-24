@@ -266,3 +266,59 @@ describe("quickfix filter", function()
     assert.equals("other", now.items[1].text)
   end)
 end)
+
+describe("the folder picker", function()
+  it("telescope: the absolute path fd prints is not joined onto the cwd again", function()
+    vim.fn.mkdir(at("sub"))
+    local spec, picked, act
+    local fakes = {
+      ["telescope.builtin"] = {},
+      ["telescope.pickers"] = {
+        new = function(_, s)
+          spec = s
+          return { find = function() end }
+        end,
+      },
+      ["telescope.finders"] = {
+        new_oneshot_job = function(_, o)
+          return o
+        end,
+      },
+      ["telescope.config"] = {
+        values = { file_sorter = function() end, file_previewer = function() end },
+      },
+      ["telescope.actions"] = {
+        close = function() end,
+        select_default = {
+          replace = function(_, fn)
+            act = fn
+          end,
+        },
+      },
+      ["telescope.actions.state"] = {
+        get_selected_entry = function()
+          -- `fd --type d . <absolute cwd>` prints absolute paths
+          return spec.finder.entry_maker(at("sub") .. "/")
+        end,
+        get_current_picker = function() end,
+      },
+    }
+    local executable = vim.fn.executable
+    vim.fn.executable = function()
+      return 1
+    end
+    local ok, err = pcall(with_modules, fakes, { "pickers.engines.telescope" }, function()
+      require("pickers.engines.telescope").pick_dir({
+        cwd = tmp,
+        on_select = function(path)
+          picked = path
+        end,
+      })
+      spec.attach_mappings(0, function() end)
+      act(0)
+    end)
+    vim.fn.executable = executable
+    assert(ok, err)
+    assert.equals(at("sub"), picked)
+  end)
+end)
