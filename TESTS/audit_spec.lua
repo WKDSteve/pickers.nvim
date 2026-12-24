@@ -416,3 +416,43 @@ describe("pick_item on fzf-lua", function()
     assert.equals(at("f.txt"), require("pickers.entry_actions.extract.fzf")({ lines[1] }))
   end)
 end)
+
+describe("a generated preview", function()
+  local pm = require("pickers.preview_modes")
+
+  ---The lines of `spec`, put into a buffer as telescope and snacks do.
+  ---@param spec Pickers.PreviewSpec
+  ---@return string[]
+  local function drawn(spec)
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, spec.lines)
+    return vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  end
+
+  it("a line with a break in it is two lines, not an error", function()
+    local state = pm.new({
+      items = { "x" },
+      preview = function()
+        return { lines = { "a\nb", 3 }, ft = "text" }
+      end,
+    })
+    local spec = state:spec("x")
+    assert.same({ "a", "b", "3" }, drawn(spec))
+    assert.equals("text", spec.ft)
+  end)
+
+  it("an error message of several lines is shown", function()
+    local state = pm.new({
+      items = { "x" },
+      preview = function()
+        error("first\nsecond", 0)
+      end,
+    })
+    assert.same({ "preview failed: first", "second" }, drawn(state:spec("x")))
+  end)
+
+  it("the lines of an item's own previews, too", function()
+    local item = { text = "x", previews = { normal = { lines = { "a\nb" } } } }
+    assert.same({ "a", "b" }, drawn(pm.new({ items = { item } }):spec(item)))
+  end)
+end)
