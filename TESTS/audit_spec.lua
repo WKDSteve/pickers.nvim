@@ -249,4 +249,20 @@ describe("quickfix filter", function()
     type_filter("x2")
     assert.equals(1, #vim.fn.getqflist())
   end)
+
+  it("restore leaves another list alone that was changed as often", function()
+    new_list("A", { "one", "two" })
+    vim.cmd("copen")
+    type_filter("two")
+    local tick = vim.fn.getqflist({ changedtick = 0 }).changedtick
+    new_list("B", { "other" })
+    while vim.fn.getqflist({ changedtick = 0 }).changedtick < tick do
+      vim.fn.setqflist({}, "a", { title = "B" })
+    end
+    assert.equals(tick, vim.fn.getqflist({ changedtick = 0 }).changedtick)
+    quickfix.restore()
+    local now = vim.fn.getqflist({ title = 0, items = 0 })
+    assert.equals("B", now.title)
+    assert.equals("other", now.items[1].text)
+  end)
 end)

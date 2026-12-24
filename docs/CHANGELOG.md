@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: `zF` could replace a new quickfix list with the old one.** "Is this still the list I filtered?" compared the changedtick only, and every list of the stack counts its own from the same start: after a new `:grep` the full old list was written over its result. The id of the list is compared, too. `TESTS/audit_spec.lua`.
+
 [x] **Fix: the first `zf` filter in the quickfix window did nothing.** With no list remembered yet, applying the stack cleared it first, and the clause just typed went with it; only a second filter worked. The same after the list was replaced (a new `:grep`). `TESTS/audit_spec.lua`.
 
 [x] **Fix: the entry actions on fzf-lua worked on the wrong path.** Copy, create file, open in background, reveal, OCR and link insert cut the first word off every row that has a space in it (`my file.txt` became `file.txt`, a grep row a word of its text), kept the icon otherwise, and took the path relative to the cwd instead of the root of the picker, so "create file" could make the file in another folder. fzf-lua's own `entry_to_file` reads the row now. `TESTS/audit_spec.lua`.
