@@ -15,6 +15,15 @@
 
 local M = {}
 
+---`s` in lower case, letters outside ASCII included (`string.lower` leaves `Ü` as it is). In a fast
+---event, where no Vim function may be called, only the ASCII ones.
+---@param s string
+---@return string
+function M.fold(s)
+  if not s:find("[\128-\255]") or vim.in_fast_event() then return s:lower() end
+  return vim.fn.tolower(s)
+end
+
 -- Score a single match component. Case-insensitive. Higher = better; nil = no
 -- match at all. Prefers earlier positions, word-boundary/prefix starts, exact
 -- equality, and longer contiguous matches; falls back to a weak subsequence
@@ -24,7 +33,7 @@ local M = {}
 ---@return number|nil
 function M.match(hay, needle)
   if needle == "" then return 0 end
-  return M.match_lc(hay:lower(), needle:lower())
+  return M.match_lc(M.fold(hay), M.fold(needle))
 end
 
 ---`M.match` for a haystack and needle that are ALREADY lowercased. Lets a

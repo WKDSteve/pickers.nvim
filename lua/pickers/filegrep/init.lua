@@ -574,7 +574,7 @@ function M.query(query, opts)
 
   local needles = {}
   for i, w in ipairs(parsed.path) do
-    needles[i] = w:lower()
+    needles[i] = score.fold(w)
   end
 
   -- Resolve the tool once per query (memoised by lib.nvim, with a throttled
@@ -633,7 +633,7 @@ function M.query(query, opts)
       if not lcs then
         lcs = {}
         for i = 1, #paths do
-          lcs[i] = paths[i]:lower()
+          lcs[i] = score.fold(paths[i])
         end
         entry.lcs = lcs
       end

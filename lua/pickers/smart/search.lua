@@ -32,6 +32,7 @@ local M = {}
 local uv = vim.uv or vim.loop
 local spawn_env = require("lib.nvim.cross.run.env")
 local job = require("pickers.smart.job")
+local score = require("pickers.smart.score")
 
 ---Seconds before a tool that was not found is looked up on PATH again.
 local TOOL_RETRY_S = 30
@@ -114,6 +115,7 @@ M.LISTING = vim.g.pickers_smart_listing ~= false
 ---@field rels string[]     paths relative to the root, `/`-separated
 ---@field names string[]    the file names (same index), for the pattern
 ---@field lower string[]    the file names lower-cased (smart-case)
+---@field folded boolean|nil  letters outside ASCII in `lower` are lower-cased, too
 ---@field done boolean
 ---@field ok boolean
 ---@field at number         hrtime (ms) the listing started
@@ -248,9 +250,8 @@ end
 ---@return boolean ignore_case
 function M.fd_pattern(query)
   if query:find("[%[%]%(%)%*%+%?{}|%^%$\\/]") then return nil, false end
-  local ignore_case = not query:find("%u")
+  local ignore_case = score.fold(query) == query
   local pattern = query:gsub("[%-%%]", "%%%0")
-  if ignore_case then pattern = pattern:lower() end
   return pattern, ignore_case
 end
 
@@ -276,6 +277,13 @@ function M.listed(root, find, query, timeout)
       .. " ms -- results may be truncated"
   elseif not entry.ok then
     problem = "listing " .. root .. " failed -- results may be truncated"
+  end
+  if ignore_case and not entry.folded then
+    -- the listing arrives in a fast event, where only ASCII letters could be folded
+    entry.folded = entry.done
+    for i, name in ipairs(entry.names) do
+      if name:find("[\128-\255]") then entry.lower[i] = score.fold(name) end
+    end
   end
   local names = ignore_case and entry.lower or entry.names
   local files = {} ---@type Pickers.Smart.File[]
