@@ -506,6 +506,8 @@ function M.pick_item(opts)
           opts.on_open(function()
             outcome.take()
             if vim.api.nvim_buf_is_valid(prompt) then actions.close(prompt) end
+          end, function()
+            return action_state.get_current_picker(prompt):_get_prompt()
           end)
         end
         actions.select_default:replace(function(bufnr)

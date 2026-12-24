@@ -41,7 +41,7 @@ local real_notify = vim.notify
 vim.notify = function() end
 
 -- ── the recording engine ─────────────────────────────────────────────────────
-local calls, closed_lists = {}, 0
+local calls, closed_lists, prompt_text = {}, 0, ""
 local engine = {}
 for _, method in ipairs({ "pick_files", "live_grep", "smart" }) do
   engine[method] = function(opts)
@@ -50,9 +50,13 @@ for _, method in ipairs({ "pick_files", "live_grep", "smart" }) do
 end
 function engine.pick_item(opts)
   calls[#calls + 1] = { method = "pick_item", opts = opts }
-  if opts.on_open then opts.on_open(function()
-    closed_lists = closed_lists + 1
-  end) end
+  if opts.on_open then
+    opts.on_open(function()
+      closed_lists = closed_lists + 1
+    end, function()
+      return prompt_text
+    end)
+  end
 end
 
 local engines = require("pickers.engines")
@@ -285,6 +289,19 @@ do
   check("and opens on the last batch", #calls == n + 1 and #last().opts.items == 2)
   h.close()
   check("handle.close closes the engine's list", closed_lists >= 2)
+end
+
+do
+  local h = pick.list({ items = { "a" }, query = "first" })
+  prompt_text = "typed"
+  h.set_items({ "a", "b" })
+  pump()
+  check("set_items keeps what was typed", last().opts.query == "typed", last().opts.query)
+  prompt_text = ""
+  h.append({ "c" })
+  pump()
+  check("append too, also an emptied prompt", last().opts.query == "", last().opts.query)
+  h.close()
 end
 
 do

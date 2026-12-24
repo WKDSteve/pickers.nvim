@@ -79,7 +79,7 @@
 ---@field multi boolean?                 `<CR>` reports every marked row (`env.items`), not only the one under the cursor. Marking itself is the engine's own (`<Tab>`).
 ---@field keys Pickers.ItemKey[]?        Keys of this call. The engine closes the list, then calls `run`.
 ---@field on_cancel fun()?               The list was dismissed without a choice. Called once, never after `on_select` or a key.
----@field on_open fun(close: fun())?     Gets a function that closes this list silently (neither `on_select` nor `on_cancel`).
+---@field on_open fun(close: fun(), typed?: fun(): string)?  Gets a function that closes this list silently (neither `on_select` nor `on_cancel`), and one that reads the prompt (not on fzf-lua: its prompt is another process).
 ---@field cursor integer?                Open with the cursor on this row.
 
 ---One key of a `pick_item` call.

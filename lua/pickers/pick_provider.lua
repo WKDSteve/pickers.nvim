@@ -211,6 +211,7 @@ local function list(opts)
   local open, closed, generation = false, false, 0
   local streaming = type(opts.items) == "function"
   local render_queued, stop_stream, closer = false, nil, nil
+  local typed = nil ---@type (fun(): string)|nil
   ---@diagnostic disable-next-line: missing-fields
   local handle = {} ---@type Lib.Pick.Handle
   local render
@@ -230,8 +231,13 @@ local function list(opts)
 
   ---Close the engine's list without any report.
   local function drop()
-    local close = closer
-    closer, open = nil, false
+    local close, read = closer, typed
+    closer, typed, open = nil, nil, false
+    if close and read then
+      -- the list is opened again with what the user has typed by now
+      local ok, text = pcall(read)
+      if ok and type(text) == "string" then query = text end
+    end
     generation = generation + 1
     if close then pcall(close) end
   end
@@ -309,9 +315,9 @@ local function list(opts)
       multi = opts.marks ~= false,
       preview = preview_of(opts),
       keys = keys,
-      on_open = function(close)
+      on_open = function(close, read)
         if mine == generation then
-          closer = close
+          closer, typed = close, read
         else
           close()
         end
