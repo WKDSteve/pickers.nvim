@@ -2,6 +2,7 @@
 -- runs them on fixture folders): every collection's folder and repos_dir exist, so no key of a collection ends in
 -- "directory not found", and every collection key the config names is mapped to its picker.
 -- Runs on the installed config (`config = "user"`): a reported skip on CI and where there is no config.
+-- Also a skip where the only missing folders are those of vaults this machine does not have (_vaults.lua).
 return {
   id = "pickers.user-collections",
   title = "The collections of the installed config point at folders that exist, and their keys are mapped",
@@ -9,6 +10,19 @@ return {
   engine = "rpc",
   config = "user",
   sizes = { { rows = 24, cols = 100 } },
+  requires = {
+    {
+      lua = [[(function()
+        -- not set up in time: step 1 says so
+        local ready = vim.wait(20000, function()
+          return package.loaded["pickers.config"] ~= nil and #require("pickers.config").get().collections > 0
+        end, 50)
+        if not ready then return true end
+        return not dofile(vim.fn.getcwd() .. "/TESTS/sheets/_vaults.lua")(require("pickers.config").get())
+      end)()]],
+      reason = "the only missing collection folders belong to vaults that are not on this machine (tasks-vault, rules-vault)",
+    },
+  },
   steps = {
     {
       wait = [[package.loaded["pickers.config"] ~= nil and #require("pickers.config").get().collections > 0]],

@@ -42,7 +42,7 @@ they name.
 | `pickers.scopes-folder-drives-snacks` | `:FindInFolder` lists the folders with the real `fd --type d`, the one picked becomes the root of a files picker; `:Pickers drives grep` probes the drives (PowerShell, `df`) and stops before a search |
 | `pickers.keys-system-snacks` | `<M-o>` and `<M-x>` on a row of the real snacks: the file goes to the default application and the file manager, both stand-ins (`fakes`), on lib.nvim's Linux dispatch on every system |
 | `pickers.builtins-git-github-telescope` | `:Pickers builtin git_status_filtered` with the real `git` and `:Pickers builtin gh_issue` with a stand-in `gh` that prints two issues, on the real telescope |
-| `pickers.user-collections` | on the installed nvim config (`config = "user"`, a skip on CI): every collection folder and `repos_dir` exist on this machine, every collection key is mapped to its picker |
+| `pickers.user-collections` | on the installed nvim config (`config = "user"`, a skip on CI, and where the only missing folders belong to a `tasks-vault` or `rules-vault` the machine does not have): every collection folder and `repos_dir` exist on this machine, every collection key is mapped to its picker |
 
 The libraries (`telescope.nvim` with `plenary.nvim`, `fzf-lua`, `snacks.nvim`)
 are looked up in `$<NAME>_DIR` (`$FZF_LUA_DIR`, ...), `.deps/<name>`,
