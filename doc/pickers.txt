@@ -923,4 +923,56 @@ rg / fd in PATH, repos_dir existence, registered aliases count, image
 previews (|pickers-images|), and each collection directory.
 
 ==============================================================================
+
+==============================================================================
+COMMAND TAGS                                            *pickers-command-tags*
+
+                                                                  *:DirPicker*
+:DirPicker
+    Same as :Pickers dir [nav].
+
+                                                                 *:FindConfig*
+:FindConfig
+    Same as :Pickers config files.
+
+                                                                 *:GrepConfig*
+:GrepConfig
+    Same as :Pickers config grep.
+
+                                                               *:FindInFolder*
+:FindInFolder
+    Same as :Pickers folder files.
+
+                                                                   *:LiveGrep*
+:LiveGrep
+    Same as :Pickers cwd grep.
+
+                                                                  *:AllDrives*
+:AllDrives
+    Same as :Pickers drives files.
+
+                                                              *:AllDrivesGrep*
+:AllDrivesGrep
+    Same as :Pickers drives grep.
+
+                                                               *:FindOnSystem*
+:FindOnSystem
+    Same as :Pickers system files.
+
+                                                                  *:RepoFiles*
+:RepoFiles
+    Pick a repository (or jump to [repo]), then find files.
+
+                                                                   *:RepoGrep*
+:RepoGrep
+    Pick a repository (or jump to [repo]), then live grep.
+
+                                                                   *:FileGrep*
+:FileGrep
+    Same as :Pickers cwd filegrep, [query] seeds the prompt.
+
+                                                             *:FileGrepConfig*
+:FileGrepConfig
+    Same as :Pickers config filegrep, [query] seeds the prompt.
+
 vim:ft=help:tw=78:ts=2:et:
