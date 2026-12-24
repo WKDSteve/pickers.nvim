@@ -161,4 +161,46 @@ describe("a folder called $NAME", function()
       assert.is_true(ok, err)
     end)
   end)
+
+  describe("as the target of :Pickers dir", function()
+    ---@param arg string
+    ---@return string|nil root
+    local function target(arg)
+      local command = require("pickers.command")
+      local dispatch, got = command.dispatch, nil
+      command.dispatch = function(_, source)
+        got = source.roots[1]
+      end
+      local ok, err = pcall(require("pickers.actions.dir").run, arg, "files", {})
+      command.dispatch = dispatch
+      assert.is_true(ok, err)
+      return got
+    end
+
+    it("is the working directory, the folder above or the repository", function()
+      vim.fn.mkdir(literal .. "/.git", "p")
+      vim.fn.mkdir(literal .. "/sub", "p")
+      vim.fn.mkdir(other .. "/sub", "p")
+      vim.uv.chdir(literal .. "/sub")
+      assert.equals(literal .. "/sub", target("0"))
+      assert.equals(literal .. "/sub", target(" "))
+      assert.equals(literal .. "/sub", target("cwd"))
+      assert.equals(literal, target("1"))
+      assert.equals(literal, target("git"))
+    end)
+
+    it("typed as a path, or by an alias, resolves $VAR once", function()
+      config.apply({
+        depth_aliases = {
+          work = function()
+            return "$" .. VAR .. "_BASE"
+          end,
+        },
+      })
+      assert.equals(literal, target("path=$" .. VAR .. "_BASE"))
+      assert.equals(other, target("path=" .. literal))
+      assert.equals(literal, target("work"))
+      assert.equals(vim.fs.normalize("~"), target("path=~"))
+    end)
+  end)
 end)
