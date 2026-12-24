@@ -69,7 +69,8 @@ function M.entries(dir, opts)
   local read = {}
   local ok = pcall(function()
     -- not `vim.fs.dir`, which expands a `$NAME` in the path
-    local scan = assert(vim.uv.fs_scandir(dir))
+    -- (`norm` took the slash off a drive root, and `E:` alone is the working directory of that drive)
+    local scan = assert(vim.uv.fs_scandir(dir:match("^%a:$") and dir .. "/" or dir))
     local function next_entry()
       return vim.uv.fs_scandir_next(scan)
     end
@@ -148,9 +149,9 @@ end
 ---Create and edit `path` (parents made). Not through fileops' `edit_new`: that one gives the CURRENT
 ---buffer the new name, so the file behind the picker would go on under it.
 ---@param path string
----@return boolean ok
+---@return boolean ok  false when the folder cannot be made
 function M.new_file(path)
-  vim.fn.mkdir(vim.fs.dirname(path), "p")
+  if not pcall(vim.fn.mkdir, vim.fs.dirname(path), "p") then return false end
   vim.cmd.edit(vim.fn.fnameescape(path))
   changed("new", path)
   return true
@@ -168,6 +169,28 @@ function M.new_dir(path)
 end
 
 ---@internal
+---`path` for comparing two spellings of it: Windows ignores the case, and a buffer keeps the one it was
+---opened with. ASCII only, so the length stays.
+---@param path string
+---@return string
+local function spelling(path)
+  path = norm(path)
+  return vim.fn.has("win32") == 1 and path:lower() or path
+end
+
+---@internal
+---Whether both paths are the same file and differ in case only: a file system that ignores the case finds
+---`readme.md` when it is asked whether `README.md` may be renamed to that.
+---@param from string
+---@param to string
+---@return boolean
+local function case_only(from, to)
+  if norm(from) == norm(to) or norm(from):lower() ~= norm(to):lower() then return false end
+  local a, b = vim.uv.fs_lstat(from), vim.uv.fs_lstat(to)
+  return a ~= nil and b ~= nil and a.ino == b.ino and a.dev == b.dev
+end
+
+---@internal
 ---The name of a buffer called `name` after one of `olds` became `to`: that path itself or one below it.
 ---@param name string
 ---@param olds string[]
@@ -175,10 +198,11 @@ end
 ---@return string|nil
 local function moved_name(name, olds, to)
   name = norm(name)
+  local spelled = spelling(name)
   for _, old in ipairs(olds) do
-    old = norm(old)
-    if name == old then return to end
-    if vim.startswith(name, old .. "/") then return to .. name:sub(#old + 1) end
+    old = spelling(old)
+    if spelled == old then return to end
+    if vim.startswith(spelled, old .. "/") then return to .. name:sub(#old + 1) end
   end
   return nil
 end
@@ -190,7 +214,7 @@ end
 ---@return string|nil err
 function M.rename(from, to)
   -- lstat: a link whose target is gone is something to overwrite, too
-  if vim.uv.fs_lstat(to) then return false, "exists: " .. to end
+  if vim.uv.fs_lstat(to) and not case_only(from, to) then return false, "exists: " .. to end
   -- Resolved before the move (the path is gone afterwards): a buffer may
   -- spell the same file through a symlink, e.g. macOS /var -> /private/var.
   local real_from = vim.uv.fs_realpath(from)
@@ -200,7 +224,9 @@ function M.rename(from, to)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(buf) then
       local moved = moved_name(vim.api.nvim_buf_get_name(buf), { from, real_from }, to)
-      if moved and pcall(vim.api.nvim_buf_set_name, buf, moved) and not vim.bo[buf].modified then
+      local named = moved and pcall(vim.api.nvim_buf_set_name, buf, moved)
+      -- only what is a file: a scratch buffer of a plugin has text that is nowhere else
+      if named and not vim.bo[buf].modified and vim.bo[buf].buftype == "" then
         -- a renamed buffer counts as not read from its file, and `:w` refuses with E13 until it is
         vim.api.nvim_buf_call(buf, function()
           vim.cmd("silent! keepalt edit")
@@ -263,7 +289,9 @@ local function run_action(entry, opts)
         notify.error("new file: invalid name " .. name)
         return
       end
-      M.new_file(dir .. "/" .. name)
+      if not M.new_file(dir .. "/" .. name) then
+        notify.error("new file: could not create the folder of " .. name)
+      end
     end)
   elseif entry.action == "new_dir" then
     ask("New directory in " .. dir .. ": ", nil, function(name)

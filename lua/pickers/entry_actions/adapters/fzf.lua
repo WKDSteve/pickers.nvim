@@ -80,8 +80,8 @@ end
 ---@internal
 ---The path of one fzf line. fzf-lua's own `entry_to_file` reads it: it knows the icon column, the
 ---`file:line:col:text` of a grep row and the root the row is relative to (`o.cwd`). A list row of
----`pickers.engines.fzf` that carries a hidden `\t<file>` field (`\t<index>\t<file>` for rows that read the same) is read by our extractor, as is every
----line when fzf-lua cannot answer.
+---`pickers.engines.fzf` that carries a hidden `\t<file>` field (`\t<index>\t<file>` for rows that read
+---the same) is read by our extractor, as is every line when fzf-lua cannot answer.
 ---@param line string
 ---@param o table|nil  fzf-lua's options of the run
 ---@return string|nil

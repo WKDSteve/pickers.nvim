@@ -115,6 +115,87 @@ describe("browse.rename and open buffers", function()
   end)
 end)
 
+describe("browse and the spelling of paths", function()
+  local browse = require("pickers.browse")
+  local windows = vim.fn.has("win32") == 1
+
+  it("a buffer opened in another case follows its renamed folder on Windows", function()
+    if not windows then
+      print("n/a  the case of a path counts here")
+      return
+    end
+    vim.fn.mkdir(at("Old"))
+    vim.fn.writefile({ "x" }, at("Old/f.txt"))
+    vim.cmd.edit(tmp:lower() .. "/old/f.txt")
+    assert.is_true((browse.rename(at("Old"), at("New"))))
+    assert.equals(at("New/f.txt"), vim.fs.normalize(vim.api.nvim_buf_get_name(0)))
+  end)
+
+  it("a rename that changes the case only is one", function()
+    vim.fn.writefile({ "x" }, at("Readme.md"))
+    local ok, err = browse.rename(at("Readme.md"), at("README.md"))
+    assert.is_true(ok, tostring(err))
+    local names = {}
+    for name in vim.fs.dir(tmp) do
+      names[#names + 1] = name
+    end
+    assert.same({ "README.md" }, names)
+  end)
+
+  it("the root of a drive lists the root, not the working directory", function()
+    if not windows then
+      print("n/a  no drives here")
+      return
+    end
+    local drive = tmp:sub(1, 2)
+    vim.fn.writefile({ "x" }, at("only-here.txt"))
+    local cwd = vim.fn.getcwd()
+    vim.cmd.cd(vim.fn.fnameescape(tmp))
+    local listed = browse.entries(drive .. "/", { actions = false })
+    vim.cmd.cd(vim.fn.fnameescape(cwd))
+    assert.is_true(#listed > 0)
+    for _, e in ipairs(listed) do
+      assert.not_equals("only-here.txt", e.text)
+    end
+  end)
+
+  it("a scratch buffer below a renamed folder keeps its text", function()
+    vim.fn.mkdir(at("old"))
+    vim.fn.writefile({ "disk" }, at("old/f.txt"))
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, at("old/f.txt"))
+    vim.api.nvim_set_option_value("buftype", "nofile", { buf = buf })
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "scratch" })
+    vim.api.nvim_set_option_value("modified", false, { buf = buf })
+    assert.is_true((browse.rename(at("old"), at("new"))))
+    assert.same({ "scratch" }, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+  end)
+
+  it("a new file below something that is no folder is reported, not raised", function()
+    vim.fn.writefile({ "x" }, at("name"))
+    local ok, made = pcall(browse.new_file, at("name/sub/f.txt"))
+    assert.is_true(ok, tostring(made))
+    assert.is_false(made)
+  end)
+
+  it("a variable typed after :Pickers browse is expanded", function()
+    local got
+    with_modules({
+      ["pickers.browse"] = {
+        open = function(dir)
+          got = dir
+        end,
+      },
+    }, {}, function()
+      vim.fn.setenv("PICKERS_AUDIT", tmp)
+      require("pickers").setup({})
+      vim.cmd("Pickers browse $PICKERS_AUDIT/sub")
+      vim.fn.setenv("PICKERS_AUDIT", vim.NIL)
+    end)
+    assert.equals(at("sub"), got)
+  end)
+end)
+
 describe("browse.rename and :w", function()
   local browse = require("pickers.browse")
 
@@ -592,13 +673,15 @@ end)
 
 describe("copy the folder of an entry", function()
   it("a folder gives its parent, not itself", function()
+    local windows_root = vim.fn.has("win32") == 1 and tmp:sub(1, 3) or nil
     local copy = require("pickers.entry_actions.path_copy")
     vim.fn.mkdir(at("sub"))
     vim.fn.writefile({ "x" }, at("sub/f.txt"))
     assert.equals(tmp, copy.build("dirname", at("sub")))
     assert.equals(tmp, copy.build("dirname", at("sub") .. "/"))
     assert.equals(at("sub"), copy.build("dirname", at("sub/f.txt")))
-    assert.equals("/", copy.build("dirname", "/"))
+    local top = windows_root or "/"
+    assert.equals(top, copy.build("dirname", top))
   end)
 end)
 
