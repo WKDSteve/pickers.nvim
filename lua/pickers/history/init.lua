@@ -29,7 +29,8 @@ local M = {}
 function M.dir(cfg)
   local dir = (cfg.history.dir and cfg.history.dir ~= "") and cfg.history.dir
     or (vim.fn.stdpath("data") .. "/pickers.nvim/history")
-  dir = vim.fs.normalize(dir)
+  -- resolved once, by config/init.lua: a `$NAME` that is still there is part of a name
+  dir = vim.fs.normalize(dir, { expand_env = false })
   -- `history.dir` is a user-supplied path (read verbatim after expand_path in
   -- config/init.lua); mkdir on it is a filesystem-boundary call and can raise
   -- (E739) on a read-only mount or a parent that is itself a file (ERR-01).
