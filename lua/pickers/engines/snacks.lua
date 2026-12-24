@@ -550,6 +550,11 @@ function M.pick_dir(opts)
     spawn_env.apply({ text = true }),
     function(res)
       vim.schedule(function()
+        -- a process a signal ended is `code = 0, signal = N` with a part of the folders
+        if (res.signal or 0) ~= 0 then
+          notify.error("fd was ended by signal " .. res.signal .. ": the folders are not complete")
+          return
+        end
         if res.code ~= 0 then
           notify.error("fd failed: " .. (res.stderr or "unknown error"))
           return

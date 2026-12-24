@@ -46,7 +46,10 @@ local function run_captured(cmd, cb)
     -- vim.system callbacks run off the main loop; everything downstream calls
     -- vim.fn.isdirectory and eventually opens a picker.
     vim.schedule(function()
-      cb((obj and obj.stdout) or "")
+      -- A process a signal ended (`code = 0, signal = N`) has listed a part of the mounts: that
+      -- part would be cached as all of them. Without output the caller takes its fixed list.
+      local killed = obj and (obj.signal or 0) ~= 0
+      cb((obj and not killed and obj.stdout) or "")
     end)
   end)
 end
