@@ -73,3 +73,16 @@ describe("browse", function()
     end
   )
 end)
+
+describe("browse.rename", function()
+  local browse = require("pickers.browse")
+
+  it("does not overwrite a link whose target is gone", function()
+    vim.fn.writefile({ "x" }, at("file"))
+    vim.uv.fs_symlink(at("nowhere"), at("link"))
+    local ok = browse.rename(at("file"), at("link"))
+    assert.is_false(ok)
+    assert.equals("link", vim.uv.fs_lstat(at("link")).type)
+    assert.equals(1, vim.fn.filereadable(at("file")))
+  end)
+end)
