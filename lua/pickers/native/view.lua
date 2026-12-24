@@ -170,7 +170,8 @@ function M.open(spec)
     if held == nil then return end
     local _, at = item_at(cur)
     if at == held then return end
-    local _, idx = session:rows(1, limit)
+    -- as far as the cursor is, and a little further: rows that came in above it pushed it down
+    local _, idx = session:rows(1, math.max(limit, cur + 100))
     for row = 1, #idx do
       if idx[row] == held then
         cur = row
@@ -407,7 +408,13 @@ function M.open(spec)
       end
     end
     cur = row
-    held = select(2, item_at(row))
+    local _, at = item_at(row)
+    if at == nil and session:busy() then
+      -- further down than the rows that are in order yet: they are ordered now, the step waits for them
+      session:sync(cfg.sync_ms or 300)
+      _, at = item_at(row)
+    end
+    held = at
     redraw()
   end
 

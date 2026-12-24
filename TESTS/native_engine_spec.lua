@@ -698,6 +698,48 @@ do
   handle.close()
   settle()
 
+  -- further down than the rows the list keeps in order at first
+  local deep = {}
+  for i = 1, 500 do
+    deep[i] = { title = ("xaxxb %03d"):format(i) }
+  end
+  local demit
+  handle = provider.list({
+    items = function(push)
+      demit = push
+      return function() end
+    end,
+    text = text,
+    on_select = function(item)
+      chosen = item
+    end,
+  })
+  view = View.current()
+  demit(deep)
+  type_in(view, "ab")
+  view.move(399)
+  view.settle()
+  mine = handle.current()
+  check("the cursor is far down the list", cursor_row(view) > 1 and mine ~= nil)
+  demit({ { title = "ab best" } })
+  view.settle()
+  check(
+    "a row far down keeps the cursor too",
+    handle.current() == mine,
+    handle.current() and handle.current().title or "nothing"
+  )
+  chosen = nil
+  demit({ { title = "ab better" } })
+  press(view, "<CR>")
+  settle()
+  check(
+    "and <CR> right after another better row chooses it",
+    chosen == mine,
+    chosen and chosen.title or "nothing"
+  )
+  if not handle.is_closed() then handle.close() end
+  settle()
+
   -- a list that is filtered in slices: the rest of the run brings the better row
   local crowd = {}
   for i = 1, 60000 do
