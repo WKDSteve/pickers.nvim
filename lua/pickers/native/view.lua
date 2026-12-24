@@ -507,15 +507,21 @@ function M.open(spec)
   end
 
   -- ── keys ───────────────────────────────────────────────────────────────────
+  -- by one spelling of a key: `<c-n>` of a configuration replaces `<C-n>`, it is not bound beside it
   ---@type table<string, fun()>
   local keymap = {}
+  ---@param lhs string
+  ---@return string
+  local function canon(lhs)
+    return vim.fn.keytrans(api.nvim_replace_termcodes(lhs, true, true, true))
+  end
   ---@param keys string|string[]|nil
   ---@param fn fun()
   local function bind(keys, fn)
     if type(keys) == "string" then keys = { keys } end
     for _, lhs in ipairs(type(keys) == "table" and keys or {}) do
       if type(lhs) == "string" and lhs ~= "" then
-        keymap[lhs] = function()
+        keymap[canon(lhs)] = function()
           fn()
         end
       end
@@ -563,7 +569,7 @@ function M.open(spec)
   bind(shared.preview_scroll_down or nil, actions.preview_down)
   bind(shared.preview_scroll_up or nil, actions.preview_up)
   for _, key in ipairs(spec.keys or {}) do
-    keymap[key.key] = function()
+    keymap[canon(key.key)] = function()
       if not key.quick then view.settle() end
       key.fn(view)
     end

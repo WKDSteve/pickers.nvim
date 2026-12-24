@@ -204,6 +204,17 @@ do
     "left"
   )
 
+  same(
+    "however that key is spelled",
+    (function()
+      for _, key in ipairs(actions.keys({ taken = { ["<c-y>"] = true } })) do
+        if key.key == "<C-y>" then return "bound" end
+      end
+      return "left"
+    end)(),
+    "left"
+  )
+
   config.apply({ engine = "native", keys = { enable = false } })
   same("keys.enable = false: none", actions.keys(), {})
   config.apply({ engine = "native", keys = { enable = true, copy_absolute = "<F5>" } })
@@ -284,6 +295,48 @@ do
   settle()
   same("a key of the call wins over the table", own_ran, "one")
   same("the table's action did not run", vim.fn.getreg('"'), "kept")
+  close_all()
+
+  -- the same key in another spelling is one key, the caller's
+  own_ran = nil
+  view = open({
+    keys = {
+      {
+        key = "<c-y>",
+        run = function(env)
+          own_ran = env.items[1].text
+        end,
+      },
+    },
+  })
+  local spellings = 0
+  for _, map in ipairs(api.nvim_buf_get_keymap(api.nvim_win_get_buf(view.windows().prompt), "i")) do
+    if api.nvim_replace_termcodes(map.lhs, true, false, true) == vim.keycode("<C-y>") then
+      spellings = spellings + 1
+    end
+  end
+  same("a key spelled another way is bound once", spellings, 1)
+  vim.fn.setreg('"', "kept")
+  press(view, "<C-y>")
+  settle()
+  check("and it is the caller's", own_ran == "one" and vim.fn.getreg('"') == "kept")
+  close_all()
+
+  -- a key of the list itself, taken by the caller in another spelling
+  own_ran = nil
+  view = open({
+    keys = {
+      {
+        key = "<c-n>",
+        run = function(env)
+          own_ran = env.items[1].text
+        end,
+      },
+    },
+  })
+  press(view, "<C-n>")
+  settle()
+  same("the caller takes a key of the list in any spelling", own_ran, "one")
   close_all()
 
   -- run by name

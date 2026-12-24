@@ -241,6 +241,13 @@ function M.run(name, view, close)
   return true
 end
 
+---One spelling for a key: `<c-y>` and `<C-y>` are the same press, and a list must not bind both.
+---@param lhs string
+---@return string
+function M.canon(lhs)
+  return vim.fn.keytrans(vim.api.nvim_replace_termcodes(lhs, true, true, true))
+end
+
 ---The lhs of a resolved action that a prompt can bind: one key press. A chord (`[a`, `ML`) would be typed
 ---into the query, the prompt is always in insert mode.
 ---@param spec { lhs: string[] }|nil
@@ -260,12 +267,16 @@ end
 function M.keys(opts)
   opts = opts or {}
   local resolved = require("pickers.keys").resolve()
-  local taken = opts.taken or {}
+  local taken = {}
+  for lhs in pairs(opts.taken or {}) do
+    taken[M.canon(lhs)] = true
+  end
   ---@type Pickers.Native.Key[]
   local out = {}
   for _, action in ipairs(M.table()) do
     for _, lhs in ipairs(direct(resolved[action.name])) do
-      if not taken[lhs] then
+      if not taken[M.canon(lhs)] then
+        taken[M.canon(lhs)] = true -- two actions on one key: the first of the table has it
         out[#out + 1] = {
           key = lhs,
           desc = action.desc,
