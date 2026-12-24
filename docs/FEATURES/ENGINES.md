@@ -55,8 +55,9 @@ buffer: no swap file, no filetype autocommands, no language server for a file
 that was only looked at. A file is read off the main loop, its first megabyte
 at most (`native.preview.max_bytes`), each line cut to 2000 bytes
 (`max_line_len`); a binary file is not shown as text. The first preview comes
-at once, the following ones after 40 ms (`debounce_ms`), so holding a key down
-reads the row the cursor stops on, not every row it passes. A picture or the
+at once, a following one when no further row came for 40 ms (`debounce_ms`), so
+holding a key down reads the row the cursor stops on, not every row it passes.
+Only a regular file is opened: a named pipe or a device is named, not read. A picture or the
 first page of a PDF is drawn by images.nvim where
 [the images integration](IMAGES.md) is available.
 

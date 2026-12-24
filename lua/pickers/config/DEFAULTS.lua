@@ -33,7 +33,7 @@ local M = {
       width = 0.5, -- share of the list's width
       max_bytes = 1048576, -- of a file, the first megabyte is read
       max_line_len = 2000, -- of a line, this many bytes are shown
-      debounce_ms = 40, -- the first preview is shown at once, the following ones after this
+      debounce_ms = 40, -- the first preview at once, a following one after this long without a new row
     },
   },
   -- One-time "which CLI tools does this plugin want, and why" popup on

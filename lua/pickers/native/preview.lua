@@ -66,7 +66,24 @@ function M.to_lines(data, max_line_len, whole)
   return lines
 end
 
----Read the first `max` bytes of `path`, off the main loop.
+---How a file is opened for reading. Never blocking where the system has that: an open of a named pipe waits
+---for a writer, and it waits on one of libuv's four workers, which every file access of the editor shares.
+---@type integer|string
+local OPEN_FLAGS = "r"
+do
+  local c = uv.constants or {}
+  if c.O_RDONLY and c.O_NONBLOCK then OPEN_FLAGS = c.O_RDONLY + c.O_NONBLOCK end
+end
+
+---@param stat { type: string }
+---@return string|nil why  nil: a file that can be read
+local function not_a_file(stat)
+  if stat.type == "file" then return nil end
+  return stat.type == "directory" and "a directory" or ("a " .. stat.type)
+end
+
+---Read the first `max` bytes of `path`, off the main loop. What is not a regular file (a directory, a named
+---pipe, a device) is never opened: it is asked for its kind first.
 ---@param path string
 ---@param max integer
 ---@param done fun(err: string|nil, data: string|nil, size: integer|nil)  Called on the main loop.
@@ -77,21 +94,28 @@ local function read_head(path, max, done)
       done(vim.F.unpack_len(args))
     end)
   end
-  uv.fs_open(path, "r", 292, function(open_err, fd)
-    if open_err or not fd then return finish(open_err or "cannot open") end
-    uv.fs_fstat(fd, function(stat_err, stat)
-      if stat_err or not stat then
-        uv.fs_close(fd)
-        return finish(stat_err or "cannot stat")
-      end
-      if stat.type ~= "file" then
-        uv.fs_close(fd)
-        return finish(stat.type == "directory" and "a directory" or ("a " .. stat.type))
-      end
-      uv.fs_read(fd, math.min(stat.size, max), 0, function(read_err, data)
-        uv.fs_close(fd)
-        if read_err then return finish(read_err) end
-        finish(nil, data or "", stat.size)
+  uv.fs_stat(path, function(kind_err, kind)
+    if kind_err or not kind then return finish(kind_err or "cannot stat") end
+    local why = not_a_file(kind)
+    if why then return finish(why) end
+    uv.fs_open(path, OPEN_FLAGS, 292, function(open_err, fd)
+      if open_err or not fd then return finish(open_err or "cannot open") end
+      -- again on what was opened: the path may name something else by now
+      uv.fs_fstat(fd, function(stat_err, stat)
+        if stat_err or not stat then
+          uv.fs_close(fd)
+          return finish(stat_err or "cannot stat")
+        end
+        why = not_a_file(stat)
+        if why then
+          uv.fs_close(fd)
+          return finish(why)
+        end
+        uv.fs_read(fd, math.min(stat.size, max), 0, function(read_err, data)
+          uv.fs_close(fd)
+          if read_err then return finish(read_err) end
+          finish(nil, data or "", stat.size)
+        end)
       end)
     end)
   end)
@@ -200,7 +224,8 @@ function M.new(win, opts)
     generation = generation + 1
     local ticket = generation
     shown_once = true
-    set_title(title)
+    -- nothing to show (an empty list): not the title of what was shown last
+    set_title(title or (type(spec) ~= "table" and "Preview" or nil))
     if type(spec) ~= "table" then
       drop_picture()
       return fill({}, nil, nil)
@@ -248,8 +273,8 @@ function M.new(win, opts)
     end
   end
 
-  ---Show the preview `spec`. The first one, and one asked for with `now`, is shown at once; any other after
-  ---the debounce, and only the last of those that came in meanwhile.
+  ---Show the preview `spec`. The first one, and one asked for with `now`, is shown at once; any other once
+  ---no further one came for the time of the debounce: with a key held down, the row the cursor stops on.
   ---@param spec Pickers.PreviewSpec|nil
   ---@param title? string
   ---@param now? boolean
@@ -261,7 +286,7 @@ function M.new(win, opts)
       return render(spec, title)
     end
     waiting = { spec = spec, title = title }
-    if timer then return end
+    stop_timer() -- the wait starts again with every row
     timer = uv.new_timer()
     if not timer then
       waiting = nil

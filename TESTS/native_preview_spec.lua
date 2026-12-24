@@ -299,6 +299,90 @@ do
   vim.cmd("stopinsert")
 end
 
+-- ── what is not a file ──────────────────────────────────────────────────────
+print("native preview: a named pipe is not opened")
+do
+  local pipe = dir .. "/pipe"
+  local made = vim.fn.has("win32") == 0 and vim.fn.executable("mkfifo") == 1
+  if made then
+    vim.fn.system({ "mkfifo", pipe })
+    made = vim.v.shell_error == 0 and (vim.uv.fs_stat(pipe) or {}).type == "fifo"
+  end
+  if not made then
+    print("n/a  no named pipe on this system (mkfifo)")
+  else
+    -- more rows than libuv has workers: an open that waits for a writer would hold every one of them
+    local items = {}
+    for i = 1, 6 do
+      items[i] = { text = "pipe " .. i, file = pipe }
+    end
+    items[#items + 1] = { text = "file", file = second_file }
+    native.pick_item({ items = items, prompt = "Pipes", on_select = function() end })
+    local view = View.current()
+    check(
+      "a named pipe says what it is",
+      vim.wait(2000, function()
+        return (shown(view)[2] or ""):find("a fifo", 1, true) ~= nil
+      end, 5),
+      vim.inspect(shown(view))
+    )
+    for _ = 1, 5 do
+      press(view, "<Down>")
+      view.refresh_preview()
+    end
+    press(view, "<Down>")
+    check("and a file after six of them is still read", wait_for(view, "second one"))
+    view.close()
+    settle()
+    vim.cmd("stopinsert")
+  end
+end
+
+-- ── the wait starts again ───────────────────────────────────────────────────
+print("native preview: the wait starts again with every row")
+do
+  local buf = api.nvim_create_buf(false, true)
+  local win = api.nvim_open_win(buf, false, {
+    relative = "editor",
+    row = 1,
+    col = 1,
+    width = 30,
+    height = 5,
+    border = "single",
+    title = " none ",
+  })
+  local pause = 300
+  local pv = Preview.new(win, { debounce_ms = pause })
+  local function first()
+    return api.nvim_buf_get_lines(buf, 0, 1, false)[1]
+  end
+  local function title()
+    local t = api.nvim_win_get_config(win).title
+    return vim.trim(type(t) == "table" and t[1][1] or tostring(t))
+  end
+  pv.show({ lines = { "a" } }, "a.txt")
+  same("the first is shown", first(), "a")
+  pv.show({ lines = { "b" } }, "b.txt")
+  vim.wait(pause * 0.6)
+  pv.show({ lines = { "c" } }, "c.txt")
+  vim.wait(pause * 0.6)
+  -- the pause since "b" is over, the one since "c" is not
+  same("a row that follows starts the wait again", first(), "a")
+  check(
+    "the last row is shown once nothing follows",
+    vim.wait(2000, function()
+      return first() == "c"
+    end, 5)
+  )
+  same("with its title", title(), "c.txt")
+
+  pv.show(nil, nil, true)
+  same("an empty list shows nothing", first(), "")
+  same("and not the title of the last file", title(), "Preview")
+  pv.close()
+  api.nvim_win_close(win, true)
+end
+
 -- ── the pause ───────────────────────────────────────────────────────────────
 print("native preview: the first at once, the next after a pause")
 do
