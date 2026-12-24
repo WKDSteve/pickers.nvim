@@ -99,7 +99,8 @@ end
 ---@return string
 local function multi_root_cmd(roots, find)
   local fd = fd_exec() or "fd"
-  local parts = { fd, fd_opts_string(find) }
+  -- the `.` is the pattern: without one fd takes the first folder for it
+  local parts = { fd, fd_opts_string(find), "." }
   for _, r in ipairs(roots) do
     parts[#parts + 1] = vim.fn.shellescape(r)
   end
