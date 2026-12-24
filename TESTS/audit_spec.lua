@@ -486,3 +486,30 @@ describe("the mouse menu", function()
     assert.same({ "a b", "c" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
   end)
 end)
+
+describe("a double click in the preview", function()
+  it("jumps to the clicked line of a file with CRLF line ends", function()
+    local mouse = require("pickers.preview_mouse")
+    vim.fn.writefile({ "one\r", "two\r", "three\r" }, at("dos.txt"), "b")
+    -- telescope and fzf-lua split the preview at \r\n: its lines have no \r
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "one", "two", "three" })
+    local win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_cursor(win, { 3, 0 })
+    local asked
+    local find = mouse.find_picker
+    mouse.find_picker = function()
+      return { preview = { item = { file = at("dos.txt"), pos = { 1, 0 } } } }
+    end
+    local dialog = {
+      yesno = function(q)
+        asked = q
+      end,
+    }
+    local ok, err = pcall(with_modules, { ["lib.nvim.ui.dialog"] = dialog }, {}, function()
+      mouse.preview_double_click(win)
+    end)
+    mouse.find_picker = find
+    assert(ok, err)
+    assert.truthy(asked:find("dos.txt:3", 1, true), asked)
+  end)
+end)

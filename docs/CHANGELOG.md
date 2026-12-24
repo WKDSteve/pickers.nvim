@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a double click (or the menu) in the preview of a CRLF file jumped to the line of the hit**, not to the one clicked: the preview has no `\r`, the file read for the comparison has. `TESTS/audit_spec.lua`.
+
 [x] **Fix: "Open all entries in a new buffer" with an entry of several lines** closed the picker, left an empty buffer and raised ("item contains newlines"). Such an entry is one line there. `TESTS/audit_spec.lua`.
 
 [x] **Fix: a generated preview with a line break in one of its lines raised** on telescope and snacks ("String cannot contain newlines"), at every move of the cursor; the message of a preview that failed did the same. Such a line is split. `TESTS/audit_spec.lua`.

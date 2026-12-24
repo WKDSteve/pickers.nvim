@@ -144,7 +144,8 @@ local function preview_target(picker, win)
   if stat and stat.size <= 2 * 1024 * 1024 then
     local shown = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), row - 1, row, false)[1]
     local read = vim.fn.readfile(file, "", row)
-    if shown == nil or read[row] ~= shown then
+    -- the previews drop the `\r` of a CRLF file, `readfile` keeps it
+    if shown == nil or (read[row] or ""):gsub("\r$", "") ~= shown:gsub("\r$", "") then
       local pos = item and type(item.pos) == "table" and item.pos[1] or nil
       return file, pos
     end
