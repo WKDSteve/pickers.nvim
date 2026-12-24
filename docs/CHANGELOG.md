@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: `:w` was refused after a rename in the browser** (E13, "File exists"). A buffer without unsaved changes is read again under its new name; one with changes keeps them (and still needs `:w!`). `TESTS/audit_spec.lua`.
+
 [x] **Fix: buffers below a folder renamed in the browser kept the old path.** Only a buffer of the renamed path itself followed; one below it pointed into a folder that is gone, and `:w` failed. `TESTS/audit_spec.lua`.
 
 [x] **Fix: renaming in the browser could replace a dangling link.** The check for an existing target followed the link, saw nothing, and the rename overwrote it. `TESTS/audit_spec.lua`.
