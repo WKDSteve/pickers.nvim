@@ -149,6 +149,7 @@ local function with_on_select(orig, on_select, cwd)
         chosen = nil
         local picker = state.get_current_picker(prompt_bufnr)
         if picker and #picker:get_multi_selection() > 1 then return end
+        -- telescope-selection: reports what telescope's own default action opens
         local entry = state.get_selected_entry()
         local name = entry and (entry.path or entry.filename or entry.value)
         if type(name) == "string" and name ~= "" then chosen = report.absolute(name, cwd) end
