@@ -118,7 +118,7 @@ end
 ---@param line integer|nil
 ---@param cmd string|nil
 function M.open_file(file, line, cmd)
-  vim.cmd((cmd or "edit") .. " " .. vim.fn.fnameescape(file))
+  require("pickers.engines.literal").edit(file, cmd)
   if line and line > 0 then
     local last = vim.api.nvim_buf_line_count(0)
     pcall(vim.api.nvim_win_set_cursor, 0, { math.min(line, last), 0 })

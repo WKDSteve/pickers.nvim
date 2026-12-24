@@ -117,6 +117,9 @@ local function run(engine)
     end)
   end
 
+  -- the engine's own pickers take the name of an existing folder literally, too
+  require("pickers.engines.literal").install(engine)
+
   local current = SNAPSHOT[engine]()
   local spec = {}
   for _, contribution in ipairs(list) do

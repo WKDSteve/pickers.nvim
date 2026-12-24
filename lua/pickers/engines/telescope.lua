@@ -210,6 +210,16 @@ local function with_on_pick(orig, opts, cwd)
   end
 end
 
+---`attach_mappings` of a picker whose entries are opened by telescope itself.
+---@internal
+---@param orig (fun(prompt_bufnr: integer, map: function): boolean|nil)|nil
+---@param opts Pickers.EngineOpts
+---@param cwd string|nil
+---@return fun(prompt_bufnr: integer, map: function): boolean|nil
+local function file_mappings(orig, opts, cwd)
+  return require("pickers.engines.literal").telescope_mappings(with_on_pick(orig, opts, cwd))
+end
+
 ---@param opts Pickers.EngineOpts
 function M.pick_files(opts)
   local ok, builtin = pcall(require, "telescope.builtin")
@@ -249,7 +259,7 @@ function M.pick_files(opts)
     end
   end
 
-  call_opts.attach_mappings = with_on_pick(
+  call_opts.attach_mappings = file_mappings(
     with_on_select(
       require("pickers.result_count").wrap_attach_mappings(nil),
       opts.on_select,
@@ -290,7 +300,7 @@ function M.live_grep(opts)
       end
       return vim.list_extend(args, extra)
     end,
-    attach_mappings = with_on_pick(
+    attach_mappings = file_mappings(
       require("pickers.result_count").wrap_attach_mappings(nil),
       opts,
       nil
@@ -367,7 +377,7 @@ function M.smart(opts)
       finder = finder,
       sorter = sorters.empty(),
       previewer = conf.values.grep_previewer({}),
-      attach_mappings = with_on_pick(
+      attach_mappings = file_mappings(
         require("pickers.result_count").wrap_attach_mappings(nil),
         opts,
         nil
@@ -606,6 +616,15 @@ function M.pick_dir(opts)
       end),
     })
     :find()
+end
+
+-- A folder that is really called `$NAME` is searched, previewed and opened as that one (pickers.engines.literal).
+for _, name in ipairs({ "pick_files", "live_grep", "smart", "pick_item", "pick_dir" }) do
+  local open = M[name]
+  M[name] = function(...)
+    require("pickers.engines.literal").install("telescope")
+    return open(...)
+  end
 end
 
 return M

@@ -152,7 +152,7 @@ end
 ---@return boolean ok  false when the folder cannot be made
 function M.new_file(path)
   if not pcall(vim.fn.mkdir, vim.fs.dirname(path), "p") then return false end
-  vim.cmd.edit(vim.fn.fnameescape(path))
+  require("pickers.engines.literal").edit(path)
   changed("new", path)
   return true
 end
@@ -354,7 +354,7 @@ function M.open(dir, opts)
       if entry.kind == "dir" or entry.kind == "up" then
         M.open(entry.path, opts)
       elseif entry.kind == "file" then
-        vim.cmd.edit(vim.fn.fnameescape(entry.path))
+        require("pickers.engines.literal").edit(entry.path)
       elseif entry.kind == "action" then
         run_action(entry, opts)
       end

@@ -34,7 +34,7 @@ local function create_entry(parent_dir, name)
   else
     notify.info(("File created: %s"):format(fn.fnamemodify(path_or_err, ":t")))
     vim.schedule(function()
-      vim.cmd("edit " .. fn.fnameescape(path_or_err))
+      require("pickers.engines.literal").edit(path_or_err)
     end)
   end
 end
