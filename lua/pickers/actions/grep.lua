@@ -22,7 +22,7 @@ function M.run(source, engine_mod, extra_args)
 
   engine_mod.live_grep({
     roots = source.roots,
-    prompt = source.prompt,
+    prompt = source.prompt .. require("pickers.tabs").title_suffix(),
     query = source.query,
     additional_args = args,
     find = find,

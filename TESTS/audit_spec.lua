@@ -627,3 +627,27 @@ describe(":PickersRepeat", function()
     assert.is_nil(again.query)
   end)
 end)
+
+describe("the tab title", function()
+  it("is in the prompt of every action", function()
+    local prompts = {}
+    local function keep(o)
+      prompts[#prompts + 1] = o.prompt
+    end
+    local engine = { pick_files = keep, live_grep = keep, smart = keep }
+    local tabs = {
+      title_suffix = function()
+        return " [2/3 cwd x]"
+      end,
+    }
+    local search = setmetatable({ prefetch = function() end }, {
+      __index = require("pickers.smart.search"),
+    })
+    with_modules({ ["pickers.tabs"] = tabs, ["pickers.smart.search"] = search }, {}, function()
+      for _, action in ipairs({ "files", "grep", "smart" }) do
+        require("pickers.actions." .. action).run({ roots = { tmp }, prompt = "P> " }, engine)
+      end
+    end)
+    assert.same({ "P>  [2/3 cwd x]", "P>  [2/3 cwd x]", "P>  [2/3 cwd x]" }, prompts)
+  end)
+end)

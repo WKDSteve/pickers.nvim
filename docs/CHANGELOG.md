@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: the grep and smart pickers of a tab group did not say which tab they are.** `[2/3 cwd grep]` stood in the prompt of files and filegrep only. `TESTS/audit_spec.lua`.
+
 [x] **Fix: `:PickersRepeat` came back with an old query** when the picker had been opened with one (a tab switch, a mapping). The docs promise an empty prompt; `:PickersResume` is the one that keeps it. `TESTS/audit_spec.lua`.
 
 [x] **Fix: `:PickersRepeat` forgot the search flags** of `:Pickers cwd files all` (or `hidden+...`): the same picker came back without the hidden and ignored files. `TESTS/audit_spec.lua`.
