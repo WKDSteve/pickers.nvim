@@ -177,7 +177,8 @@ M.FORMATS = {
     return abs
   end,
   dirname = function(abs)
-    return fn.fnamemodify(abs, ":h")
+    -- `:p` puts a slash behind a folder, and `:h` of `dir/` is the folder itself
+    return fn.fnamemodify(#abs > 1 and abs:gsub("([^:/\\])[/\\]+$", "%1") or abs, ":h")
   end,
   env_rooted = env_rooted,
   project_root = project_root,
