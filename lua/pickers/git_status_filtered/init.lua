@@ -3,11 +3,12 @@
 ---the engine's own item picker, with the filter switchable at the top of the
 ---list.
 ---@description
---- Data source: `lib.nvim.git.status_porcelain` (`git status --porcelain -z
---- -u`, already parsed into a `path -> {code, orig_path}` map) -- the SAME
---- helper gitsuite.nvim's own `features.status` and filetree.nvim's
+--- Data source: `lib.nvim.git.status_porcelain_async` (`git status --porcelain -z
+--- -u`, already parsed into a `path -> {code, orig_path}` map) -- the same parser
+--- as the helper gitsuite.nvim's own `features.status` and filetree.nvim's
 --- `features.git.git_status` decoration already build on, not a second
---- porcelain parser. Nothing here shells out to git directly.
+--- porcelain parser. Nothing here shells out to git directly, and nothing
+--- blocks the editor: both git calls run in the background (see `M.open`).
 ---
 --- Distinct from the existing `git_status` builtin (`builtins/init.lua`),
 --- which dispatches straight into the engine's OWN native status picker
@@ -163,30 +164,42 @@ end
 ---@field dir? string  Git dir/cwd to query (`git -C <dir> status ...`). Defaults to the cwd.
 ---@field filter? Pickers.GitStatusFiltered.Filter  Defaults to "all".
 
----Open the list on `opts.engine_mod` (default: the resolved engine).
----@param opts Pickers.GitStatusFiltered.Opts|nil
-function M.open(opts)
-  opts = opts or {}
-  local engine_mod = opts.engine_mod or require("pickers.engines").load()
-  if not engine_mod then return end
+---Number of the newest `open()` call: the answer of an older one is dropped.
+local latest = 0
 
-  local dir = opts.dir or vim.uv.cwd() or vim.fn.getcwd()
-  local filter = opts.filter
-  if not M.FILTER_LABELS[filter] then filter = "all" end
+---Where the user is, as far as an answer that opens a list has to know it.
+---@return { win: integer, buf: integer, cwd: string, mode: string }
+local function place()
+  return {
+    win = vim.api.nvim_get_current_win(),
+    buf = vim.api.nvim_get_current_buf(),
+    cwd = vim.fn.getcwd(),
+    mode = vim.api.nvim_get_mode().mode:sub(1, 1),
+  }
+end
 
-  local git = require("lib.nvim.git")
-  local root = git.repo_root({ dir = dir })
-  if not root then
-    notify.warn("git status: not inside a git repository")
-    return
-  end
+---Whether a list asked for at `from` would still be wanted now: same window and
+---buffer, same cwd (unless the call named its own `dir`), and no other mode
+---entered since. Falling back to Normal mode is fine: an engine that closes its
+---own list (the filter rows) leaves Insert mode only afterwards.
+---@param from table  What `place()` returned when the call was made.
+---@param own_dir boolean
+---@return boolean
+local function still_there(from, own_dir)
+  local now = place()
+  return now.win == from.win
+    and now.buf == from.buf
+    and (own_dir or now.cwd == from.cwd)
+    and (now.mode == from.mode or now.mode == "n")
+end
 
-  local map, err = git.status_porcelain({ dir = dir })
-  if not map then
-    notify.error("git status: " .. tostring(err or "failed"))
-    return
-  end
-
+---@internal
+---@param engine_mod table
+---@param dir string
+---@param filter Pickers.GitStatusFiltered.Filter
+---@param root string
+---@param map table
+local function show(engine_mod, dir, filter, root, map)
   local rows = M.build_rows(map, filter)
   if #rows == 0 then notify.info("git status: no " .. M.FILTER_LABELS[filter] .. " changes") end
 
@@ -199,12 +212,57 @@ function M.open(opts)
     on_select = function(item)
       if type(item) ~= "table" then return end
       if item.kind == "toggle" then
-        M.open({ engine_mod = engine_mod, dir = dir, filter = item.filter })
+        -- next turn: an engine may call this before its windows are settled
+        vim.schedule(function()
+          M.open({ engine_mod = engine_mod, dir = dir, filter = item.filter })
+        end)
       elseif item.kind == "file" then
         require("pickers.engines.literal").edit(item.file)
       end
     end,
   })
+end
+
+---Open the list on `opts.engine_mod` (default: the resolved engine).
+---
+---git runs in the background and the list opens when it has answered. Of two
+---calls the newer one wins; an answer that arrives after the user went to
+---another window or buffer, changed the cwd or started typing is dropped.
+---@param opts Pickers.GitStatusFiltered.Opts|nil
+function M.open(opts)
+  opts = opts or {}
+  local engine_mod = opts.engine_mod or require("pickers.engines").load()
+  if not engine_mod then return end
+
+  local dir = opts.dir or vim.uv.cwd() or vim.fn.getcwd()
+  local filter = opts.filter
+  if not M.FILTER_LABELS[filter] then filter = "all" end
+
+  latest = latest + 1
+  local ticket = latest
+  local from = place()
+  local function wanted()
+    return ticket == latest and still_there(from, opts.dir ~= nil)
+  end
+
+  local git = require("lib.nvim.git")
+  git.run_async({ "rev-parse", "--show-toplevel" }, { dir = dir }, function(res)
+    if not wanted() then return end
+    local root = res.ok and vim.trim(res.stdout) or ""
+    if root == "" then
+      notify.warn("git status: not inside a git repository")
+      return
+    end
+
+    git.status_porcelain_async({ dir = dir }, function(map, err)
+      if not wanted() then return end
+      if not map then
+        notify.error("git status: " .. tostring(err or "failed"))
+        return
+      end
+      show(engine_mod, dir, filter, root, map)
+    end)
+  end)
 end
 
 return M
