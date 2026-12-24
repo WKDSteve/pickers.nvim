@@ -125,15 +125,17 @@ local function set_list(win, items, title)
 end
 
 ---@internal
----The current changedtick of the list `win` shows -- bumped by every
----setqflist()/setloclist() write, including a foreign one, so comparing it
----against a value captured earlier detects "something replaced this list
----since then" without caring what that something was.
+---The identity and state of the list `win` shows: its id and its changedtick,
+---which every setqflist()/setloclist() write bumps, including a foreign one.
+---Comparing it against a value captured earlier detects "something replaced this
+---list since then" without caring what that something was. The tick alone does
+---not: every list of the stack counts its own, from the same start.
 ---@param win integer
----@return integer
+---@return string
 local function list_tick(win)
-  if is_loclist(win) then return vim.fn.getloclist(win, { changedtick = 0 }).changedtick or 0 end
-  return vim.fn.getqflist({ changedtick = 0 }).changedtick or 0
+  local what = { id = 0, changedtick = 0 }
+  local l = is_loclist(win) and vim.fn.getloclist(win, what) or vim.fn.getqflist(what)
+  return ("%d:%d"):format(l.id or 0, l.changedtick or 0)
 end
 
 ---@internal
