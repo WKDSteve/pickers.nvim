@@ -527,6 +527,108 @@ do
 end
 
 -- ── the list of lib.nvim.pick ───────────────────────────────────────────────
+print("native actions: an early key is this list's, never the one before")
+do
+  -- telescope kept one selection for all pickers: a key pressed before a new list had its rows acted on the
+  -- row of the list before it. Here every key is bound to its own list; this pins it.
+  local view = open()
+  press(view, "<Down>") -- on "two"
+  vim.fn.setreg('"', "kept")
+  press(view, "<C-y>")
+  settle()
+  check("the first list copies its row", vim.fn.getreg('"'):find("two.txt", 1, true) ~= nil)
+  press(view, "<CR>")
+  settle()
+
+  -- the next list has no rows yet, and the keys come at once
+  local got = { calls = 0 }
+  local cancelled = 0
+  native.pick_item({
+    items = {},
+    prompt = "Actions",
+    multi = true,
+    keys = {
+      {
+        key = "<C-x>",
+        run = function(env)
+          got.calls = got.calls + 1
+          got.items, got.query = env.items, env.query
+        end,
+      },
+    },
+    on_select = function(item)
+      got.selected = item or false
+    end,
+    on_cancel = function()
+      cancelled = cancelled + 1
+    end,
+  })
+  view = View.current()
+  same("the new list has no row", view.current(), nil)
+  vim.fn.setreg('"', "kept")
+  press(view, "<C-y>")
+  settle()
+  same("an early copy copies nothing of the list before", vim.fn.getreg('"'), "kept")
+  local wins_before = #api.nvim_tabpage_list_wins(0)
+  press(view, "<C-s>")
+  settle()
+  check(
+    "an early split opens no file of the list before",
+    not api.nvim_buf_get_name(0):find("two.txt", 1, true)
+      and #api.nvim_tabpage_list_wins(0) <= wins_before
+  )
+  view = View.current() or view
+  if not view.is_closed() then
+    press(view, "<C-x>")
+    settle()
+    same(
+      "an early key of the call gets no row and nothing typed",
+      { got.items, got.query },
+      { {}, "" }
+    )
+  else
+    print("n/a  the split closed the empty list")
+  end
+  close_all()
+
+  -- <CR> at once on a list without rows
+  got = { calls = 0 }
+  native.pick_item({
+    items = {},
+    prompt = "Actions",
+    on_select = function(item)
+      got.selected = item or false
+    end,
+  })
+  view = View.current()
+  press(view, "<CR>")
+  settle()
+  check(
+    "an early <CR> chooses no row of the list before",
+    got.selected == nil or got.selected == false,
+    vim.inspect(got.selected)
+  )
+  close_all()
+
+  -- two lists open at once: a key of one acts on its own row
+  local first = open()
+  press(first, "<Down>")
+  local second = open()
+  check("two lists are open", first ~= second and not first.is_closed())
+  vim.fn.setreg('"', "kept")
+  press(second, "<C-y>")
+  settle()
+  check(
+    "the key of the second list copies its own row, not the first one's",
+    vim.fn.getreg('"'):find("one.txt", 1, true) ~= nil,
+    vim.fn.getreg('"')
+  )
+  second.close()
+  first.close()
+  settle()
+  close_all()
+end
+
 print("native actions: the list of lib.nvim.pick")
 do
   local cancelled = 0
