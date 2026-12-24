@@ -160,7 +160,9 @@ end
 ---@param path string
 ---@return boolean ok
 function M.new_dir(path)
-  local ok = vim.fn.mkdir(path, "p") == 1
+  -- mkdir() raises when a file has that name or the folder is not writable
+  local made, res = pcall(vim.fn.mkdir, path, "p")
+  local ok = made and res == 1
   if ok then changed("mkdir", path) end
   return ok
 end
@@ -269,7 +271,10 @@ local function run_action(entry, opts)
         notify.error("new directory: invalid name " .. name)
         return
       end
-      if M.new_dir(dir .. "/" .. name) then reopen() end
+      if not M.new_dir(dir .. "/" .. name) then
+        notify.error("new directory: could not create " .. name)
+      end
+      reopen()
     end)
   elseif entry.action == "rename" then
     pick_entry(dir, "Rename which?", opts.engine_mod, function(e)
