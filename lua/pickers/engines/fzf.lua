@@ -721,10 +721,14 @@ function M.pick_dir(opts)
     winopts = { on_create = setup_double_esc },
     fzf_opts = vim.tbl_extend("force", history_fzf_opts("dir") or {}, cheatsheet_header()),
     actions = {
-      ["default"] = function(selected)
+      ["default"] = function(selected, o)
         if not selected or not selected[1] then return end
-        local path = vim.fs.normalize(cwd .. "/" .. selected[1])
-        opts.on_select(path)
+        -- the row may start with an icon: fzf-lua's own reader takes it off
+        local ok_entry, entry = pcall(function()
+          return require("fzf-lua.path").entry_to_file(selected[1], o)
+        end)
+        local dir = ok_entry and type(entry) == "table" and entry.path or selected[1]
+        opts.on_select(require("pickers.engines.report").absolute(dir, cwd))
       end,
     },
   })
