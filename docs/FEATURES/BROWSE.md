@@ -32,8 +32,7 @@ sits behind a cache its watchers keep current, which a folder outside the tree
 does not have). Measured on 2026-11-14: both read with the same `scandir`, a
 4860-entry folder takes about 11 ms either way.
 
-The operations go through fileops.nvim when it is installed (`edit_new`
-for a new file, `delete_path` for delete — trash-aware there — and its
+The operations go through fileops.nvim when it is installed (`delete_path` for delete — trash-aware there — and its
 `notify_change` so open explorers refresh) and through `vim.uv` otherwise.
 A rename refuses to overwrite, and a buffer showing the renamed file
 follows it.
