@@ -132,7 +132,8 @@ characters, linked to `Special`) and `PickersNativeMark` (linked to
 - **Needs:** a lib.nvim with `lib.nvim.pick.core`; without it the engine counts
   as not installed
 - **Specs:** `TESTS/native_engine_spec.lua`, `TESTS/native_preview_spec.lua`,
-  `TESTS/native_actions_spec.lua`, `TESTS/native_layout_spec.lua`
+  `TESTS/native_actions_spec.lua`, `TESTS/native_layout_spec.lua`; with a UI
+  attached: `TESTS/sheets/pickers-items-native.sheet.lua`
 
 ## Guaranteed versions
 

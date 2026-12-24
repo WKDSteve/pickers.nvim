@@ -211,7 +211,7 @@ local function names(sel)
   )
 end
 
----Open `pickers.items` on the engine `name` ("telescope", "fzf", "snacks"): three rows, marks on, a preview
+---Open `pickers.items` on the engine `name` ("telescope", "fzf", "snacks", "native"): three rows, marks on, a preview
 ---worked out per row, the key <M-s> that says which rows it got and what was typed and opens the list again,
 ---and <CR> that says which rows it got. `_G.opened` counts how often the list was opened.
 ---@param name string
