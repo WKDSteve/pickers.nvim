@@ -99,8 +99,6 @@ local function windows_roots(cb)
   run_captured({
     "powershell",
     "-NoProfile",
-    "-ExecutionPolicy",
-    "Bypass",
     "-Command",
     "Get-PSDrive -PSProvider FileSystem | Select -ExpandProperty Root",
   }, function(out)
