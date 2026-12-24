@@ -8,7 +8,7 @@
 ---
 --- Windows: PowerShell Get-PSDrive, fallback A-Z drive letter scan.
 --- WSL:     /mnt/* directory scan.
---- POSIX:   df -P --output=target.
+--- POSIX:   df --output=fstype,target (GNU), else a fixed list.
 
 local notify = require("lib.nvim.notify").create("[pickers.sources.drives]")
 local spawn_env = require("lib.nvim.cross.run.env")
@@ -136,17 +136,59 @@ local function wsl_roots()
 end
 
 ---@internal
----POSIX mount points via `df -P --output=target`, falling back to a fixed
----candidate list (/, /Volumes, /media, /mnt).
+---File systems that hold no files of the user.
+local PSEUDO_FS = {
+  autofs = true,
+  binfmt_misc = true,
+  bpf = true,
+  cgroup = true,
+  cgroup2 = true,
+  configfs = true,
+  debugfs = true,
+  devpts = true,
+  devtmpfs = true,
+  efivarfs = true,
+  fusectl = true,
+  hugetlbfs = true,
+  mqueue = true,
+  overlay = true,
+  proc = true,
+  pstore = true,
+  ramfs = true,
+  securityfs = true,
+  squashfs = true,
+  sysfs = true,
+  tmpfs = true,
+  tracefs = true,
+}
+
+---@internal
+---POSIX mount points via GNU `df`, falling back to a fixed candidate list
+---(/, /Volumes, /media, /mnt) where `df` does not know `--output` (macOS, BusyBox).
+---A mount below another one of the list is left out: the search of the upper one
+---reaches it, and its files would be listed twice.
 ---@param cb fun(dirs: string[])
 local function posix_roots(cb)
-  run_captured({ "df", "-P", "--output=target" }, function(out)
-    local dirs = {}
+  -- no `-P`: GNU df refuses it together with `--output`
+  run_captured({ "df", "--output=fstype,target" }, function(out)
+    local mounts = {}
     local lines = vim.split(out or "", "\r?\n")
-    -- Drop the header line ("Mounted on") that `tail -n +2` used to strip.
-    for i = 2, #lines do
-      local p = lines[i]:match("^%s*(.-)%s*$")
-      if p and p ~= "" and vim.fn.isdirectory(p) == 1 then dirs[#dirs + 1] = p end
+    for i = 2, #lines do -- the first line is the header
+      local fstype, p = lines[i]:match("^%s*(%S+)%s+(/.-)%s*$")
+      -- "/" stays whatever it is: in a container it is an overlay
+      if p and (p == "/" or not PSEUDO_FS[fstype]) and vim.fn.isdirectory(p) == 1 then
+        mounts[#mounts + 1] = p
+      end
+    end
+    table.sort(mounts)
+    local dirs = {}
+    for _, p in ipairs(mounts) do
+      local below = false
+      for _, upper in ipairs(dirs) do
+        local prefix = upper == "/" and "/" or (upper .. "/")
+        below = below or p == upper or vim.startswith(p, prefix)
+      end
+      if not below then dirs[#dirs + 1] = p end
     end
     if #dirs == 0 then
       for _, p in ipairs({ "/", "/Volumes", "/media", "/mnt" }) do
