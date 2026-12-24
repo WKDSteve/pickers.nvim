@@ -19,6 +19,12 @@ function M.available()
   return require("pickers.native.view").available()
 end
 
+---The open list the cursor is in (its prompt or its rows), if any.
+---@return Pickers.Native.View|nil
+function M.current()
+  return require("pickers.native.view").current()
+end
+
 ---The engine that answers what this one does not have.
 ---@return table|nil mod
 ---@return string|nil name

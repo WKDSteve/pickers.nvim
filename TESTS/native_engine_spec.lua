@@ -376,7 +376,16 @@ do
   check("<Esc> dismisses", view.is_closed() and cancelled == 2, cancelled)
 
   -- two lists at once, and the editor resized
+  local editor = api.nvim_get_current_win()
   local first = open()
+  check("current() is the list the cursor is in", native.current() == first)
+  api.nvim_set_current_win(editor)
+  settle()
+  check("the list stays open when the focus leaves it", not first.is_closed())
+  check("and current() is nil outside a list", native.current() == nil)
+  api.nvim_set_current_win(first.windows().list)
+  check("the rows count as the list too", native.current() == first)
+  api.nvim_set_current_win(first.windows().prompt)
   local second = open({ items = { "x", "y" } })
   check("a second list opens beside the first", not first.is_closed() and not second.is_closed())
   check("each has its own rows", #lines_of(first) == 4 and #lines_of(second) == 2)

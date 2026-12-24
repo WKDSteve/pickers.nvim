@@ -63,7 +63,7 @@ being filtered, so the row it takes is the best one for what is typed.
 
 The windows have the filetypes `pickers_input` and `pickers_list`, stay open
 when the focus leaves them, follow the size of the editor, and several lists
-can be open at once. `require("pickers.native.view").current()` is the list the
+can be open at once. `require("pickers.engines.native").current()` is the list the
 cursor is in. The highlight groups are `PickersNativeMatch` (the matched
 characters, linked to `Special`) and `PickersNativeMark` (linked to
 `DiagnosticOk`).
