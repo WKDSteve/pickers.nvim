@@ -160,6 +160,22 @@ function M.new_dir(path)
   return ok
 end
 
+---@internal
+---The name of a buffer called `name` after one of `olds` became `to`: that path itself or one below it.
+---@param name string
+---@param olds string[]
+---@param to string
+---@return string|nil
+local function moved_name(name, olds, to)
+  name = norm(name)
+  for _, old in ipairs(olds) do
+    old = norm(old)
+    if name == old then return to end
+    if vim.startswith(name, old .. "/") then return to .. name:sub(#old + 1) end
+  end
+  return nil
+end
+
 ---Rename `from` to `to`, refusing to overwrite.
 ---@param from string
 ---@param to string
@@ -173,13 +189,11 @@ function M.rename(from, to)
   local real_from = vim.uv.fs_realpath(from)
   local ok, err = vim.uv.fs_rename(from, to)
   if not ok then return false, tostring(err) end
-  -- A buffer showing the old path follows it.
+  -- A buffer showing the old path, or a file below a renamed folder, follows it.
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(buf) then
-      local name = norm(vim.api.nvim_buf_get_name(buf))
-      if name == norm(from) or (real_from and name == norm(real_from)) then
-        pcall(vim.api.nvim_buf_set_name, buf, to)
-      end
+      local moved = moved_name(vim.api.nvim_buf_get_name(buf), { from, real_from }, to)
+      if moved then pcall(vim.api.nvim_buf_set_name, buf, moved) end
     end
   end
   changed("rename", to)

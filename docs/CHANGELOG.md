@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: buffers below a folder renamed in the browser kept the old path.** Only a buffer of the renamed path itself followed; one below it pointed into a folder that is gone, and `:w` failed. `TESTS/audit_spec.lua`.
+
 [x] **Fix: renaming in the browser could replace a dangling link.** The check for an existing target followed the link, saw nothing, and the rename overwrote it. `TESTS/audit_spec.lua`.
 
 [x] **Fix: "new file" in the browser renamed the file behind it.** With fileops.nvim installed the row called its `edit_new`, which gives the CURRENT buffer the new name: the open file went on as the new one, unsaved edits included, and the next `:w` wrote them there. The new file is opened with `:edit` now, and fileops only reports the change to the explorers. `TESTS/audit_spec.lua`.
