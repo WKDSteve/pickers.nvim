@@ -57,13 +57,16 @@ local M = {
       end
     end,
     git = function()
-      local found = vim.fs.find(".git", {
-        upward = true,
-        type = "directory",
-        path = vim.uv.cwd() or vim.fn.getcwd(),
-      })
-      if found and found[1] then return vim.fs.dirname(found[1]) end
-      return vim.uv.cwd() or vim.fn.getcwd()
+      -- not `vim.fs.find`: it reads a folder called `$NAME` as a variable
+      local cwd = vim.uv.cwd() or vim.fn.getcwd()
+      local path = cwd:gsub("\\", "/")
+      while true do
+        local stat = vim.uv.fs_stat((path:gsub("/$", "")) .. "/.git")
+        if stat and stat.type == "directory" then return path end
+        local parent = vim.fs.dirname(path)
+        if parent == path then return cwd end
+        path = parent
+      end
     end,
   },
 

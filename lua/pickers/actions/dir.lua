@@ -24,7 +24,7 @@ local M = {}
 ---@param raw string
 ---@return string
 local function expand_vars(raw)
-  return vim.fs.normalize(require("lib.nvim.cross.fs.expand_path")(raw))
+  return vim.fs.normalize(require("lib.nvim.cross.fs.expand_path")(raw), { expand_env = false })
 end
 
 ---Walk up `depth` directory levels from cwd.
@@ -33,8 +33,8 @@ end
 ---@return string
 local function by_depth(depth)
   local cwd = vim.uv.cwd() or vim.fn.getcwd()
-  if depth <= 0 then return vim.fs.normalize(cwd) end
-  return vim.fs.normalize(cwd .. string.rep("/..", depth))
+  if depth <= 0 then return vim.fs.normalize(cwd, { expand_env = false }) end
+  return vim.fs.normalize(cwd .. string.rep("/..", depth), { expand_env = false })
 end
 
 ---Resolve a nav arg to an absolute directory path.
@@ -45,7 +45,7 @@ end
 ---@return string|nil
 local function resolve(arg, cfg)
   -- nil / empty → cwd
-  if not arg or arg:match("^%s*$") then return vim.fs.normalize(vim.uv.cwd() or vim.fn.getcwd()) end
+  if not arg or arg:match("^%s*$") then return by_depth(0) end
 
   -- Explicit path= prefix
   local path_val = arg:match("^[Pp][Aa][Tt][Hh]=(.+)$")
@@ -59,7 +59,11 @@ local function resolve(arg, cfg)
   local resolver = cfg.depth_aliases[lower]
   if resolver then
     local ok, result = pcall(resolver)
-    if ok and type(result) == "string" then return vim.fs.normalize(result) end
+    if ok and type(result) == "string" then
+      -- a folder that is there under exactly this name (the cwd, a repository) is meant as it is
+      local literal = vim.fn.isdirectory(result) == 1
+      return vim.fs.normalize(result, { expand_env = not literal })
+    end
     notify.error("Alias '" .. lower .. "' resolver failed")
     return nil
   end

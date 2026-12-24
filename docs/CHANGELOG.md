@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: `:Pickers dir` from a folder called `$NAME`** went to the folder the variable names (`cwd`, a number, `git`). A typed path or an alias still resolves `~` and `$VAR`, once. `TESTS/literal_names_spec.lua`.
+
 [x] **Fix: the files of another folder in a folder called `$NAME`.** The cwd, config, folder, repos and collection scopes, smart, filegrep and the provider of `lib.nvim.pick` searched the folder the variable names. `TESTS/literal_names_spec.lua`.
 
 [x] **Fix: `history.dir` was resolved twice.** With a folder that is really called `$NAME` in the value of the variable it starts with, the history was written to another folder. `TESTS/literal_names_spec.lua`.
