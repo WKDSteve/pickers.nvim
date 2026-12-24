@@ -22,6 +22,8 @@ a changelog.
 
 [x] **Fix: `history.dir` was resolved twice.** With a folder that is really called `$NAME` in the value of the variable it starts with, the history was written to another folder. `TESTS/literal_names_spec.lua`.
 
+[x] **The drives source starts PowerShell without `-ExecutionPolicy Bypass`.** It runs one inline command, which needs no policy switch. `TESTS/drives_argv_spec.lua`.
+
 [x] **Fix: the browser on Windows.** A buffer opened under another spelling (`e:/Repos/x`) did not follow a renamed folder, `E:/` listed the working directory of the drive, and a rename that changes the case only was refused as "exists". Also: "new file" below something that is no folder is reported, not raised, and a scratch buffer below a renamed folder keeps its text. `TESTS/audit_spec.lua`.
 
 [x] **Fix: "new directory" in the browser with a name that is taken by a file** (or in a folder without write permission) raised E739 with a stack trace. It says that the folder could not be created and shows the list again. `TESTS/audit_spec.lua`.
