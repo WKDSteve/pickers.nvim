@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: "new file" in the browser renamed the file behind it.** With fileops.nvim installed the row called its `edit_new`, which gives the CURRENT buffer the new name: the open file went on as the new one, unsaved edits included, and the next `:w` wrote them there. The new file is opened with `:edit` now, and fileops only reports the change to the explorers. `TESTS/audit_spec.lua`.
+
 [x] **Fix: a killed `fd` or `df` counted as finished.** `vim.system` reports a process a signal ended as `code = 0` with the output up to that point: the snacks folder picker opened with a part of the folders, and `:Pickers drives` kept a part of the mounts for a minute. The first is an error now, the second falls back to the fixed list (`/`, `/media` ...). `TESTS/pickers_spec.lua`.
 
 [x] **One guaranteed version per foreign engine.** telescope, fzf-lua and snacks each have one commit pickers.nvim is tested with, named in `pickers.engines.versions` only: `.testing.lua` reads the CI checkouts from it, `plugin_spec({ own_engine = true })` pins the engine to it (`pin_engine = false` turns that off), and `:checkhealth pickers` warns about another installed version. See docs/FEATURES/ENGINES.md. `TESTS/engine_versions_spec.lua`.

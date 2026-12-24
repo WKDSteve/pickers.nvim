@@ -1,0 +1,75 @@
+-- TESTS/audit_spec.lua -- defects found by reading the plugin module by module, one case each (what went
+-- wrong for the user is said in the case). Engines are stand-ins; files live in a temp folder.
+---@diagnostic disable: need-check-nil, undefined-field, duplicate-set-field
+-- luacheck: std +busted
+
+local tmp
+
+---@param rel string
+---@return string
+local function at(rel)
+  return tmp .. "/" .. rel
+end
+
+---Runs `body` with `fakes` in `package.loaded` and `drop` loaded anew, and puts everything back.
+---@param fakes table<string, any>
+---@param drop string[]
+---@param body fun()
+local function with_modules(fakes, drop, body)
+  local saved = {}
+  for name in pairs(fakes) do
+    saved[name] = package.loaded[name] or false
+  end
+  for _, name in ipairs(drop) do
+    saved[name] = package.loaded[name] or false
+    package.loaded[name] = nil
+  end
+  for name, fake in pairs(fakes) do
+    package.loaded[name] = fake
+  end
+  local ok, err = pcall(body)
+  for name, old in pairs(saved) do
+    package.loaded[name] = old or nil
+  end
+  assert(ok, err)
+end
+
+before_each(function()
+  tmp = vim.fs.normalize(vim.uv.fs_realpath(vim.fn.fnamemodify(vim.fn.tempname(), ":h")))
+    .. "/pickers-audit-"
+    .. vim.uv.hrtime()
+  vim.fn.mkdir(tmp, "p")
+  require("pickers.config").reset()
+end)
+
+after_each(function()
+  vim.cmd("silent! %bwipeout!")
+  vim.fn.delete(tmp, "rf")
+end)
+
+describe("browse", function()
+  local browse = require("pickers.browse")
+
+  it(
+    "new file: the buffer in the current window keeps its name (fileops.nvim installed)",
+    function()
+      vim.fn.writefile({ "main" }, at("main.lua"))
+      vim.cmd.edit(at("main.lua"))
+      local main = vim.api.nvim_get_current_buf()
+      local fake = {
+        -- what fileops does: it names the CURRENT buffer
+        edit_new = function(path)
+          vim.api.nvim_buf_set_name(0, path)
+          return true
+        end,
+        notify_change = function() end,
+      }
+      with_modules({ ["fileops.ops.file"] = fake }, {}, function()
+        assert.is_true(browse.new_file(at("new.lua")))
+      end)
+      assert.equals(at("main.lua"), vim.api.nvim_buf_get_name(main))
+      assert.equals(at("new.lua"), vim.api.nvim_buf_get_name(0))
+      assert.same({ "" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+    end
+  )
+end)

@@ -140,17 +140,14 @@ local function safe_name(name)
   return not name:find("[/\\]")
 end
 
----Create and edit `path` (parents made), via fileops when present.
+---Create and edit `path` (parents made). Not through fileops' `edit_new`: that one gives the CURRENT
+---buffer the new name, so the file behind the picker would go on under it.
 ---@param path string
 ---@return boolean ok
 function M.new_file(path)
-  local fo = fileops()
-  if fo and type(fo.edit_new) == "function" then
-    local ok = fo.edit_new(path, { refresh_explorers = true })
-    return ok ~= false
-  end
   vim.fn.mkdir(vim.fs.dirname(path), "p")
   vim.cmd.edit(vim.fn.fnameescape(path))
+  changed("new", path)
   return true
 end
 
