@@ -233,7 +233,7 @@ end
 function M.prefetch(roots, find)
   if not M.LISTING then return end
   for _, root in ipairs(roots or { uv.cwd() or "." }) do
-    pcall(M.listing, vim.fs.normalize(root), find or {})
+    pcall(M.listing, vim.fs.normalize(root, { expand_env = false }), find or {})
   end
 end
 
@@ -476,7 +476,7 @@ function M.collect(opts)
   local problems = {} ---@type string[]
 
   for _, root in ipairs(roots) do
-    root = vim.fs.normalize(root)
+    root = vim.fs.normalize(root, { expand_env = false })
 
     -- ── files: one listing, filtered here; fd only for a regex query ─────────
     local listed, list_problem

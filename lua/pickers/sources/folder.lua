@@ -23,7 +23,7 @@ function M.get(_cfg, callback, engine_mod)
         return
       end
 
-      local path = vim.fs.normalize(dir)
+      local path = vim.fs.normalize(dir, { expand_env = false })
 
       if vim.fn.isdirectory(path) == 0 then
         notify.error("Not a valid directory: " .. path)
