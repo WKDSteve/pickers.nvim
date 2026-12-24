@@ -86,15 +86,11 @@ local function run(name)
     require("pickers.command").dispatch(action, source, adapter)
     wait(what .. ": open", engine.open)
     vim.api.nvim_input(query)
-    local down = vim.uv.now() + 2000
     wait(what .. ": the preview of the literal file", function()
       assert(not _G.on_screen(OTHER), what .. ": the preview shows the file of the other folder")
-      if _G.on_screen(LITERAL) then return true end
-      -- fzf-lua's grep may list a notice of its own above the hit
-      if vim.uv.now() > down then
-        down = down + 1000
-        vim.api.nvim_input("<Down>")
-      end
+      -- fzf-lua lists its notice about a missing flag of rg among the hits
+      assert(not _G.on_screen("Added missing"), what .. ": a notice of fzf-lua is in the list")
+      return _G.on_screen(LITERAL)
     end)
   end
 
