@@ -63,6 +63,24 @@ function State:label()
   return table.concat(out, " ")
 end
 
+---`spec` with `lines` a buffer takes: strings without a line break in them
+---(`nvim_buf_set_lines` raises on one). A spec that is fine comes back as it is.
+---@param spec Pickers.PreviewSpec
+---@return Pickers.PreviewSpec
+local function buffer_ready(spec)
+  if type(spec.lines) ~= "table" then return spec end
+  local fine = true
+  for _, l in ipairs(spec.lines) do
+    if type(l) ~= "string" or l:find("\n", 1, true) then fine = false end
+  end
+  if fine then return spec end
+  local lines = {}
+  for _, l in ipairs(spec.lines) do
+    vim.list_extend(lines, vim.split(tostring(l), "\n", { plain = true }))
+  end
+  return vim.tbl_extend("force", spec, { lines = lines })
+end
+
 ---The preview of `item` in the current mode, or nil when it has none there.
 ---A plain `file` (and `line`) on the item stands in for a missing "normal" mode.
 ---@param item string|table
@@ -71,13 +89,13 @@ function State:spec(item)
   if self.callback then
     -- a preview that throws must not take the picker down with it
     local ok, spec = pcall(self.callback, item)
-    if not ok then return { lines = { "preview failed: " .. tostring(spec) } } end
-    return type(spec) == "table" and spec or nil
+    if not ok then spec = { lines = { "preview failed: " .. tostring(spec) } } end
+    return type(spec) == "table" and buffer_ready(spec) or nil
   end
   if type(item) ~= "table" then return nil end
   local mode = self:current()
   local spec = item.previews and item.previews[mode]
-  if spec then return spec end
+  if spec then return buffer_ready(spec) end
   if mode == "normal" and item.file then return { file = item.file, line = item.line } end
   return nil
 end
