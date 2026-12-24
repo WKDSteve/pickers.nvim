@@ -51,7 +51,7 @@ function M.resolve(cfg, name)
   local stat = vim.uv.fs_stat(path)
   if not stat or stat.type ~= "directory" then return nil end
   if not vim.uv.fs_stat(path .. "/.git") then return nil end
-  return vim.fs.normalize(path)
+  return vim.fs.normalize(path, { expand_env = false })
 end
 
 ---Command-line completion candidates for a repo-name argument.

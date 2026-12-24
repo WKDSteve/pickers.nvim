@@ -607,7 +607,7 @@ function M.query(query, opts)
   local problems = {} ---@type string[]
 
   for _, root in ipairs(roots) do
-    root = vim.fs.normalize(root)
+    root = vim.fs.normalize(root, { expand_env = false })
     local entry
     if has_grep then
       entry =

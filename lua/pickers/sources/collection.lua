@@ -92,7 +92,7 @@ function M.get(coll, _cfg, callback, engine_mod)
   -- Direct-root collection (no subdir picker)
   if coll.prefix == nil then
     callback({
-      roots = { vim.fs.normalize(dir) },
+      roots = { vim.fs.normalize(dir, { expand_env = false }) },
       prompt = coll.name .. "> ",
       find = coll.find,
     })
@@ -133,7 +133,7 @@ function M.get(coll, _cfg, callback, engine_mod)
       for i, l in ipairs(labels) do
         if l == label then
           callback({
-            roots = { vim.fs.normalize(subdirs[i]) },
+            roots = { vim.fs.normalize(subdirs[i], { expand_env = false }) },
             prompt = label .. "> ",
             find = coll.find,
           })

@@ -85,9 +85,9 @@ end
 local function find_opts(opts, prompt)
   local roots = {}
   for _, root in ipairs(opts.roots or {}) do
-    roots[#roots + 1] = vim.fs.normalize(root)
+    roots[#roots + 1] = vim.fs.normalize(root, { expand_env = false })
   end
-  if #roots == 0 then roots = { vim.fs.normalize(vim.uv.cwd() or ".") } end
+  if #roots == 0 then roots = { vim.fs.normalize(vim.uv.cwd() or ".", { expand_env = false }) } end
   local find = vim.deepcopy(require("pickers.config").get().find or {})
   if opts.hidden ~= nil then find.hidden = opts.hidden end
   return {

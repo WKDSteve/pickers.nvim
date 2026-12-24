@@ -50,4 +50,115 @@ describe("a folder called $NAME", function()
       assert.same({}, vim.fn.readdir(literal))
     end)
   end)
+
+  describe("as the folder to search", function()
+    ---@param name string
+    ---@param ... any arguments of the source before the callback
+    ---@return string root
+    local function root_of(name, ...)
+      local args, got = { ... }, nil
+      args[#args + 1] = function(source)
+        got = source
+      end
+      -- the engine: takes the first folder it offers
+      args[#args + 1] = {
+        pick_dir = function(opts)
+          opts.on_select(literal)
+        end,
+        pick_item = function(opts)
+          opts.on_select(opts.items[1])
+        end,
+      }
+      require("pickers.sources." .. name).get(unpack(args))
+      return got.roots[1]
+    end
+
+    it("is the working directory", function()
+      -- not nvim_set_current_dir: that puts the variable in itself
+      vim.uv.chdir(literal)
+      assert.equals(literal, root_of("cwd", config.get()))
+    end)
+
+    it("is the configuration folder", function()
+      local stdpath = vim.fn.stdpath
+      vim.fn.stdpath = function()
+        return literal
+      end
+      local ok, root = pcall(root_of, "config", config.get())
+      vim.fn.stdpath = stdpath
+      assert.is_true(ok, root)
+      assert.equals(literal, root)
+    end)
+
+    it("is a picked folder", function()
+      assert.equals(literal, root_of("folder", config.get()))
+    end)
+
+    it("is a collection, or a folder in one", function()
+      config.apply({ collections = { { name = "lit", dir = "$" .. VAR .. "_BASE" } } })
+      assert.equals(literal, root_of("collection", config.get().collections[1], config.get()))
+      vim.fn.delete(other, "rf")
+      local coll = { name = "all", dir = tmp, prefix = "" }
+      assert.equals(literal, root_of("collection", coll, config.get()))
+    end)
+
+    it("is a repository", function()
+      vim.fn.mkdir(literal .. "/.git")
+      local repos = require("pickers.sources.repos")
+      assert.equals(literal, repos.resolve({ repos_dir = tmp }, "$" .. VAR))
+    end)
+
+    it("is what another plugin asks the provider for", function()
+      local engines = require("pickers.engines")
+      local mouse, probe = engines.ensure_mouse, engines.probe
+      local seen = {}
+      local engine = {
+        pick_files = function(opts)
+          seen[#seen + 1] = opts.roots[1]
+        end,
+      }
+      engines.ensure_mouse = function() end
+      engines.probe = function()
+        return engine, "telescope"
+      end
+      local ok, err = pcall(function()
+        local provider = require("pickers.pick_provider").provider
+        provider.files({ roots = { literal }, on_select = function() end })
+        vim.uv.chdir(literal)
+        provider.files({ on_select = function() end })
+      end)
+      engines.ensure_mouse, engines.probe = mouse, probe
+      assert.is_true(ok, err)
+      assert.same({ literal, literal }, seen)
+    end)
+
+    it("is the one smart and filegrep list", function()
+      local search = require("pickers.smart.search")
+      local job = require("pickers.smart.job")
+      local listing, system, seen = search.listing, job.system, {}
+      search.listing = function(root)
+        seen[#seen + 1] = root
+        return { root = root, rels = {}, names = {}, lower = {}, done = true, ok = true }
+      end
+      job.system = function(_, opts)
+        seen[#seen + 1] = opts.cwd
+        return true, { code = 1, signal = 0, stdout = "", stderr = "" }
+      end
+      local ok, err = pcall(function()
+        search.prefetch({ literal }, {})
+        assert.same({ literal }, seen)
+        seen = {}
+        search.collect({ roots = { literal }, query = "abc", find = {} })
+        assert.is_true(#seen > 0)
+        for _, root in ipairs(seen) do
+          assert.equals(literal, root)
+        end
+        seen = {}
+        require("pickers.filegrep").query("abc", { roots = { literal }, find = {} })
+        assert.same({ literal }, seen)
+      end)
+      search.listing, job.system = listing, system
+      assert.is_true(ok, err)
+    end)
+  end)
 end)
