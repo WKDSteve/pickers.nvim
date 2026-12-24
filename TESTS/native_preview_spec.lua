@@ -435,6 +435,9 @@ do
   check("a file is read", wait_for(view, "second one"))
   press(view, "<Down>")
   check("lines the callback set itself are shown", wait_for(view, "drawn 3"))
+  -- other items in the same rows: the preview is theirs
+  handle.set_items({ { id = 7 }, { id = 8 }, { id = 9 } })
+  check("new items in the same place are previewed anew", wait_for(view, "drawn 9"))
   handle.close()
   settle()
   vim.cmd("stopinsert")

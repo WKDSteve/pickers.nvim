@@ -174,7 +174,9 @@ function M.new(win, opts)
       if data:sub(1, 1024):find("%z") then return say("binary file") end
       local whole = (size or 0) <= cfg.max_bytes
       local lines = M.to_lines(data, cfg.max_line_len, whole)
-      local ft = vim.filetype.match({ filename = file, contents = vim.list_slice(lines, 1, 20) })
+      local ok_ft, ft =
+        pcall(vim.filetype.match, { filename = file, contents = vim.list_slice(lines, 1, 20) })
+      if not ok_ft then ft = nil end
       fill(lines, ft, spec.line)
       if not whole then
         pcall(api.nvim_buf_set_extmark, buf, ns, math.max(0, #lines - 1), 0, {

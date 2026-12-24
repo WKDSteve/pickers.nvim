@@ -393,6 +393,7 @@ function M.open(spec)
       cur, top, snap = 1, 1, 1
     end
     want_key = keep
+    previewed = nil -- the same place may hold another item now
     session:set_items(items)
     request_redraw()
   end
