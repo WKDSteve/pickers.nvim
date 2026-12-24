@@ -77,6 +77,13 @@ and a missing file, the first preview at once and the next after the pause, a
 read that comes back late, the modes and their key, a `preview` function, the
 list of `lib.nvim.pick`, and a picture handed to a stand-in of images.nvim.
 
+`native_actions_spec.lua` covers its action table and its mouse: the keys the
+table binds (a key press, never a chord; `keys.*` moves them; a key of the call
+wins), copy with and without marks, a row without a file, open in a split
+without a cancel, the cheatsheet of the open list, click, double click and
+wheel through a stand-in of `getmousepos`, and the right-click menu of
+`pickers.preview_mouse` on a row and in the preview.
+
 `items_spec.lua` covers `pickers.items` (the list of a caller's own rows): the
 neutral part on a fake engine (the check of a call, which rows an action gets,
 the restart that keeps the query, the columns), and what each adapter does with

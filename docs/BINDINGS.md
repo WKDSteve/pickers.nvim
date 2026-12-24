@@ -164,6 +164,15 @@ Only with `engine = "native"` (off by default). Bound in the prompt of the list,
 | `confirm` | `<CR>` | Choose the marked rows, else the row under the cursor |
 | `close` | `<Esc>` | Close the list |
 
+The in-picker actions of the table above (`keys.*`: `split`, `vsplit`, `tab`, `open_background`, `create_file`, the `copy_*` family, `markdown_link`, `markdown_link_insert`, `open_system`, `reveal_in_manager`, `reveal_in_tree`, `ocr_image`, `cheatsheet`, `preview_scroll_left`/`_right`) are bound in the native list too, each on its key presses (`<C-y>`), never on a chord (`[a`). Not bound there: `history_back`/`history_forward`, `preview_toggle`, `tab_next`/`tab_prev`. A key of `native.keys` or of the call wins over them.
+
+| Mouse in the native list | Does |
+| --- | --- |
+| `<LeftMouse>` on a row | Put the cursor on the row (the focus stays in the prompt) |
+| `<2-LeftMouse>` on a row (`keys.mouse_confirm`) | Choose the row |
+| `<ScrollWheelDown>` / `<ScrollWheelUp>` on the rows | Three rows down / up; over the preview it scrolls the preview |
+| `<RightMouse>` on a row or in the preview | The context menu of [the mouse feature](FEATURES/UI.md#mouse-in-the-preview-and-the-result-list) |
+
 ### Quickfix-window keys (`quickfix.keys`)
 
 Buffer-local to a quickfix or location buffer, bound by the `FileType qf` autocmd above. Each accepts a lhs string or `false`.

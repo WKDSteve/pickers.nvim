@@ -212,10 +212,10 @@ end
 ---is not installed -- same soft-dependency posture as
 ---`pickers.ui.action_picker`/`dir_nav_picker`, minus the fallback ever being
 ---a plain `vim.notify` dump.
----@param opts { overrides?: table<string, string>, on_close?: fun() }|nil
+---@param opts { overrides?: table<string, string>, lines?: string[], on_close?: fun() }|nil  `lines`: the panel of an engine that lists its own keys (native).
 function M.show(opts)
   opts = opts or {}
-  local lines = M.lines(opts.overrides)
+  local lines = opts.lines or M.lines(opts.overrides)
 
   local kit_ok, kit = pcall(require, "ui.kit")
   if not (kit_ok and kit and type(kit.viewer) == "function") then

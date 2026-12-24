@@ -50,6 +50,13 @@ function M.current()
   return open_views[api.nvim_get_current_win()]
 end
 
+---The list `win` belongs to (its prompt, its rows or its preview).
+---@param win integer
+---@return Pickers.Native.View|nil
+function M.of(win)
+  return open_views[win]
+end
+
 ---Whether what a list needs from lib.nvim is there.
 ---@return boolean
 function M.available()
@@ -66,6 +73,7 @@ function M.open(spec)
   local kit_picker = require("lib.nvim.ui.kit.picker")
   local autocmd = require("lib.nvim.bindings.autocmd")
   local cfg = require("pickers.config").get().native or {}
+  local origin = api.nvim_get_current_win()
   define_highlights()
 
   ---@type Pickers.Native.View
@@ -347,6 +355,47 @@ function M.open(spec)
     redraw()
   end
 
+  ---Put the cursor on the row that line `line` of the list window shows (a click).
+  ---@param line integer
+  ---@return boolean moved  false: no row there, or one the cursor steps over
+  function view.select_line(line)
+    if closed or type(line) ~= "number" or line < 1 then return false end
+    apply_query()
+    local row = top + line - 1
+    local item = item_at(row)
+    if item == nil or not selectable(item) then return false end
+    cur, snap, want_key = row, false, nil
+    redraw()
+    return true
+  end
+
+  ---Every row of the list as it is filtered now, in its order.
+  ---@return any[]
+  function view.rows()
+    if closed then return {} end
+    apply_query()
+    return (session:rows(1, (session:count())))
+  end
+
+  ---The text of a row the typed words are matched against.
+  ---@param item any
+  ---@return string
+  function view.text(item)
+    return match_text(item)
+  end
+
+  ---The window the list was opened from.
+  ---@return integer|nil
+  function view.origin()
+    return api.nvim_win_is_valid(origin) and origin or nil
+  end
+
+  ---The keys this list was opened with (`keys` of its spec).
+  ---@return Pickers.Native.Key[]
+  function view.keys()
+    return spec.keys or {}
+  end
+
   ---Mark or unmark the row under the cursor, then move by `delta` (default one down).
   ---@param delta? integer
   function view.toggle_mark(delta)
@@ -428,13 +477,15 @@ function M.open(spec)
     )
   end
 
-  ---Scroll the preview by `delta` half pages; a list without a preview moves by pages instead.
+  ---Scroll the preview by `delta` half pages (`sideways`: half screens to the side); a list without a
+  ---preview moves by pages instead.
   ---@param delta integer
-  function view.scroll_preview(delta)
+  ---@param sideways boolean?
+  function view.scroll_preview(delta, sideways)
     if closed then return end
     if preview then
-      preview.scroll(delta)
-    else
+      preview.scroll(delta, sideways)
+    elseif not sideways then
       view.move(delta * math.max(1, api.nvim_win_get_height(results.winid) - 1))
     end
   end
@@ -579,6 +630,59 @@ function M.open(spec)
   end
   if spec.title then prompt:set_title(spec.title) end
 
+  -- ── mouse ──────────────────────────────────────────────────────────────────
+  -- The focus stays in the prompt, and a key is looked up in the buffer that has the focus: so the clicks are
+  -- bound there (and in the rows, should the focus get there) and ask where the pointer is. A click that is
+  -- not on a row is passed on as it came. The right click is `pickers.preview_mouse`, as for every engine.
+  if require("pickers.config").get().preview_mouse ~= false then
+    ---@return integer|nil line  The line of the list window under the pointer.
+    local function pointed()
+      local pos = vim.fn.getmousepos()
+      if pos.winid == results.winid and pos.line > 0 then return pos.line end
+      return nil
+    end
+    ---@param lhs string
+    ---@param fn fun(line: integer)
+    ---@param desc string
+    local function on_row(lhs, fn, desc)
+      for _, buf in ipairs({ prompt.bufnr, results.bufnr }) do
+        vim.keymap.set({ "n", "i" }, lhs, function()
+          local line = pointed()
+          if not line or closed then return lhs end
+          vim.schedule(function()
+            if closed then return end
+            fn(line)
+            if api.nvim_get_current_win() == results.winid then
+              pcall(api.nvim_set_current_win, prompt.winid)
+            end
+          end)
+          return ""
+        end, {
+          buffer = buf,
+          expr = true,
+          replace_keycodes = true,
+          silent = true,
+          desc = desc,
+        })
+      end
+    end
+    on_row("<LeftMouse>", function(line)
+      view.select_line(line)
+    end, "pickers: put the cursor on the clicked row")
+    local resolved = require("pickers.keys").resolve().mouse_confirm
+    for _, lhs in ipairs(resolved and resolved.lhs or {}) do
+      on_row(lhs, function(line)
+        if view.select_line(line) then view.confirm() end
+      end, "pickers: choose the clicked row")
+    end
+    on_row("<ScrollWheelDown>", function()
+      view.move(3)
+    end, "pickers: move down the list")
+    on_row("<ScrollWheelUp>", function()
+      view.move(-3)
+    end, "pickers: move up the list")
+  end
+
   group = autocmd.group("pickers_native_" .. prompt.winid, true)
   autocmd.create({ "TextChangedI", "TextChanged" }, apply_query, {
     group = group,
@@ -591,6 +695,20 @@ function M.open(spec)
     record = false,
     desc = "pickers.native: the list has another height",
   })
+
+  -- A click into the rows or the preview takes the focus there with the prompt's Insert mode still on, and
+  -- the maps of those windows (double click, a selection to copy) are Normal mode maps. kit.picker puts
+  -- Insert mode back when the focus returns to the prompt.
+  for _, buf in ipairs({ results.bufnr, slot and slot.bufnr or nil }) do
+    autocmd.create("WinEnter", function()
+      if api.nvim_get_mode().mode:find("^i") then vim.cmd("stopinsert") end
+    end, {
+      group = group,
+      buffer = buf,
+      record = false,
+      desc = "pickers.native: the rows and the preview are read in Normal mode",
+    })
+  end
 
   for _, key in ipairs(spec.marked_keys or {}) do
     marks[key] = true

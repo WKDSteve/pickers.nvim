@@ -32,7 +32,7 @@ local DEFAULTS = { max_bytes = 1024 * 1024, max_line_len = 2000, debounce_ms = 4
 
 ---@class Pickers.Native.Preview
 ---@field show fun(spec: Pickers.PreviewSpec|nil, title?: string, now?: boolean)
----@field scroll fun(delta: integer)
+---@field scroll fun(delta: integer, sideways: boolean?)
 ---@field close fun()
 ---@field pending fun(): boolean
 
@@ -285,11 +285,13 @@ function M.new(win, opts)
     return waiting ~= nil
   end
 
-  ---Scroll the preview by `delta` half pages.
+  ---Scroll the preview by `delta` half pages, or half screens to the side.
   ---@param delta integer
-  function preview.scroll(delta)
+  ---@param sideways boolean?
+  function preview.scroll(delta, sideways)
     if not alive() or delta == 0 then return end
     local key = vim.keycode(delta > 0 and "<C-d>" or "<C-u>")
+    if sideways then key = delta > 0 and "zL" or "zH" end
     api.nvim_win_call(win, function()
       for _ = 1, math.abs(delta) do
         pcall(vim.cmd.normal, { args = { key }, bang = true })

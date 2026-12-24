@@ -76,6 +76,26 @@ being filtered, so the row it takes is the best one for what is typed.
 | `<CR>` | choose: the marked rows, else the row under the cursor | `confirm` |
 | `<Esc>` | close | `close` |
 
+The entry actions and the cheatsheet of [KEYS](KEYS.md) work in these lists
+under the same `keys.*` of the configuration: open in a split, a vertical split
+or a tab, add to the buffer list, create a file, the path copies, Markdown
+links, the system application, the file manager, the file tree, OCR, and
+`<C-/>` for the cheatsheet of the very list that is open (its own keys, the
+caller's keys, the actions, the mouse). They come from one table
+([`native/actions.lua`](../../lua/pickers/native/actions.lua)); nothing is
+patched into an engine's configuration. An action acts on the marked rows, else
+on the row under the cursor; a row without a file has nothing to open or copy.
+Only a key press is bound (`<C-y>`), not a chord (`[a`): the prompt would type
+it. A key of the call wins over the table, and so does a key of `native.keys`.
+The query history, the preview toggle and the tab groups have nothing behind
+them in this list yet.
+
+With the mouse, a click puts the cursor on a row, a double click
+(`keys.mouse_confirm`) chooses it, the wheel moves through the list or scrolls
+the preview, and a right click on a row or in the preview opens
+[the menu every engine has](UI.md#mouse-in-the-preview-and-the-result-list).
+`preview_mouse = false` switches all of it off.
+
 The windows have the filetypes `pickers_input`, `pickers_list` and
 `pickers_preview`, stay open
 when the focus leaves them, follow the size of the editor, and several lists
@@ -86,12 +106,14 @@ characters, linked to `Special`) and `PickersNativeMark` (linked to
 
 - **Module:** [`engines/native.lua`](../../lua/pickers/engines/native.lua),
   [`native/view.lua`](../../lua/pickers/native/view.lua),
-  [`native/preview.lua`](../../lua/pickers/native/preview.lua)
+  [`native/preview.lua`](../../lua/pickers/native/preview.lua),
+  [`native/actions.lua`](../../lua/pickers/native/actions.lua)
 - **Config:** `native` (`width`, `height`, `prompt`, `limit`, `budget_ms`,
   `sync_ms`, `scheme`, `fallback`, `keys`, `preview`)
 - **Needs:** a lib.nvim with `lib.nvim.pick.core`; without it the engine counts
   as not installed
-- **Specs:** `TESTS/native_engine_spec.lua`, `TESTS/native_preview_spec.lua`
+- **Specs:** `TESTS/native_engine_spec.lua`, `TESTS/native_preview_spec.lua`,
+  `TESTS/native_actions_spec.lua`
 
 ## Guaranteed versions
 

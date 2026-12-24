@@ -8,6 +8,7 @@
 ---@field desc string?
 ---@field fn fun(view: Pickers.Native.View)  Called with the list finished for what is typed.
 ---@field quick boolean?  Do not wait for the list first (a key that does not act on a row).
+---@field action string?  The action of `pickers.native.actions` this key runs.
 
 ---What a list is opened with.
 ---@class Pickers.Native.ViewSpec
@@ -43,7 +44,12 @@
 ---@field set_title fun(title: string|nil)
 ---@field refresh fun()
 ---@field refresh_preview fun()
----@field scroll_preview fun(delta: integer)
+---@field scroll_preview fun(delta: integer, sideways: boolean?)
+---@field select_line fun(line: integer): boolean
+---@field rows fun(): any[]
+---@field text fun(item: any): string
+---@field origin fun(): integer|nil
+---@field keys fun(): Pickers.Native.Key[]
 ---@field is_closed fun(): boolean
 ---@field close fun()
 ---@field windows fun(): { prompt: integer, list: integer, preview: integer|nil }

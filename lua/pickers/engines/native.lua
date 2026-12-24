@@ -8,6 +8,10 @@
 --- names ("auto": the first of telescope, fzf-lua, snacks that is installed), and `engine_name()` tells callers
 --- that pick an engine's own implementation by name to take that one's.
 ---
+--- The keys of a list beyond its own (`keys` of the call) are the action table `pickers.native.actions`: the
+--- entry actions and the cheatsheet under their `keys.*` of the configuration, no engine configuration is
+--- patched. The mouse is in the view (click, double click, wheel) and in `pickers.preview_mouse` (right click).
+---
 --- The preview of a list is `pickers.native.preview`: the modes of `pickers.preview_modes` (`previews`, `file`,
 --- `preview` of `pick_item`), switched with `preview_toggle_key`.
 
@@ -81,6 +85,25 @@ local function file_title(spec)
   return nil
 end
 
+---The keys of a list: the action table first, then the caller's own, which win where both name a key.
+---@param own Pickers.Native.Key[]
+---@param close fun(view: Pickers.Native.View)  End the call as an action that was taken.
+---@return Pickers.Native.Key[]
+local function with_actions(own, close)
+  local taken = {}
+  for _, lhs_list in pairs((require("pickers.config").get().native or {}).keys or {}) do
+    for _, lhs in ipairs(type(lhs_list) == "table" and lhs_list or { lhs_list }) do
+      taken[lhs] = true
+    end
+  end
+  for _, key in ipairs(own) do
+    taken[key.key] = true
+  end
+  local keys = require("pickers.native.actions").keys({ close = close, taken = taken })
+  vim.list_extend(keys, own)
+  return keys
+end
+
 ---@param opts Pickers.PickItemOpts
 function M.pick_item(opts)
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
@@ -152,7 +175,10 @@ function M.pick_item(opts)
     query = opts.query,
     cursor = opts.cursor,
     multi = opts.multi == true,
-    keys = keys,
+    keys = with_actions(keys, function(v)
+      outcome.take()
+      v.close()
+    end),
     on_confirm = function(v)
       local env = env_of(v)
       if env.items[1] == nil then return end -- nothing to choose: the list stays open
@@ -282,7 +308,7 @@ function M.list(opts)
     title = opts.title,
     query = opts.query,
     cursor_key = opts.cursor_key,
-    keys = keys,
+    keys = with_actions(keys, finish),
     on_confirm = function(v)
       if ended then return end
       local sel = selection(v)

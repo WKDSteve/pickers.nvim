@@ -588,6 +588,9 @@ function M.install()
           or ft == "snacks_picker_list"
           or ft == "snacks_picker_input"
           or ft == "TelescopePrompt"
+          or ft == "pickers_input"
+          or ft == "pickers_list"
+          or ft == "pickers_preview"
           or vim.w.fzf_lua_preview
         )
       then
@@ -598,8 +601,9 @@ function M.install()
   -- telescope enters its prompt window first and sets the filetype after: WinEnter saw none
   vim.api.nvim_create_autocmd("FileType", {
     group = group,
-    pattern = "TelescopePrompt",
-    desc = "pickers: bind the mouse maps in a telescope prompt",
+    -- the native list names its prompt after it has the focus, too
+    pattern = { "TelescopePrompt", "pickers_input" },
+    desc = "pickers: bind the mouse maps in a telescope or native prompt",
     callback = function(args)
       local win = vim.api.nvim_get_current_win()
       if enabled() and vim.api.nvim_win_get_buf(win) == args.buf then bind(win) end
