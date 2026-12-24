@@ -193,7 +193,12 @@ function M.rename(from, to)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(buf) then
       local moved = moved_name(vim.api.nvim_buf_get_name(buf), { from, real_from }, to)
-      if moved then pcall(vim.api.nvim_buf_set_name, buf, moved) end
+      if moved and pcall(vim.api.nvim_buf_set_name, buf, moved) and not vim.bo[buf].modified then
+        -- a renamed buffer counts as not read from its file, and `:w` refuses with E13 until it is
+        vim.api.nvim_buf_call(buf, function()
+          vim.cmd("silent! keepalt edit")
+        end)
+      end
     end
   end
   changed("rename", to)
