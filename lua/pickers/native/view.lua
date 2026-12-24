@@ -78,6 +78,8 @@ function M.open(spec)
   local want_key = spec.cursor_key
   local last_query = spec.query or ""
   local redraw_queued = false
+  -- the cursor was put on row 1 by the list, not by the user: it may step off a heading
+  local snap = true
   local limit = cfg.limit or 300
   local key_fn = spec.key
   local session, picker, prompt, results, group
@@ -152,6 +154,17 @@ function M.open(spec)
     end
 
     cur = math.max(1, math.min(cur, math.max(1, n)))
+    if snap and spec.selectable and want_key == nil then
+      -- a list that starts with a heading opens on the first row that can be chosen
+      local head = session:rows(cur, cur + height - 1)
+      for i, item in ipairs(head) do
+        if selectable(item) then
+          cur = cur + i - 1
+          break
+        end
+      end
+      if not session:busy() then snap = false end
+    end
     if cur < top then
       top = cur
     elseif cur > top + height - 1 then
@@ -226,7 +239,7 @@ function M.open(spec)
     local typed = picker.query()
     if typed == last_query then return end
     last_query = typed
-    cur, top, want_key = 1, 1, nil
+    cur, top, want_key, snap = 1, 1, nil, true
     session:set_query(typed)
     request_redraw()
   end
@@ -289,6 +302,7 @@ function M.open(spec)
     if n == 0 then return end
     local step = delta < 0 and -1 or 1
     local row = cur + delta
+    snap = false
     if row < 1 then
       row = delta == -1 and n or 1
     elseif row > n then
@@ -354,7 +368,7 @@ function M.open(spec)
       end
     end
     if o.keep_cursor == false and keep == nil then
-      cur, top = 1, 1
+      cur, top, snap = 1, 1, true
     end
     want_key = keep
     session:set_items(items)

@@ -505,6 +505,28 @@ do
   check("with the row under the cursor", selected and selected.item == rows[4])
   check("no dismissal after a choice", cancelled == 0)
 
+  -- a list that starts with a heading opens below it, and so does a filtered one
+  local grouped = provider.list({
+    items = rows,
+    text = function(item)
+      return item.title
+    end,
+    selectable = function(item)
+      return not item.heading
+    end,
+  })
+  local gview = View.current()
+  check("a list opens on the first row that can be chosen", grouped.current() == rows[2])
+  type_in(gview, "Heading")
+  same("a list of nothing but a heading", lines_of(gview), { "  Heading" })
+  press(gview, "<CR>")
+  settle()
+  check("<CR> on a heading chooses nothing", not grouped.is_closed())
+  type_in(gview, "")
+  check("the emptied prompt is back on the first row to choose", grouped.current() == rows[2])
+  grouped.close()
+  settle()
+
   -- a producer: rows show as they come, and a dismissal stops it
   local emit, stopped = nil, 0
   cancelled = 0
