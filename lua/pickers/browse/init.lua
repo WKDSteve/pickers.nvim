@@ -166,7 +166,8 @@ end
 ---@return boolean ok
 ---@return string|nil err
 function M.rename(from, to)
-  if vim.uv.fs_stat(to) then return false, "exists: " .. to end
+  -- lstat: a link whose target is gone is something to overwrite, too
+  if vim.uv.fs_lstat(to) then return false, "exists: " .. to end
   -- Resolved before the move (the path is gone afterwards): a buffer may
   -- spell the same file through a symlink, e.g. macOS /var -> /private/var.
   local real_from = vim.uv.fs_realpath(from)
