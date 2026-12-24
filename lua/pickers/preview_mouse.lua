@@ -337,7 +337,7 @@ function M.menu_items(picker, part, win)
     cm.entry(readable, "Open in vsplit", open_in("vsplit")),
     cm.entry(readable, "Open in new tab", open_in("tabedit")),
     cm.entry(readable and vim.ui.open ~= nil, "Open with system app", function()
-      vim.ui.open(file)
+      require("pickers.system_open")(file)
     end),
     cm.entry(gopath_target ~= nil, "Go to selected path (gopath)", function()
       local r = gopath_target
