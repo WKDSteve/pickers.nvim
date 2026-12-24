@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: several folders on fzf-lua.** `files` over more than one root listed nothing: fd took the first folder for the pattern.
+
 [x] **Fix: `:Pickers dir` from a folder called `$NAME`** went to the folder the variable names (`cwd`, a number, `git`). A typed path or an alias still resolves `~` and `$VAR`, once. `TESTS/literal_names_spec.lua`.
 
 [x] **Fix: the files of another folder in a folder called `$NAME`.** The cwd, config, folder, repos and collection scopes, smart, filegrep and the provider of `lib.nvim.pick` searched the folder the variable names. `TESTS/literal_names_spec.lua`.
