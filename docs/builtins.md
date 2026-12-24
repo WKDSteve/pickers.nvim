@@ -108,7 +108,8 @@ Two different things that both talk about "git status":
   `explorer`'s fzf-lua row — no native counterpart on any engine has this),
   built from `lib.nvim.git.status_porcelain` (the same porcelain parser
   gitsuite.nvim and filetree.nvim already use — no second parser). It is
-  filterable to staged/unstaged/both, with the filter switchable via three
+  filterable to staged/unstaged/both (a file after `git rm --cached` is `D` under
+  staged, `??` under the other two), with the filter switchable via three
   rows at the top of the list (`[x] show: ...`) rather than a key of its own:
   when it was written `pick_item()` had no per-call keys on any of the three
   engines ([`pickers.items`](FEATURES/ITEMS.md) has them since; the rows stay,
