@@ -23,6 +23,7 @@ is the short version of all of it.
 | [builtins.md](builtins.md) | `:Pickers builtin <name>` — the engines' own native pickers (git, LSP, help, …), every registered name, and which engine can do which |
 | [collections.md](collections.md) | User-defined named scopes: what a collection is and how to define one |
 | [WORKFLOW.md](WORKFLOW.md) | The different question: not what each picker does, but how scopes, collections and engines combine into a way of working |
+| [GLOSSARY.md](GLOSSARY.md) | What the words used here mean, with references |
 
 When something does not behave the way the config says it should, start at
 [WORKFLOW.md §8](WORKFLOW.md#8-traps-worth-knowing-before-you-hit-them) — the
