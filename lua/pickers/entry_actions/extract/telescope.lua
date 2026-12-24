@@ -1,5 +1,5 @@
 ---@module 'pickers.entry_actions.extract.telescope'
----@brief Extract a path from a Telescope entry (from action_state.get_selected_entry()).
+---@brief Extract a path from a Telescope entry (from the picker's `get_selection()`).
 
 ---@param entry table|nil
 ---@return string|nil path

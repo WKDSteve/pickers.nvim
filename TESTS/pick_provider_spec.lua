@@ -333,6 +333,45 @@ do
     pick.builtin("git_branches", { on_confirm = function() end }) == true
   )
   check("by replacing the default action", type(ran[#ran][2].attach_mappings) == "function")
+
+  -- telescope's `get_selected_entry()` is one global for all pickers: the entry of the last one is still there before
+  -- this list is
+  local branch, selected, confirm
+  package.loaded["telescope.actions"] = {
+    close = function() end,
+    select_default = {
+      replace = function(_, fn)
+        confirm = fn
+      end,
+    },
+  }
+  package.loaded["telescope.actions.state"] = {
+    get_selected_entry = function()
+      return { value = "last picker" }
+    end,
+    get_current_picker = function()
+      return {
+        get_selection = function()
+          return selected
+        end,
+      }
+    end,
+  }
+  pick.builtin("git_branches", {
+    on_confirm = function(value)
+      branch = value
+    end,
+  })
+  local prompt = vim.api.nvim_create_buf(false, true)
+  ran[#ran][2].attach_mappings(prompt)
+  confirm()
+  check("an early <CR> confirms no branch", branch == nil, branch)
+  selected = { value = "main" }
+  confirm()
+  check("with the list there it is the selected branch", branch == "main", branch)
+  vim.api.nvim_buf_delete(prompt, { force = true })
+  package.loaded["telescope.actions"], package.loaded["telescope.actions.state"] = nil, nil
+
   check("available names a builtin the engine lacks", pick.available("builtin:git_diff") == false)
   check("and one it has", pick.available("builtin:git_branches") == true)
   builtins.run = real_run

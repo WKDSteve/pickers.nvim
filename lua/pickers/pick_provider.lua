@@ -449,7 +449,10 @@ local BRANCH_HOOKS = {
           end,
         })
         actions.select_default:replace(function()
-          local entry = state.get_selected_entry()
+          -- the picker's own selection: get_selected_entry() is one global for all pickers and still names the
+          -- entry of the last one until this list is there
+          local picker = state.get_current_picker(prompt_bufnr)
+          local entry = picker and picker:get_selection()
           if not (entry and entry.value) then return end
           outcome.take()
           actions.close(prompt_bufnr)
