@@ -60,11 +60,13 @@ local M = {}
 ---fzf-lua's cached invocation context window: the window the picker was
 ---opened from, same role as telescope's original_win_id / snacks' picker.main.
 ---@return integer|nil
+---@return integer|nil buf  what that window showed when the picker opened
 local function origin_win()
   local ok, ctx = pcall(function()
     return require("fzf-lua.utils").__CTX()
   end)
-  return ok and ctx and ctx.winid or nil
+  if not (ok and ctx) then return nil, nil end
+  return ctx.winid, ctx.bufnr
 end
 
 ---@internal
@@ -150,9 +152,9 @@ end
 ---@param selected table|string
 ---@param o table|nil  fzf-lua's options of the run
 local function do_link_insert(selected, o)
-  local paths, win = extract_all(selected, o), origin_win()
+  local paths, win, buf = extract_all(selected, o), origin_win()
   vim.defer_fn(function()
-    link_insert.run(paths, { win = win })
+    link_insert.run(paths, { win = win, buf = buf })
   end, 50)
 end
 

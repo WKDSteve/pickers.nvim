@@ -9874,6 +9874,29 @@ do
     vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1]
   )
 
+  -- the window shows another buffer when the link is to be written, or is gone
+  local other = vim.api.nvim_create_buf(true, false)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "012345" })
+  local place = li.place(edit_win)
+  vim.api.nvim_win_set_buf(edit_win, other)
+  local late_ok, late_err = li.run({ abs }, place)
+  check(
+    "link_insert.run: another buffer in the window behind -> nothing written, neither there nor here",
+    late_ok == false
+      and late_err == "window changed"
+      and vim.api.nvim_buf_get_lines(other, 0, -1, false)[1] == ""
+      and vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1] == "012345",
+    tostring(late_err)
+  )
+  vim.api.nvim_win_set_buf(edit_win, buf)
+  vim.cmd("split")
+  local gone = li.place(vim.api.nvim_get_current_win())
+  vim.cmd("close")
+  check(
+    "link_insert.run: the window behind is gone -> no other one is taken",
+    select(2, li.run({ abs }, gone)) == "window changed"
+  )
+
   -- refuses: no paths, a non-editable target
   check("link_insert.run: no paths -> false", li.run({}, { win = edit_win }) == false)
   vim.api.nvim_set_option_value("modifiable", false, { buf = buf })

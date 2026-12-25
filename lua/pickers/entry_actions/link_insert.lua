@@ -122,9 +122,17 @@ local function target_window(win)
   return (find_usable.insertion_window or find_usable.previous_window)()
 end
 
+---The window behind the picker and the buffer it shows, for `run`. Ask when the key is pressed: `run` comes later.
+---@param win integer|nil
+---@return { win: integer|nil, buf: integer|nil }
+function M.place(win)
+  local shown = win and vim.api.nvim_win_is_valid(win)
+  return { win = win, buf = shown and vim.api.nvim_win_get_buf(win) or nil }
+end
+
 ---Insert `paths` as links. Call AFTER the picker is closed.
 ---@param paths string[]
----@param opts? { win?: integer|nil }  `win` = the window behind the picker
+---@param opts? { win?: integer|nil, buf?: integer|nil }  From `place`: the window behind the picker and its buffer. With `buf`, nothing is inserted when that window is gone or shows another buffer by now.
 ---@return boolean ok
 ---@return string|nil err  why nothing was inserted
 function M.run(paths, opts)
@@ -138,6 +146,11 @@ function M.run(paths, opts)
   if not ok_lc or type(link_cursor.insert_links) ~= "function" then
     notify.warn("Inserting links needs a newer lib.nvim (markdown.link_cursor.insert_links)")
     return false, "lib.nvim too old"
+  end
+
+  if opts.buf and M.place(opts.win).buf ~= opts.buf then
+    notify.warn("The window behind the picker is gone or shows another buffer: no link inserted")
+    return false, "window changed"
   end
 
   local win = target_window(opts.win)

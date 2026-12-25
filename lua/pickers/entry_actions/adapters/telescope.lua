@@ -100,9 +100,10 @@ end
 ---@param prompt_bufnr integer
 local function do_link_insert(prompt_bufnr)
   local paths, win = selected_paths(prompt_bufnr)
+  local place = link_insert.place(win)
   require("telescope.actions").close(prompt_bufnr)
   vim.schedule(function()
-    link_insert.run(paths, { win = win })
+    link_insert.run(paths, place)
   end)
 end
 
