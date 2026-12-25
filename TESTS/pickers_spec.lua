@@ -10881,6 +10881,32 @@ do
   end)
   check("async: the listed file is in the result", lgot ~= nil and #lgot == 1)
 
+  -- An autocommand runs like this since Neovim 0.13. Before, it had a coroutine of its own; `gsub`
+  -- calls its callback in the running one on every version.
+  local smart_job = require("pickers.smart.job")
+  local cgot
+  smart_job.start(function()
+    local value
+    local ok, err = pcall(string.gsub, "x", "x", function()
+      value = smart_job.await(function(done)
+        vim.schedule(function()
+          done("answer")
+        end)
+      end, 1000)
+    end)
+    return { ok = ok, err = err, value = value }
+  end, function(result)
+    cgot = result
+  end)
+  drain(function()
+    return cgot ~= nil
+  end)
+  check(
+    "async: a wait below a C function in a job blocks instead of raising",
+    cgot ~= nil and cgot.ok and cgot.value == "answer",
+    cgot and tostring(cgot.err)
+  )
+
   vim.system = orig_system
   search.find_tool, search.is_cmd_shim = orig_find, orig_shim
   search.listing = orig_listing
