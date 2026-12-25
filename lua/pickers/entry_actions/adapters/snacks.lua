@@ -100,6 +100,7 @@ local function do_link_insert(picker, item)
   local win = picker and picker.main or nil
   -- Closing from insert mode leaves the cursor of the window behind one column to the left (snacks makes that window
   -- the current one before the `stopinsert` of the prompt takes effect), and the link went in there.
+  local place = link_insert.place(win)
   local cursor = win and vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_cursor(win) or nil
 
   if picker then
@@ -108,8 +109,10 @@ local function do_link_insert(picker, item)
   end
   -- After the close: the picker's windows are gone and focus is back.
   vim.schedule(function()
-    if cursor then pcall(vim.api.nvim_win_set_cursor, win, cursor) end
-    link_insert.run(paths, { win = win })
+    if cursor and link_insert.place(win).buf == place.buf then
+      pcall(vim.api.nvim_win_set_cursor, win, cursor)
+    end
+    link_insert.run(paths, place)
   end)
 end
 
