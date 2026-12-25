@@ -500,12 +500,15 @@ local function after_close(fn, ...)
 end
 
 ---@param opts Pickers.PickItemOpts
+---@return false|nil opened  false: nothing opened, `on_cancel` is told
+---@return string|nil reason
 function M.pick_item(opts)
   local ok, _, pickers, finders, conf, actions, action_state
   ok, _, pickers, finders, conf, actions, action_state = load_telescope()
   if not ok then
     notify.error("telescope modules unavailable")
-    return
+    local outcome = require("pickers.engines.outcome")
+    return outcome.not_opened(outcome.new(opts.on_cancel), "telescope modules unavailable")
   end
 
   ---What a key or `<CR>` acts on (`Pickers.ItemEnv`): the marked entries in the

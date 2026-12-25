@@ -71,6 +71,7 @@
 ---What `pick_item` takes. The first three fields are the call every caller
 ---makes. The rest is optional and what `pickers.items` builds its lists from;
 ---a caller that passes none of it gets the list `pick_item` always was.
+---`pick_item` returns `false` and why when nothing opened, and `on_cancel` is told then; nil says nothing.
 ---@class Pickers.PickItemOpts
 ---@field items (string|Pickers.Item)[]
 ---@field prompt string

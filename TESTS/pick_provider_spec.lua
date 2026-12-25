@@ -652,14 +652,20 @@ do
     check("once", #reported == 1, vim.inspect(reported))
     fails = false
 
-    -- fzf-lua reports its own errors and returns
-    engine.pick_item = function()
-      local co = coroutine.create(function() end)
-      coroutine.resume(co)
-      return co
+    -- an engine that opened nothing returns false and why, and tells its dismissal in the next step
+    engine.pick_item = function(opts)
+      vim.schedule(opts.on_cancel)
+      return false, "no room for it"
     end
     handle, reason = pick.list(ask({ engine = "fzf-lua" }))
-    check("a call of fzf-lua that is over is not served", handle == nil, reason)
+    check("an engine that opened nothing is not served", handle == nil, reason)
+    check("and says why", tostring(reason):find("no room for it", 1, true), reason)
+    local opened_now, why_not = pick.select({ "x" }, { engine = "fzf-lua" }, function()
+      reported[#reported + 1] = "choice"
+    end)
+    check("select, too", opened_now == false and tostring(why_not):find("no room for it", 1, true))
+    pump()
+    check("no callback of either", #reported == 0, vim.inspect(reported))
   end
   engine.pick_item, engines.by_name = real_pick_item, real_by_name
 

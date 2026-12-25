@@ -484,8 +484,9 @@ end
 ---@param opts Pickers.PickItemOpts
 ---@param exec_opts table
 ---@return table exec_opts
+---@return Pickers.Outcome|nil
 local function with_outcome(opts, exec_opts)
-  if not (opts.on_cancel or opts.on_open or opts.cursor) then return exec_opts end
+  if not (opts.on_cancel or opts.on_open or opts.cursor) then return exec_opts, nil end
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
   -- an action that ends the list takes the outcome; the preview toggle (a table) does not end it
   for name, action in pairs(exec_opts.actions or {}) do
@@ -512,7 +513,7 @@ local function with_outcome(opts, exec_opts)
   end
   exec_opts.winopts = winopts
   if opts.cursor then exec_opts.keymap = { fzf = { load = ("pos(%d)"):format(opts.cursor) } } end
-  return exec_opts
+  return exec_opts, outcome
 end
 
 ---The extras of `pickers.items` on one `fzf_exec` call of `pick_item`: what was
@@ -529,6 +530,7 @@ end
 ---@param lines string[]
 ---@param exec_opts table
 ---@return table exec_opts
+---@return Pickers.Outcome|nil
 local function with_extras(opts, lines, exec_opts)
   local keys = opts.keys or {}
   if opts.query and opts.query ~= "" then exec_opts.query = opts.query end
@@ -573,6 +575,31 @@ local function with_extras(opts, lines, exec_opts)
   return with_outcome(opts, exec_opts)
 end
 
+---Open the list of a `pick_item` call. fzf-lua reports its errors itself and returns: nothing without a usable fzf, else
+---the coroutine of the run, which waits for fzf as long as the list is open and is over when none opened (from the
+---command-line window, or after an error).
+---@internal
+---@param fzf table
+---@param lines string[]
+---@param exec_opts table
+---@param outcome Pickers.Outcome|nil
+---@return false|nil opened
+---@return string|nil reason
+local function open_list(fzf, lines, exec_opts, outcome)
+  local created, on_create = false, exec_opts.winopts.on_create
+  exec_opts.winopts.on_create = function(...)
+    created = true
+    return on_create(...)
+  end
+  local co = fzf.fzf_exec(lines, exec_opts)
+  local open = created
+  if type(co) == "thread" then open = coroutine.status(co) ~= "dead" end
+  if open then return end
+  local reason = "fzf-lua opened nothing"
+  if not outcome then return false, reason end
+  return require("pickers.engines.outcome").not_opened(outcome, reason)
+end
+
 ---The shown text of an item: one line and no tab, which separates the hidden
 ---fields. A line break would make two rows of it, neither known to `by_line`.
 ---@internal
@@ -600,11 +627,14 @@ end
 ---Selection still returns fzf's full untransformed line, so `by_line` maps it
 ---straight back to the original item for `on_select`.
 ---@param opts Pickers.PickItemOpts
+---@return false|nil opened  false: nothing opened, `on_cancel` is told
+---@return string|nil reason
 function M.pick_item(opts)
   local ok, fzf = pcall(require, "fzf-lua")
   if not ok then
     notify.error("fzf-lua unavailable")
-    return
+    local outcome = require("pickers.engines.outcome")
+    return outcome.not_opened(outcome.new(opts.on_cancel), "fzf-lua unavailable")
   end
   opts = told_after_terminal(opts)
 
@@ -647,7 +677,8 @@ function M.pick_item(opts)
         postfix = "refresh-preview",
       }
     end
-    return fzf.fzf_exec(
+    return open_list(
+      fzf,
       lines,
       with_extras(opts, lines, {
         prompt = opts.prompt,
@@ -706,7 +737,8 @@ function M.pick_item(opts)
       by_line[line] = opts.items[i]
     end
 
-    return fzf.fzf_exec(
+    return open_list(
+      fzf,
       lines,
       with_extras(opts, lines, {
         prompt = opts.prompt,
@@ -738,7 +770,8 @@ function M.pick_item(opts)
     by_line[line] = it
   end
 
-  return fzf.fzf_exec(
+  return open_list(
+    fzf,
     lines,
     with_extras(opts, lines, {
       prompt = opts.prompt,

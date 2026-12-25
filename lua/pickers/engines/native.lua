@@ -120,6 +120,8 @@ local function with_actions(own, close)
 end
 
 ---@param opts Pickers.PickItemOpts
+---@return false|nil opened  false: nothing opened, `on_cancel` is told
+---@return string|nil reason
 function M.pick_item(opts)
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
   local view ---@type Pickers.Native.View|nil
@@ -209,9 +211,9 @@ function M.pick_item(opts)
     on_close = outcome.closed,
   })
   if not view then
-    notify.error(NO_LIST[why] or NO_LIST.no_core)
-    outcome.closed()
-    return
+    local reason = NO_LIST[why] or NO_LIST.no_core
+    notify.error(reason)
+    return require("pickers.engines.outcome").not_opened(outcome, reason)
   end
   if opts.on_open then
     opts.on_open(function()
