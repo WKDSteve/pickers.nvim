@@ -677,6 +677,12 @@ local function serves(name)
   return nil, nil
 end
 
+---The engine a consumer set to "auto" follows (`lib.nvim.pick.auto`).
+---@return string|nil
+local function chosen_engine()
+  return engines.chosen()
+end
+
 ---@param what string
 ---@return boolean
 local function available(what)
@@ -700,6 +706,7 @@ M.provider = {
   builtin = builtin,
   available = available,
   serves = serves,
+  engine = chosen_engine,
   location = true,
 }
 

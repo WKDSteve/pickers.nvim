@@ -87,6 +87,21 @@ function M.by_name(name)
   return mod, nil
 end
 
+---The engine the user has set, by its name in `lib.nvim.pick`, when a call that names it could be served. nil for
+---"auto" (no choice to pass on) and for one that is not installed. Reads the configuration and the installation and
+---asks `lib.nvim.pick` for no list: a caller building its own order from the answer cannot run in a circle.
+---@return string|nil  "telescope"|"fzf-lua"|"snacks"|"native"
+function M.chosen()
+  local want = require("pickers.config").get().engine
+  for name, own in pairs(LIB_NAMES) do
+    if own == want then
+      if M.by_name(name) then return name end
+      return nil
+    end
+  end
+  return nil
+end
+
 ---Load the best available engine, respecting the config default.
 ---@param requested Pickers.Engine|nil  Override; nil → use config default.
 ---@return table|nil  Engine module, or nil when nothing is available.
