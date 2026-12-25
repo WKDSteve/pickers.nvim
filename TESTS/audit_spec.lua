@@ -128,7 +128,10 @@ describe("browse and the spelling of paths", function()
     vim.fn.writefile({ "x" }, at("Old/f.txt"))
     vim.cmd.edit(tmp:lower() .. "/old/f.txt")
     assert.is_true((browse.rename(at("Old"), at("New"))))
-    assert.equals(at("New/f.txt"), vim.fs.normalize(vim.api.nvim_buf_get_name(0)))
+    local name = vim.fs.normalize(vim.api.nvim_buf_get_name(0))
+    -- the folders before it stay as they were written when the file was opened
+    assert.equals(at("New/f.txt"):lower(), name:lower())
+    assert.equals("/New/f.txt", name:sub(-#"/New/f.txt"))
   end)
 
   it("a rename that changes the case only is one", function()

@@ -101,7 +101,9 @@ describe("an entry below a linked folder", function()
     end
     local ok, err = pcall(function()
       for _, root in ipairs({ real, link }) do
-        assert.equals("sub/c.md", relative.to_cwd(root .. "/p/sub/c.md"), root)
+        -- what Neovim itself shortens has the separator of the system; the callers write `/`
+        local short = relative.to_cwd(root .. "/p/sub/c.md")
+        assert.equals("sub/c.md", (short:gsub(vim.pesc(package.config:sub(1, 1)), "/")), root)
         assert.equals(root .. "/other/x.md", relative.to_cwd(root .. "/other/x.md"), root)
       end
     end)
