@@ -46,7 +46,7 @@ into `:checkhealth pickers`. Turn the popup off in this plugin's own spec with
   dependencies = { "WKDSteve/lib.nvim" },
   config = function()
     require("pickers").setup({
-      engine    = "auto",            -- "auto" | "telescope" | "fzf" | "snacks"
+      engine    = "auto",            -- "auto" | "telescope" | "fzf" | "snacks" | "native"
       -- repos_dir already defaults to $REPOS_DIR (via lib.nvim) when set, used
       -- by the "repos" scope — omitted here, set it only to override
       collections = {

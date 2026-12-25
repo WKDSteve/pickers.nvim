@@ -74,7 +74,7 @@ Minimal (lazy.nvim): >lua
 
 A fuller spec -- the complete key list is |pickers-config|: >lua
   require("pickers").setup({
-    engine = "auto",  -- "auto" | "telescope" | "fzf" | "snacks"
+    engine = "auto",  -- "auto" | "telescope" | "fzf" | "snacks" | "native"
     -- repos_dir already defaults to $REPOS_DIR (via lib.nvim) when set, used
     -- by the "repos" scope -- omitted here, set it only to override
     collections = {
@@ -557,6 +557,30 @@ All keys are optional.  Unset keys retain their default values.
     "telescope"  always use telescope.nvim
     "fzf"        always use fzf-lua
     "snacks"     always use snacks.nvim (picker module)
+    "native"     this plugin's own list (a prompt and the matching rows).
+                 Never picked by "auto".  Needs lib.nvim.pick.core.  It
+                 answers lists of items; files, grep, smart, directories and
+                 the builtins go to `native.fallback`.
+
+  native (table)~
+    Options of engine = "native".  See docs/FEATURES/ENGINES.md for its keys.
+      width      (number, default 0.8)  — share of the editor (0..1) or columns
+      height     (number, default 0.6)  — share of the editor (0..1) or lines
+      prompt     (string, default "top") — "top"|"bottom"
+      limit      (integer, default 300) — rows kept in order
+      budget_ms  (integer, default 6)   — one slice of filtering
+      sync_ms    (integer, default 300) — how long <CR> waits for filtering
+      scheme     (string, default "default") — "default"|"path" scoring
+      fallback   (string, default "auto") — "auto"|"telescope"|"fzf"|"snacks"
+      keys       (table)                — down, up, page_down, page_up, mark,
+                                          mark_up, confirm, close,
+                                          history_back, history_forward, layout
+      counter    (bool, default true)   — matching rows of all rows
+      layout     (string, default "default") — "default"|"vertical"|"select"
+      layouts    (string[])             — what keys.layout steps through
+      select     (table)                — width and height (default 0.5, 0.4)
+      preview    (table)                — width, height, max_bytes,
+                                          max_line_len, debounce_ms
 
   deps_popup (bool, default true)~
     Show the one-time "which CLI tools does this plugin want, and why" popup
@@ -662,6 +686,10 @@ All keys are optional.  Unset keys retain their default values.
                              new tab
       mouse_confirm        (string|string[]|false, default "<2-LeftMouse>")
                              — double-click a result to open it
+      tab_next, tab_prev   (string|string[]|false, default false) — opt-in,
+                             cycle the targets of a tab group from inside a
+                             picker; telescope and snacks only (not fzf-lua,
+                             not the native list)
       cheatsheet           (string|string[]|false, default { "<C-/>",
                              "<M-?>" }) — show the in-picker keymap
                              cheatsheet; fixed to f1 on fzf-lua
