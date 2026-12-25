@@ -4,6 +4,7 @@
 --- the cases count calls and order, not time. The cwd is an empty temp folder:
 --- lib.nvim asks git one question more in a repository with an fsmonitor.
 
+-- luacheck: std +busted
 -- luacheck: globals vim
 
 describe("pickers.git_status_filtered.open", function()
