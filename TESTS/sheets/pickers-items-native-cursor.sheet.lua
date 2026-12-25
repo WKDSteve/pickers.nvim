@@ -64,5 +64,48 @@ return {
       expect = [[_G.eq(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(_G.note), 0, -1, false), { "see für [alpha.lua](./src/alpha.lua)here" })]],
       note = "between the two words, where the cursor was",
     },
+    { input = "<Esc>", note = "Insert mode goes on behind the link; <Esc> ends it" },
+    { wait = [[_G.back()]], timeout = 9000, note = "Normal mode" },
+    {
+      lua = [[
+        vim.api.nvim_buf_set_lines(vim.api.nvim_win_get_buf(_G.note), 0, -1, false, { "see für here" })
+        _G.start = function() vim.api.nvim_win_set_cursor(_G.note, { 1, 9 }) _G.jumped = nil end
+        local function jump() vim.api.nvim_win_set_cursor(_G.note, { 1, 2 }) _G.jumped = true end
+        vim.keymap.set("n", "gj", function()
+          require("pickers.engines.native").pick_item({
+            prompt = "Files", items = { { text = "beta" } }, on_select = jump, on_cancel = jump,
+          })
+        end)
+        -- a caller of the view that does not wait for the close
+        vim.keymap.set("n", "gJ", function()
+          require("pickers.native.view").open({
+            title = "Files", items = { { text = "beta" } }, text = function(i) return i.text end,
+            on_confirm = function(v) v.close() jump() end,
+          })
+        end)
+        _G.start()
+      ]],
+      note = "the plain line again; gj and gJ open a list whose choice is in the same line, further to the left",
+    },
+    { input = "gj", note = "the list" },
+    { wait = [[_G.open()]], timeout = 9000, note = "it takes input" },
+    { input = "<CR>", note = "<CR>: jump to the choice" },
+    { wait = [[_G.jumped and _G.back()]], timeout = 9000, note = "it was chosen" },
+    { steady = 300, note = "nothing more happens" },
+    { expect = [[_G.eq(_G.at(), 2)]], note = "the cursor stays on the choice" },
+    { lua = [[_G.start()]], note = "back to the h" },
+    { input = "gj", note = "the list again" },
+    { wait = [[_G.open()]], timeout = 9000, note = "it takes input" },
+    { input = "<Esc>", note = "<Esc>, answered with a jump, too" },
+    { wait = [[_G.jumped and _G.back()]], timeout = 9000, note = "it was answered" },
+    { steady = 300, note = "nothing more happens" },
+    { expect = [[_G.eq(_G.at(), 2)]], note = "the cursor stays where the jump put it" },
+    { lua = [[_G.start()]], note = "back to the h" },
+    { input = "gJ", note = "the list that jumps at once, without waiting for the close" },
+    { wait = [[_G.open()]], timeout = 9000, note = "it takes input" },
+    { input = "<CR>", note = "<CR>" },
+    { wait = [[_G.jumped and _G.back()]], timeout = 9000, note = "it was chosen" },
+    { steady = 300, note = "nothing more happens" },
+    { expect = [[_G.eq(_G.at(), 2)]], note = "the cursor stays on the choice" },
   },
 }

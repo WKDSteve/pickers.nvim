@@ -693,14 +693,32 @@ function M.open(spec)
   })
 
   ---The window behind has the focus before the Insert mode of the prompt ends, and the end of Insert mode moves the
-  ---cursor one character to the left there. Before anything that waits for the close, it goes back.
+  ---cursor one character to the left there. Taken back right where it happens, from the place the cursor had at that
+  ---moment: a jump of the caller, before or after, stays.
   local function keep_origin_cursor()
-    if not api.nvim_win_is_valid(origin) or not api.nvim_get_mode().mode:find("^i") then return end
-    local buf, at = api.nvim_win_get_buf(origin), api.nvim_win_get_cursor(origin)
+    if not api.nvim_get_mode().mode:find("^i") then return end
+    local leaving = api.nvim_create_augroup("PickersNativeLeave", { clear = true })
+    local win, buf, at
+    api.nvim_create_autocmd("InsertLeavePre", {
+      group = leaving,
+      once = true,
+      callback = function()
+        win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+        at = api.nvim_win_get_cursor(win)
+      end,
+    })
+    api.nvim_create_autocmd("InsertLeave", {
+      group = leaving,
+      once = true,
+      callback = function()
+        if at and api.nvim_get_current_win() == win and api.nvim_get_current_buf() == buf then
+          pcall(api.nvim_win_set_cursor, win, at)
+        end
+      end,
+    })
+    -- a prompt that opened meanwhile goes on in Insert mode: its end is none of ours
     vim.schedule(function()
-      if not api.nvim_win_is_valid(origin) or api.nvim_win_get_buf(origin) ~= buf then return end
-      local now = api.nvim_win_get_cursor(origin)
-      if now[1] == at[1] and now[2] < at[2] then pcall(api.nvim_win_set_cursor, origin, at) end
+      pcall(api.nvim_del_augroup_by_id, leaving)
     end)
   end
 
