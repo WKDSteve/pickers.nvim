@@ -6,6 +6,12 @@
 --- ends once, with `on_select`/`on_choice` or `on_cancel`, and identity is the
 --- item's position or its `key`, never its text.
 ---
+--- Where the rows of a `list` are (`location`) is worked out by lib.nvim
+--- (`lib.nvim.pick.engines.place`); the engines draw the preview from it and
+--- bind their own keys for a split, a tab and the quickfix list to it. In a list
+--- without places those keys of telescope and snacks say that there is no file.
+--- With a lib.nvim that has no such module `location` counts for nothing.
+---
 --- What the engines cannot do, and what happens instead:
 ---   * A list is not redrawn in place: `set_items`, `append`, `set_title` and an
 ---     action with `close = false` close it and open it again, with the cursor on
@@ -76,6 +82,41 @@ local function open_items(mod, wanted, opts)
   if wanted and opened == false then error(why or "nothing opened", 0) end
 end
 
+---The places of the rows of one opened list. nil with a lib.nvim that does not know them.
+---@param location (fun(item: any): Lib.Pick.Location|nil)|nil
+---@param rows Pickers.Item[]  `value` is the item
+---@param title string
+---@param leave Lib.Pick.Leave
+---@return Pickers.Places|nil
+local function places_of(location, rows, title, leave)
+  local ok, place = pcall(require, "lib.nvim.pick.engines.place")
+  if not ok then return nil end
+  return {
+    known = not not location,
+    places = location and place.new(location, function(row)
+      return rows[row].value
+    end) or place.none(),
+    text = function(row)
+      return rows[row].text
+    end,
+    title = title,
+    leave = leave,
+  }
+end
+
+---Tell the caller that a key of the engine has opened the place of a row, then do that.
+---@param on_cancel fun(how?: string)|nil
+---@param how string
+---@param run fun()|nil
+local function tell_left(on_cancel, how, run)
+  vim.schedule(function()
+    require("lib.nvim.pick.engines.closing").after_terminal(function()
+      if on_cancel then on_cancel(how) end
+      if run then run() end
+    end)
+  end)
+end
+
 ---@param items any[]
 ---@param opts Lib.Pick.SelectOpts
 ---@param on_choice fun(item: any|nil, idx: integer|nil)
@@ -96,6 +137,9 @@ local function select(items, opts, on_choice)
   open_items(mod, wanted, {
     items = rows,
     prompt = opts.prompt or "Select:",
+    places = places_of(nil, rows, opts.prompt or "Select:", function()
+      return false
+    end),
     cursor = opts.initial_index,
     on_select = function(row)
       on_choice(items[row.idx], row.idx)
@@ -385,6 +429,13 @@ local function list(opts)
       cursor = cursor,
       multi = opts.marks ~= false,
       preview = preview_of(opts),
+      places = places_of(opts.location, rows, title or "Items", function(how, run)
+        if ended_before(mine) then return false end
+        closed, open, closer = true, false, nil
+        stop()
+        tell_left(opts.on_cancel, how, run)
+        return true
+      end),
       keys = keys,
       on_take = function()
         if mine == generation then leaving = true end
@@ -649,6 +700,7 @@ M.provider = {
   builtin = builtin,
   available = available,
   serves = serves,
+  location = true,
 }
 
 ---Sign in as the provider of `lib.nvim.pick` (again: the earlier sign-in is replaced).

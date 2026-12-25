@@ -373,6 +373,10 @@ local function type_on(picker)
   end)
 end
 
+---The actions of snacks that cannot do without a file.
+---@internal
+local NEEDS_FILE = { jump = true, edit = true, qflist = true, qflist_all = true, loclist = true }
+
 ---Pick one item from a list. Items may be plain strings (unchanged) or
 ---`Pickers.Item` tables `{ text, file? }`.
 ---
@@ -446,6 +450,23 @@ function M.pick_item(opts)
       -- the `select` layout hides the preview by default; a feature made of previews shows it
       layout = { preset = "select", hidden = {} },
     }
+  end
+
+  local place_ctx, lib_snacks ---@type Lib.Pick.SnacksPlaces|nil, table|nil
+  if opts.places then
+    lib_snacks = require("lib.nvim.pick.engines.snacks")
+    place_ctx = setmetatable({
+      -- the position `select` gave the entry
+      row = function(item)
+        return item.idx
+      end,
+    }, { __index = opts.places })
+    if opts.places.known and not opts.preview then
+      snacks_opts = {
+        preview = lib_snacks.place_preview(place_ctx),
+        layout = { preset = "select", hidden = {} },
+      }
+    end
   end
 
   local again = closing
@@ -532,6 +553,19 @@ function M.pick_item(opts)
           if env.items[1] ~= nil then opts.on_select(env.items[1], opts.multi and env or nil) end
         end)
       end
+    end
+  end
+
+  if place_ctx and lib_snacks then
+    function place_ctx.close(picker)
+      outcome.take()
+      picker:close()
+    end
+    snacks_opts = snacks_opts or {}
+    snacks_opts.actions = snacks_opts.actions or {}
+    for name, action in pairs(lib_snacks.place_actions(place_ctx)) do
+      -- without places a key for a split or a tab is <CR> to snacks
+      if opts.places.known or NEEDS_FILE[name] then snacks_opts.actions[name] = action end
     end
   end
 

@@ -17,6 +17,28 @@ A row of a `list` can show one text and be found by another: with both `format` 
 that text is both. A match is marked where the shown text holds it (the native engine marks only rows whose two texts
 are the same).
 
+## Rows that are places in files
+
+With `location` a plugin says where a row is (file, line, column). The list then shows the file at that line, in its
+colours, and these keys work on it:
+
+| engine | split, vertical split, tab | quickfix list |
+| --- | --- | --- |
+| telescope | its `select_*` and `file_*` actions, whatever key they are on | its `send_*`, `add_*` and `smart_*` actions |
+| snacks | `split`, `vsplit`, `tab`, `drop` | `qflist`, `qflist_all`, `loclist` |
+| fzf-lua | the keys of its `actions.files`; the first of several marked rows | the keys of its `actions.files` |
+| native | `keys.split`, `keys.vsplit`, `keys.tab` | none |
+
+Such a key ends the call: the plugin is told `on_cancel("vsplit")` and so on, and the file opens after that. A file
+on another computer is not read by the preview and left out of the quickfix list; a split asks first. A row with
+nothing to open says so and the list stays, except on fzf-lua, where it is closed by then.
+
+A list without places, and a `select`, has nothing to open: on telescope these keys say so. On snacks the keys for the
+quickfix list do, and one for a split or a tab is `<CR>`. fzf-lua has none of them there.
+
+The other keys of the native list for a file (copy the path, reveal it, open it in the background) do not know
+`location`. All of this needs a lib.nvim with `lib.nvim.pick.engines.place`; with an older one the rows have no place.
+
 ## A call that names its engine
 
 A plugin can ask `list` and `select` for one engine (`engine = "telescope"`, `"fzf-lua"`, `"snacks"`, `"native"`) or

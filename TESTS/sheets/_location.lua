@@ -1,0 +1,365 @@
+-- TESTS/sheets/_location.lua -- what the sheets pickers.location-<engine> do in their child editor (not a sheet), the
+-- same on every engine: a list of `lib.nvim.pick` whose rows are places in files (`location`). The preview shows the
+-- line in the colours of the file, the engine's own keys for a split, a tab and the quickfix list open the place, a
+-- file on another computer is not looked at, and a list without places says so on those keys. With a lib.nvim that
+-- has no places the option counts for nothing, and the list answers as before.
+-- The steps run as a coroutine beside the editor, so that the keys typed here are read in between.
+
+-- luacheck: globals vim
+
+---How an engine is open and takes input, and its keys. `none`: what a key for a split does without places.
+local ENGINES = {
+  telescope = {
+    open = function()
+      return vim.bo.filetype == "TelescopePrompt" and vim.fn.mode() == "i"
+    end,
+    split = "<C-x>",
+    quickfix = "<C-q>",
+    none = "says",
+    own_key = function()
+      local actions = require("telescope.actions")
+      require("telescope").setup({
+        defaults = { mappings = { i = { ["<M-z>"] = actions.file_vsplit } } },
+      })
+    end,
+  },
+  fzf = {
+    open = function()
+      -- fzf drops what is typed before it has drawn its counter
+      return vim.bo.filetype == "fzf"
+        and vim.fn.mode() == "t"
+        and _G.screen_text():find("%d/%d") ~= nil
+    end,
+    split = "<C-s>",
+    quickfix = "<M-q>",
+    -- fzf is gone when a key runs: one with nothing to open is a dismissal
+    closes = true,
+    own_key = function()
+      require("fzf-lua").setup({
+        actions = { files = { true, ["alt-z"] = require("fzf-lua.actions").file_vsplit } },
+      })
+    end,
+  },
+  snacks = {
+    open = function()
+      return #_G.Snacks.picker.get() > 0 and vim.fn.mode() == "i"
+    end,
+    split = "<C-s>",
+    quickfix = "<C-q>",
+    none = "chooses",
+    own_key = function()
+      require("snacks").setup({
+        picker = {
+          enabled = true,
+          win = { input = { keys = { ["<M-z>"] = { "edit_vsplit", mode = { "i", "n" } } } } },
+        },
+      })
+    end,
+  },
+  native = {
+    open = function()
+      return vim.bo.filetype == "pickers_input" and vim.fn.mode() == "i"
+    end,
+    split = "<C-s>",
+    none = "says",
+    own_key = function() end,
+  },
+}
+
+local dir = vim.fs.normalize(vim.uv.fs_realpath(vim.fn.fnamemodify(vim.fn.tempname(), ":h")))
+  .. "/location"
+vim.fn.mkdir(dir, "p")
+for _, name in ipairs({ "a.lua", "$HOME.lua" }) do
+  local lines = {}
+  for i = 1, 120 do
+    lines[i] = ("local v%d = %d -- in %s"):format(i, i, name)
+  end
+  vim.fn.writefile(lines, dir .. "/" .. name)
+end
+vim.cmd.cd(dir)
+
+-- Nothing may look at the other computer: every way there is noted, and answers nothing.
+local looked, ends, asked, answer = {}, {}, 0, nil
+local function guard(tbl, key)
+  local real = tbl[key]
+  tbl[key] = function(path, ...)
+    if type(path) == "string" and path:find("nowhere-host", 1, true) then
+      looked[#looked + 1] = key
+      return nil
+    end
+    return real(path, ...)
+  end
+end
+for _, key in ipairs({ "fs_stat", "fs_open", "fs_realpath" }) do
+  guard(vim.uv, key)
+end
+guard(io, "open")
+for _, key in ipairs({ "filereadable", "readfile", "isdirectory", "bufadd" }) do
+  guard(vim.fn, key)
+end
+
+local ROWS = {
+  { name = "first row", place = { file = "a.lua", lnum = 90, col = 7 } },
+  { name = "money row", place = { file = "$HOME.lua", lnum = 5 } },
+  { name = "far row", place = { file = "//nowhere-host/share/a.lua", lnum = 2 } },
+  { name = "gone row", place = { file = "none.lua" } },
+}
+
+---@param what string
+---@param cond fun(): any
+local function wait(what, cond)
+  local co, deadline = coroutine.running(), vim.uv.now() + 45000
+  while not cond() do
+    if vim.uv.now() > deadline then
+      error(
+        ("%s: not within 45 s; mode %s, %d windows; ends: %s; said: %s; the screen:\n%s"):format(
+          what,
+          vim.fn.mode(1),
+          #vim.api.nvim_list_wins(),
+          table.concat(ends, ", "),
+          table.concat(_G.notes, " | "),
+          _G.screen_text()
+        )
+      )
+    end
+    vim.defer_fn(function()
+      assert(coroutine.resume(co))
+    end, 50)
+    coroutine.yield()
+  end
+end
+
+---Until `cond()` holds for a moment: an engine still closes windows after the first that looks right.
+---@param what string
+---@param cond fun(): any
+local function settled(what, cond)
+  local since
+  wait(what, function()
+    if not cond() then
+      since = nil
+      return false
+    end
+    since = since or vim.uv.now()
+    return vim.uv.now() - since >= 300
+  end)
+end
+
+---@return boolean
+local function no_picker()
+  if vim.fn.mode() ~= "n" then return false end
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_get_config(win).relative ~= "" then return false end
+  end
+  return true
+end
+
+---@param name string
+local function run(name)
+  local engine = ENGINES[name]
+
+  ---@param row integer
+  ---@param more? table
+  local function open(row, more)
+    settled("the list before is gone", no_picker)
+    vim.cmd("silent! tabonly! | silent! only! | enew! | silent! %bwipeout!")
+    vim.fn.setqflist({}, "r")
+    _G.notes, looked, ends, asked = {}, {}, {}, 0
+    require("lib.nvim.pick").list(vim.tbl_extend("force", {
+      title = "Places",
+      items = ROWS,
+      cursor_key = ROWS[row].name,
+      key = function(item)
+        return item.name
+      end,
+      format = function(item)
+        return item.name
+      end,
+      location = function(item)
+        return item.place
+      end,
+      on_select = function(item)
+        ends[#ends + 1] = "select " .. item.name
+      end,
+      on_cancel = function(how)
+        ends[#ends + 1] = "cancel " .. tostring(how)
+      end,
+    }, more or {}))
+    settled("open", engine.open)
+  end
+
+  ---The list is over: the reports, the windows and where the cursor is.
+  local function over(what, want)
+    settled(what .. ": over", function()
+      return no_picker() and #ends > 0
+    end)
+    local cur = vim.api.nvim_win_get_cursor(0)
+    local at = vim.bo.buftype == "quickfix" and "quickfix"
+      or ("%s %d %d"):format(vim.fs.basename(vim.api.nvim_buf_get_name(0)), cur[1], cur[2])
+    _G.eq(
+      { what, ends, #vim.api.nvim_list_wins(), #vim.api.nvim_list_tabpages(), at },
+      { what, { want[1] }, want[2], want[3] or 1, want[4] or " 1 0" }
+    )
+  end
+
+  ---A key that has nothing to open: it says why, and the list stays.
+  local function refused(key, why)
+    wait(key .. ": the reason", function()
+      return _G.note_with(why)
+    end)
+    if not engine.closes then
+      settled(key .. ": the list stays", engine.open)
+      _G.eq({ key, ends, #_G.notes }, { key, {}, 1 })
+      -- not <C-c>: it interrupts the steps, which run in the same editor
+      vim.api.nvim_input("<Esc><Esc>")
+    end
+    over(key .. " refused", { "cancel nil", 1 })
+  end
+
+  -- first: the setup of snacks counts once
+  engine.own_key()
+  _G.provider_setup(name)
+  -- the preview float of the quickfix window is another feature, and would count as a list here
+  require("pickers.config").get().quickfix.enabled = false
+  if not pcall(require, "lib.nvim.pick.engines.place") then
+    open(1)
+    vim.api.nvim_input("<CR>")
+    over("a lib.nvim without places", { "select first row", 1 })
+    return
+  end
+
+  -- the preview: the line, coloured, while the rows show their names
+  open(1)
+  wait("the place of the first row", function()
+    return _G.on_screen("local v90 = 90 -- in a.lua")
+  end)
+  local coloured = vim.tbl_filter(function(win)
+    local buf = vim.api.nvim_win_get_buf(win)
+    return vim.api.nvim_buf_get_lines(buf, 89, 90, false)[1] == "local v90 = 90 -- in a.lua"
+      and (vim.treesitter.highlighter.active[buf] ~= nil or vim.bo[buf].syntax == "lua")
+  end, vim.api.nvim_list_wins())
+  _G.eq({ "coloured", #coloured, vim.fn.bufnr("a.lua") }, { "coloured", 1, -1 })
+  vim.api.nvim_input("<CR>")
+  over("<CR>", { "select first row", 1 })
+
+  open(2)
+  wait("a file called $HOME.lua", function()
+    return _G.on_screen("local v5 = 5 -- in $HOME.lua")
+  end)
+  vim.api.nvim_input("<C-v>")
+  over("<C-v>", { "cancel vsplit", 2, 1, "$HOME.lua 5 0" })
+
+  -- another computer: not looked at, asked about
+  require("lib.nvim.ui.dialog").yesno = function(_, _, cb)
+    asked, answer = asked + 1, cb
+  end
+  open(3)
+  wait("where it is", function()
+    return _G.on_screen("On another computer: nowhere-host")
+  end)
+  vim.api.nvim_input("<C-v>")
+  over("a split on another computer", { "cancel vsplit", 1 })
+  _G.eq({ asked, looked }, { 1, {} })
+  answer(false)
+  _G.eq({ looked, #vim.api.nvim_list_wins() }, { {}, 1 })
+
+  for key, want in pairs({
+    [engine.split] = { "cancel split", 2, 1, "a.lua 90 6" },
+    ["<C-t>"] = { "cancel tab", 2, 2, "a.lua 90 6" },
+    ["<M-z>"] = name ~= "native" and { "cancel vsplit", 2, 1, "a.lua 90 6" } or nil,
+  }) do
+    open(1)
+    vim.api.nvim_input(key)
+    over(key, want)
+  end
+
+  open(4)
+  wait("why there is no preview", function()
+    return _G.on_screen("(not there)")
+  end)
+  vim.api.nvim_input("<C-v>")
+  refused("<C-v>", "not there")
+
+  -- a key and a preview of the call are its own
+  open(1, {
+    preview = function(item)
+      return { lines = { "own preview of " .. item.name } }
+    end,
+    actions = {
+      mine = {
+        key = "<C-v>",
+        fn = function()
+          ends[#ends + 1] = "action"
+        end,
+      },
+    },
+  })
+  wait("the preview of the call", function()
+    return _G.on_screen("own preview of first row")
+  end)
+  vim.api.nvim_input("<C-v>")
+  over("the key of the call", { "action", 1 })
+
+  ---@return string[]
+  local function listed()
+    return vim.tbl_map(function(entry)
+      return ("%s:%d:%d:%s"):format(
+        vim.fs.basename(vim.api.nvim_buf_get_name(entry.bufnr)),
+        entry.lnum,
+        entry.col,
+        entry.text
+      )
+    end, vim.fn.getqflist())
+  end
+  if engine.quickfix then
+    open(1)
+    if engine.closes then vim.api.nvim_input("<Tab><Tab>") end
+    vim.api.nvim_input(engine.quickfix)
+    over("the quickfix list", { "cancel quickfix", 2, 1, "quickfix" })
+    _G.eq(listed(), { "a.lua:90:7:first row", "$HOME.lua:5:1:money row" })
+    _G.eq(looked, {})
+    open(1, { items = { ROWS[4] } })
+    vim.api.nvim_input(engine.quickfix)
+    refused(engine.quickfix, "nothing to put in the quickfix list")
+    _G.eq(listed(), {})
+  end
+
+  -- without places
+  if engine.none then
+    local plain = { location = false }
+    open(1, plain)
+    vim.api.nvim_input("<C-v>")
+    if engine.none == "says" then
+      refused("<C-v>", "no file")
+    else
+      over("<C-v> without places", { "select first row", 1 })
+    end
+    if engine.quickfix then
+      open(1, plain)
+      vim.api.nvim_input(engine.quickfix)
+      refused(engine.quickfix, "nothing to put in the quickfix list")
+      _G.eq(listed(), {})
+      -- `select` has none either
+      ends, _G.notes = {}, {}
+      require("lib.nvim.pick").select({ "one", "two" }, { prompt = "Which" }, function(item)
+        ends[#ends + 1] = "cancel " .. tostring(item)
+      end)
+      settled("the select", engine.open)
+      vim.api.nvim_input(engine.quickfix)
+      refused("select " .. engine.quickfix, "nothing to put in the quickfix list")
+    end
+  end
+end
+
+---Run the steps on the engine `name`; `_G.location_done()` is true once they are through and raises what failed.
+---@param name "telescope"|"fzf"|"snacks"|"native"
+return function(name)
+  local state = nil
+  _G.location_done = function()
+    if type(state) == "string" then error(state, 0) end
+    return state == true
+  end
+  coroutine.wrap(function()
+    local ok, err = xpcall(run, debug.traceback, name)
+    state = ok or tostring(err)
+  end)()
+end

@@ -248,6 +248,15 @@ function M.list(opts)
     if opts.on_cancel then opts.on_cancel() end
   end)
 
+  -- the places of the rows, asked by the item itself
+  local places ---@type Lib.Pick.Places|nil
+  if opts.location then
+    local ok, place = pcall(require, "lib.nvim.pick.engines.place")
+    places = ok and place.new(opts.location, function(item)
+      return item
+    end) or nil
+  end
+
   ---@param v Pickers.Native.View
   ---@return Lib.Pick.Selection
   local function selection(v)
@@ -310,6 +319,8 @@ function M.list(opts)
       if drawn then return { lines = drawn } end
       return nil
     end
+  elseif places then
+    preview = places.preview
   end
 
   local streaming = type(opts.items) == "function"
@@ -317,7 +328,7 @@ function M.list(opts)
   view, why = require("pickers.native.view").open({
     preview = preview,
     preview_title = function(_, spec)
-      return file_title(spec) or "Preview"
+      return file_title(spec) or places and spec and spec.title or "Preview"
     end,
     items = streaming and {} or vim.list_slice(opts.items or {}),
     text = opts.text,
@@ -348,6 +359,20 @@ function M.list(opts)
     -- too small an editor is said here: the caller only learns that there is no list
     if why == "no_room" then notify.error(NO_LIST.no_room) end
     return nil
+  end
+
+  if places then
+    view.open_place = function(cmd)
+      places.open(view.current(), cmd, function(how, run)
+        if ended then return false end
+        finish(view)
+        vim.schedule(function()
+          if opts.on_cancel then opts.on_cancel(how) end
+          if run then run() end
+        end)
+        return true
+      end)
+    end
   end
 
   function handle.set_items(items, o)

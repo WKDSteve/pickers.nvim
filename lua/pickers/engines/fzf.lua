@@ -640,21 +640,28 @@ end
 local function with_extras(opts, lines, exec_opts)
   local keys = opts.keys or {}
   if opts.query and opts.query ~= "" then exec_opts.query = opts.query end
-  if not opts.multi and #keys == 0 then return with_outcome(opts, exec_opts) end
+  local places = opts.places and opts.places.known and opts.places
+  if not opts.multi and #keys == 0 and not places then return with_outcome(opts, exec_opts) end
 
   local pos = {}
   for i, line in ipairs(lines) do
     pos[line] = pos[line] or i
   end
   ---@param selected string[]|nil
-  ---@param o table|nil  fzf-lua's options of the run; `last_query` is what was typed
-  ---@return Pickers.ItemEnv
-  local function env_of(selected, o)
+  ---@return integer[]
+  local function rows_of(selected)
     local idxs = {}
     for _, line in ipairs(selected or {}) do
       if pos[line] then idxs[#idxs + 1] = pos[line] end
     end
     table.sort(idxs)
+    return idxs
+  end
+  ---@param selected string[]|nil
+  ---@param o table|nil  fzf-lua's options of the run; `last_query` is what was typed
+  ---@return Pickers.ItemEnv
+  local function env_of(selected, o)
+    local idxs = rows_of(selected)
     local items = {}
     for i, idx in ipairs(idxs) do
       items[i] = opts.items[idx]
@@ -663,6 +670,28 @@ local function with_extras(opts, lines, exec_opts)
   end
 
   exec_opts.actions = exec_opts.actions or {}
+  if places then
+    local lib_fzf = require("lib.nvim.pick.engines.fzf_lua")
+    local left = false
+    local ctx = setmetatable({
+      rows = rows_of,
+      leave = function(how, run)
+        left = places.leave(how, run)
+        return left
+      end,
+    }, { __index = places })
+    for key, run in pairs(lib_fzf.place_actions(ctx)) do
+      if key ~= "enter" and key ~= "default" then
+        exec_opts.actions[key] = function(selected)
+          left = false
+          run(selected)
+          -- fzf is gone, and nothing was opened
+          if not left and opts.on_cancel then opts.on_cancel() end
+        end
+      end
+    end
+    if not opts.preview then exec_opts.previewer = lib_fzf.place_previewer(ctx) end
+  end
   if opts.multi then
     exec_opts.fzf_opts["--no-multi"] = nil
     exec_opts.fzf_opts["--multi"] = true
@@ -826,7 +855,7 @@ function M.pick_item(opts)
     end
     -- equal texts would fold into one line: then every line carries its index as a hidden field
     local hidden_index = {}
-    if equal then
+    if equal or (opts.places and opts.places.known) then
       for i, text in ipairs(lines) do
         lines[i] = text .. "\t" .. i
       end
