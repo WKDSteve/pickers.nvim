@@ -46,8 +46,9 @@ program, reveal in the tree, OCR) do not know places.
 
 `:PickersResume`, and the engine's own `:Telescope resume`, `Snacks.picker.resume()` and `:FzfLua resume`, bring such a
 list back to take the next hit from it. Every showing has one end. It stays over when the plugin has closed it, when
-other rows have replaced it, or when the window it was opened from is closed: a choice says so then and does nothing. A
-list without places never answers twice. The native list has no resume.
+other rows have replaced it, or when the window it was opened from is closed: a choice does nothing then. It says why
+for a list that had been answered or dismissed; one that the plugin closed or replaced while it was on the screen had
+no end of its own, and nothing is said. A list without places never answers twice. The native list has no resume.
 
 All of this needs a lib.nvim with `lib.nvim.pick.engines.place`; with an older one the rows have no place. With one
 that has places and no `resumed` a list that is brought back stays over, and a file on another computer is not
