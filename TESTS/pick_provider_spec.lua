@@ -343,6 +343,46 @@ do
   h.close()
 end
 
+-- an engine tells a choice or a key a step after it was accepted: new rows in between do not open the list over it
+do
+  local picked, pressed
+  local h = pick.list({
+    items = { "a" },
+    actions = {
+      stay = {
+        key = "<M-r>",
+        close = false,
+        fn = function(sel)
+          pressed = sel.current
+        end,
+      },
+    },
+    on_select = function(item)
+      picked = item
+    end,
+  })
+  local n, shut = #calls, closed_lists
+  local first = last().opts
+  h.set_items({ "a", "b" })
+  first.on_take()
+  pump()
+  check("new rows wait for the key that was pressed", #calls == n and closed_lists == shut)
+  first.keys[1].run({ items = { first.items[1] }, query = "" })
+  check(
+    "it is told, and the list comes back once, with them",
+    pressed == "a" and #calls == n + 1 and #last().opts.items == 2
+  )
+  local again = last().opts
+  h.append({ "c" })
+  again.on_take()
+  pump()
+  again.on_select(again.items[2], { items = { again.items[2] }, query = "" })
+  check(
+    "nor do they take a choice away",
+    picked == "b" and #calls == n + 1 and closed_lists == shut and h.is_closed()
+  )
+end
+
 do
   local n = #calls
   local h = pick.list({ items = { "a" }, actions = { p = { key = "p", fn = function() end } } })
@@ -407,6 +447,8 @@ do
   check("an early <CR> confirms no branch", branch == nil, branch)
   selected = { value = "main" }
   confirm()
+  check("not told in the step that closes", branch == nil, branch)
+  pump()
   check("with the list there it is the selected branch", branch == "main", branch)
   vim.api.nvim_buf_delete(prompt, { force = true })
   package.loaded["telescope.actions"], package.loaded["telescope.actions.state"] = nil, nil
