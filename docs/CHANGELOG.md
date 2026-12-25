@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: after `set_items` the prompt of a `lib.nvim.pick` list on snacks was in Normal mode.** The end of Insert mode of the closed list reached the one that replaced it: what was typed next were commands, and `<C-c>` did not dismiss it. The prompt starts Insert mode again when that end is over. `TESTS/sheets/pickers-reopen-snacks.sheet.lua`.
+
 [x] **Fix: a list of `lib.nvim.pick` on fzf-lua stayed on the screen after `set_items`.** The list was closed by closing its window, and fzf-lua went on taking it for the open one: the next list was built into it, was forgotten when the fzf of the first ended, and a choice was told with its window still there, in terminal mode. fzf-lua closes its list itself now. A list that its caller closes before fzf-lua has opened it (the first one waits for the version of fzf) does not stay either. `TESTS/sheets/pickers-reopen-fzf-lua.sheet.lua`.
 
 [x] **Fix: a `lib.nvim.pick` call whose list could not open never ended.** fzf-lua reports its errors itself and returns: nothing without a usable fzf, a call that is over from the command-line window. `list` and `select` waited for a choice that could not come. `pick_item` returns `false` and why now when nothing opened, and tells `on_cancel`: one end for a call without `engine`. One that names its engine gets the reason and no callback, also for fzf-lua without fzf and for a selection on the native list without room, which counted as open before. `nil` still says nothing, as telescope and snacks return it for an open list. `TESTS/sheets/pickers-provider-not-opened.sheet.lua`, `TESTS/pick_provider_spec.lua`, `TESTS/native_engine_spec.lua`.

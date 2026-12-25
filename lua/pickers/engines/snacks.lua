@@ -355,6 +355,24 @@ function M.smart(opts)
   })
 end
 
+---A list was closed by its caller in this very step: its `:stopinsert` is still to come, and would hit the list that
+---replaces it.
+---@internal
+local closing = false
+
+---Start Insert mode in the prompt of a list that has replaced another one. Typed, and out of Insert mode first:
+---`:startinsert` does nothing while the `:stopinsert` is on its way.
+---@internal
+---@param picker table
+local function type_on(picker)
+  vim.schedule(function()
+    local input = picker.input and picker.input.win
+    if input and input:valid() and vim.api.nvim_get_current_win() == input.win then
+      vim.api.nvim_feedkeys(vim.keycode("<C-\\><C-n><Cmd>startinsert!<CR>"), "n", false)
+    end
+  end)
+end
+
 ---Pick one item from a list. Items may be plain strings (unchanged) or
 ---`Pickers.Item` tables `{ text, file? }`.
 ---
@@ -430,14 +448,19 @@ function M.pick_item(opts)
     }
   end
 
+  local again = closing
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
   if opts.on_cancel or opts.on_open or opts.cursor then
     snacks_opts = snacks_opts or {}
     -- an empty list must still open, or nothing would ever report it closed
     snacks_opts.show_empty = true
-    if opts.cursor then
+    if opts.cursor or again then
       snacks_opts.on_show = function(picker)
-        picker.list:view(opts.cursor)
+        if opts.cursor then picker.list:view(opts.cursor) end
+        if again then
+          again = false -- `Snacks.picker.resume()` shows the same list later
+          type_on(picker)
+        end
       end
     end
   end
@@ -552,7 +575,12 @@ function M.pick_item(opts)
   if opts.on_open then
     opts.on_open(function()
       outcome.take()
-      if picker then picker:close() end
+      if not picker then return end
+      closing = true
+      vim.schedule(function()
+        closing = false
+      end)
+      picker:close()
     end, function()
       return picker.input:get()
     end)
