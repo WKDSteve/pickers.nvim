@@ -554,6 +554,7 @@ function M.pick_item(opts)
   local modes = require("pickers.preview_modes").new(opts)
 
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
+  local shown = false
 
   local lib_telescope = opts.places and require("lib.nvim.pick.engines.telescope")
   ---@param prompt integer|nil
@@ -595,6 +596,9 @@ function M.pick_item(opts)
         or (has_preview and (image_previewer() or conf.values.file_previewer({})) or false),
       history = history_opts(),
       attach_mappings = require("pickers.result_count").wrap_attach_mappings(function(prompt, map)
+        -- `:Telescope resume` asks for the mappings once more
+        local again = shown and opts.on_open ~= nil and outcome.again()
+        shown = true
         if opts.on_cancel then watch(prompt, outcome) end
         if opts.on_open then
           opts.on_open(function()
@@ -602,7 +606,7 @@ function M.pick_item(opts)
             if vim.api.nvim_buf_is_valid(prompt) then actions.close(prompt) end
           end, function()
             return action_state.get_current_picker(prompt):_get_prompt()
-          end)
+          end, again)
         end
         actions.select_default:replace(function(bufnr)
           if opts.multi then

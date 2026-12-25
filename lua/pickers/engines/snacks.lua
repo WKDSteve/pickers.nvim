@@ -471,17 +471,53 @@ function M.pick_item(opts)
 
   local again = closing
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
+  local picker ---@type table|nil  the one on the screen
+
+  ---The one place every way out goes through, `select`'s own choice included.
+  local function watch_close()
+    if type(picker) ~= "table" or type(picker.close) ~= "function" then return end
+    local close = picker.close
+    picker.close = function(self, ...)
+      if not self.closed then
+        require("pickers.engines.keep_cursor")()
+        if opts.on_cancel then outcome.closed() end
+      end
+      return close(self, ...)
+    end
+  end
+
+  ---@param back boolean|nil  the engine has brought the list back
+  local function tell_open(back)
+    if not opts.on_open then return end
+    local shown = picker
+    opts.on_open(function()
+      outcome.take()
+      if not shown then return end
+      closing = true
+      vim.schedule(function()
+        closing = false
+      end)
+      shown:close()
+    end, function()
+      return shown.input:get()
+    end, back)
+  end
+
   if opts.on_cancel or opts.on_open or opts.cursor then
     snacks_opts = snacks_opts or {}
     -- an empty list must still open, or nothing would ever report it closed
     snacks_opts.show_empty = true
-    if opts.cursor or again then
-      snacks_opts.on_show = function(picker)
-        if opts.cursor then picker.list:view(opts.cursor) end
-        if again then
-          again = false -- `Snacks.picker.resume()` shows the same list later
-          type_on(picker)
-        end
+    snacks_opts.on_show = function(shown)
+      if opts.cursor then shown.list:view(opts.cursor) end
+      if again then
+        again = false -- `Snacks.picker.resume()` shows the same list later
+        type_on(shown)
+      end
+      if picker and shown ~= picker then
+        -- `Snacks.picker.resume()` makes a new one of the same options. `select` has told its end already
+        picker = shown
+        watch_close()
+        if opts.on_open and outcome.again() then tell_open(true) end
       end
     end
   end
@@ -583,7 +619,7 @@ function M.pick_item(opts)
     end
   end
 
-  local picker = Picker.select(opts.items, {
+  picker = Picker.select(opts.items, {
     prompt = opts.prompt,
     format_item = function(item)
       return (type(item) == "table") and item.text or tostring(item)
@@ -601,27 +637,8 @@ function M.pick_item(opts)
       outcome.closed()
     end
   end)
-  if type(picker) == "table" and type(picker.close) == "function" then
-    local close = picker.close
-    -- the one place every way out goes through, `select`'s own choice included
-    picker.close = function(self, ...)
-      if not self.closed then require("pickers.engines.keep_cursor")() end
-      return close(self, ...)
-    end
-  end
-  if opts.on_open then
-    opts.on_open(function()
-      outcome.take()
-      if not picker then return end
-      closing = true
-      vim.schedule(function()
-        closing = false
-      end)
-      picker:close()
-    end, function()
-      return picker.input:get()
-    end)
-  end
+  watch_close()
+  tell_open()
 end
 
 ---Open a directory picker. Snacks has no native dir source (neither do

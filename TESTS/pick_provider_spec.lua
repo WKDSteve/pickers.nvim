@@ -765,6 +765,110 @@ do
   end
 end
 
+-- ── a list that the engine brings back ───────────────────────────────────────
+do
+  local ends, asked, refused = {}, 0, nil
+  ---@param resumed boolean  a lib.nvim that knows of rounds
+  local function open(resumed)
+    ends, asked = {}, 0
+    local round = 1
+    local function callbacks(n)
+      return {
+        on_select = function(item)
+          ends[#ends + 1] = n .. " " .. item
+        end,
+        on_cancel = function(how)
+          ends[#ends + 1] = n .. " cancel " .. tostring(how)
+        end,
+      }
+    end
+    local handle = provider.provider.list(vim.tbl_extend("force", {
+      items = { "a", "b" },
+      resumed = resumed and function()
+        asked = asked + 1
+        if refused then return nil, refused end
+        round = round + 1
+        return callbacks(round)
+      end or nil,
+    }, callbacks(1)))
+    return handle, last().opts
+  end
+  local function back(call)
+    call.on_open(function()
+      closed_lists = closed_lists + 1
+    end, nil, true)
+    pump()
+  end
+
+  local handle, call = open(true)
+  call.on_select(call.items[1])
+  check("over", handle.is_closed())
+  back(call)
+  check("brought back: the list is open again", not handle.is_closed())
+  call.on_cancel()
+  call.on_cancel()
+  call.on_select(call.items[2])
+  back(call)
+  call.on_select(call.items[2])
+  call.on_select(call.items[1])
+  check(
+    "each round has one end",
+    vim.deep_equal(ends, { "1 a", "2 cancel nil", "3 b" }),
+    vim.inspect(ends)
+  )
+  back(call)
+  local before = closed_lists
+  handle.close()
+  check("its handle closes the list on the screen", closed_lists == before + 1)
+  back(call)
+  check("closed by its caller: not asked about a round", asked == 3 and handle.is_closed())
+
+  handle, call = open(true)
+  call.on_open(function() end, nil, true)
+  call.on_cancel()
+  pump()
+  check("the end before is told after the list is back", not handle.is_closed())
+  call.on_select(call.items[1])
+  check(
+    "and the round begins behind it",
+    vim.deep_equal(ends, { "1 cancel nil", "2 a" }),
+    vim.inspect(ends)
+  )
+
+  handle, call = open(true)
+  handle.set_items({ "c" })
+  pump()
+  back(call)
+  call.on_select(call.items[1])
+  check("a list that was replaced stays over", asked == 0 and #ends == 0)
+
+  refused = "no way"
+  handle, call = open(true)
+  call.on_select(call.items[1])
+  back(call)
+  call.on_select(call.items[1])
+  check("lib.nvim says no", handle.is_closed() and #ends == 1 and asked == 1)
+
+  handle, call = open(false)
+  call.on_select(call.items[1])
+  back(call)
+  call.on_select(call.items[1])
+  check("a lib.nvim without rounds, or no places", handle.is_closed() and #ends == 1)
+
+  local cancelled = 0
+  local outcome = require("pickers.engines.outcome").new(function()
+    cancelled = cancelled + 1
+  end)
+  check("a list that was never away is no new showing", outcome.again() == false)
+  outcome.take()
+  outcome.closed()
+  check("one that went away is", outcome.again() == true)
+  outcome.closed()
+  check("and only once", outcome.again() == true and outcome.again() == false)
+  pump()
+  check("a dismissal belongs to its own showing", cancelled == 1, cancelled)
+end
+
 engines.probe = real_probe
 vim.notify = real_notify
 print(("\n%d passed, %d failed"):format(passed, failed))
