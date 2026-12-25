@@ -69,7 +69,7 @@ return {
       -- the steps that depend on the platform: the windows and macOS legs run only these
       platform = { "suite", "conformance" },
       -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves to a commit only once it is green there
-      land = true,
+      land = { mac_later = true },
       -- The test sheets of pickers.items (TESTS/sheets/) open the REAL picker libraries in a child editor; below
       -- .deps/ TESTS/minimal_init.lua finds them and puts none on the runtimepath of the specs. Pinned at the commits
       -- the sheets were written against; without one a feature sheet is a skip, which is red under CI.
