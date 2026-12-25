@@ -1,12 +1,13 @@
 ---@module 'pickers.entry_actions.relative'
 ---@brief A path as it is written from a folder or from the cwd, also when a link leads to it.
 ---@description
---- Neovim resolves the folder of a buffer's name and the cwd, while an entry keeps the spelling of the search root. With
---- a root that is reached through a link the two have no common start: the neighbour of the open file would be written
---- as `../../link/dir/b.md`. So where the entry as written leads out of the base, its folders are resolved, too, and
---- the way with the fewest `..` is taken. A path below the base is never looked at on disk, nor is one on another
---- computer.
+--- Neovim resolves the folder of a buffer's name and the cwd, except on Windows, while an entry keeps the spelling of the
+--- search root. With a link on one of the two sides they have no common start: the neighbour of the open file would be
+--- written as `../../link/dir/b.md`. So where the entry as written leads out of the base, the base and the folders of
+--- the entry are resolved, too, and the way with the fewest `..` is taken. A path below the base is never looked at on
+--- disk, nor is one on another computer.
 
+local normkey = require("lib.nvim.fs.normkey")
 local relpath = require("lib.nvim.fs.relpath")
 
 local M = {}
@@ -32,6 +33,14 @@ local function shortest(abs, base)
   if steps == 0 or best == "." or abs:find("^[/\\][/\\]") then return best end
 
   local path = abs:gsub("\\", "/"):gsub("(.)/+$", "%1")
+  local real_base = base
+  if not base:find("^[/\\][/\\]") then
+    real_base = normkey(base)
+    local rel = relpath(abs, real_base)
+    if climbs(rel) < steps then
+      best, steps = rel, climbs(rel)
+    end
+  end
   -- From the folder of the entry upwards: each one resolved with the rest as it is written, so a link further down
   -- stays in the text.
   local cut = path:match("^.*()/")
@@ -40,9 +49,12 @@ local function shortest(abs, base)
     if folder:match("^%a:$") then break end
     local real = vim.uv.fs_realpath(folder)
     if real then
-      local rel = relpath((real:gsub("\\", "/"):gsub("/$", "")) .. path:sub(cut), base)
-      if climbs(rel) < steps then
-        best, steps = rel, climbs(rel)
+      local entry = (real:gsub("\\", "/"):gsub("/$", "")) .. path:sub(cut)
+      for _, from in ipairs({ base, real_base }) do
+        local rel = relpath(entry, from)
+        if climbs(rel) < steps then
+          best, steps = rel, climbs(rel)
+        end
       end
     end
     cut = folder:match("^.*()/")
