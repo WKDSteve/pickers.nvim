@@ -53,6 +53,20 @@ function _G.eq(got, want)
   return true
 end
 
+local due ---@type number|nil
+
+---For a `wait` step: true once `ms` have gone by since the step began. For what must not happen, or has to hold after
+---a moment; a `steady` step is over at once when the screen was at rest before it.
+---@param ms integer
+---@return boolean
+function _G.later(ms)
+  local now = vim.uv.hrtime() / 1e6
+  due = due or now + ms
+  if now < due then return false end
+  due = nil
+  return true
+end
+
 ---The screen as text, one row per line: a picker is floats, a terminal (fzf) or both, and only the screen is
 ---the same question on all three.
 ---@return string
