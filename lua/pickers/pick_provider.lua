@@ -264,6 +264,7 @@ local function list(opts)
   local items = type(opts.items) == "table" and vim.list_slice(opts.items) or {}
   local title, query, cursor_key = opts.title, opts.query, opts.cursor_key
   local open, closed, generation = false, false, 0
+  local leaving = false -- a choice or a key was accepted, the engine tells it in a moment
   local streaming = type(opts.items) == "function"
   local render_queued, stop_stream, closer = false, nil, nil
   local typed = nil ---@type (fun(): string)|nil
@@ -328,7 +329,7 @@ local function list(opts)
   ---@param env Pickers.ItemEnv
   local function run_action(action, env)
     local sel = selection(values_of(env))
-    open, closer = false, nil
+    open, closer, leaving = false, nil, false
     query = env.query
     cursor_key = key_of(sel.current) or cursor_key
     if action.close == false then
@@ -343,7 +344,8 @@ local function list(opts)
 
   render = function()
     render_queued = false
-    if closed then return end
+    -- new rows between the choice and its report must not open the list again over it
+    if closed or leaving then return end
     drop()
     local mine = generation
     local rows, cursor = {}, nil
@@ -371,6 +373,9 @@ local function list(opts)
       multi = opts.marks ~= false,
       preview = preview_of(opts),
       keys = keys,
+      on_take = function()
+        if mine == generation then leaving = true end
+      end,
       on_open = function(close, read)
         if mine == generation then
           closer, typed = close, read
@@ -380,7 +385,7 @@ local function list(opts)
       end,
       on_select = function(row, env)
         if closed or mine ~= generation then return end
-        open, closer = false, nil
+        open, closer, leaving = false, nil, false
         local values = values_of(env)
         if #values == 0 then values = { row.value } end
         if opts.selectable and opts.selectable(values[1]) == false then
@@ -530,7 +535,10 @@ local BRANCH_HOOKS = {
           if not (entry and entry.value) then return end
           outcome.take()
           actions.close(prompt_bufnr)
-          on_confirm(entry.value, entry)
+          -- the cursor of the window behind and its mode are settled in the next step
+          vim.schedule(function()
+            on_confirm(entry.value, entry)
+          end)
         end)
         return true
       end,

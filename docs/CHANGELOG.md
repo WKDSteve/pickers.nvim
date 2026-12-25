@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a choice on telescope was told before the list was gone.** `on_select` and the keys of a call ran right after `actions.close`, while telescope had moved the cursor of the window behind by one and Insert mode was still on: text inserted there landed one character too far to the right, inside a character of several bytes, and Insert mode started there ended again. They run in the next step now, as on the other engines, `on_confirm` of `git_branches` as well. New rows that arrive in between (`set_items`, `append`) do not open the list again over the choice (`Pickers.PickItemOpts.on_take`). `TESTS/sheets/pickers-after-close-telescope.sheet.lua`, `TESTS/pick_provider_spec.lua`.
+
 [x] **Fix: `cursor_key` without `key` on the native engine.** A list of `lib.nvim.pick` whose items are their own identity opened on the first row: the key was compared with the row number. It is compared with the item now, as on the other engines. `TESTS/native_engine_spec.lua`.
 
 [x] **A call of `lib.nvim.pick` can name its engine.** `list` and `select` with `engine` (a name; lib.nvim resolves an order) open on that very engine, not on the configured one; `serves` in the provider says whether it is there, and why not. No other engine stands in, also not for one that fails while it opens. With a lib.nvim without `pick.serves` the name counts for nothing, as before. `TESTS/pick_provider_spec.lua`, `TESTS/sheets/pickers-engine-*.sheet.lua`.

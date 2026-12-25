@@ -17,11 +17,13 @@ local M = {}
 ---@field closed fun()  The list went away.
 
 ---@param on_cancel fun()|nil
+---@param on_take fun()|nil  Told at once, the first time something is taken: the choice itself is told a step later.
 ---@return Pickers.Outcome
-function M.new(on_cancel)
+function M.new(on_cancel, on_take)
   local taken, told = false, false
   return {
     take = function()
+      if not taken and on_take then on_take() end
       taken = true
     end,
     closed = function()

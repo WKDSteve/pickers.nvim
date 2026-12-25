@@ -487,6 +487,18 @@ local function marks_only_matches(sorter)
   }, { __index = sorter })
 end
 
+---Tell the caller of a list, one step after `actions.close`: telescope moves the cursor of the window behind the list
+---ahead of the end of Insert mode, which only comes with the next step. A caller that reads the cursor or starts Insert
+---mode sooner gets the wrong place. The other engines wait as well.
+---@param fn function
+---@param ... any  Read before the close: the prompt is gone when `fn` runs.
+local function after_close(fn, ...)
+  local args, n = { ... }, select("#", ...)
+  vim.schedule(function()
+    fn(unpack(args, 1, n))
+  end)
+end
+
 ---@param opts Pickers.PickItemOpts
 function M.pick_item(opts)
   local ok, _, pickers, finders, conf, actions, action_state
@@ -537,7 +549,7 @@ function M.pick_item(opts)
   -- Items with `previews` get switchable previews instead of the file-only one.
   local modes = require("pickers.preview_modes").new(opts)
 
-  local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+  local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
 
   pickers
     .new({}, {
@@ -574,13 +586,13 @@ function M.pick_item(opts)
             local env = env_of(bufnr)
             if env.items[1] ~= nil then outcome.take() end
             actions.close(bufnr)
-            if env.items[1] ~= nil then opts.on_select(env.items[1], env) end
+            if env.items[1] ~= nil then after_close(opts.on_select, env.items[1], env) end
             return
           end
           local sel = selected_entry(action_state, bufnr)
           if sel then outcome.take() end
           actions.close(bufnr)
-          if sel then opts.on_select(sel.value) end
+          if sel then after_close(opts.on_select, sel.value) end
         end)
         if map then
           for _, key in ipairs(opts.keys or {}) do
@@ -588,7 +600,7 @@ function M.pick_item(opts)
               local env = env_of(prompt_bufnr)
               outcome.take()
               actions.close(prompt_bufnr)
-              key.run(env)
+              after_close(key.run, env)
             end, { desc = key.desc })
           end
         end
