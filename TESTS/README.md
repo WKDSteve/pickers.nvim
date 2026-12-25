@@ -107,7 +107,7 @@ buffers of one file, a rename that fails.
 
 `old_lib_spec.lua` covers a lib.nvim that lacks a module two functions need: `setup()`
 goes through, `smart.frecency` is off and says so once, a rename in the browser is
-refused with the reason.
+refused with the reason, also when only `lib.nvim.fs.moved_buffers` is missing.
 
 `browse_tree_order_spec.lua` has a file of its own too: it lists
 real folders through the directory browser and through the own tree of

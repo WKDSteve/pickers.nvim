@@ -1,5 +1,6 @@
--- TESTS/old_lib_spec.lua -- a lib.nvim that does not have `lib.nvim.fs.entry_key` yet: the two functions that need it are
--- off and say so, everything else goes on. The missing module is a loader that fails like `require` does.
+-- TESTS/old_lib_spec.lua -- a lib.nvim that does not have `lib.nvim.fs.entry_key` yet, or that one and not
+-- `lib.nvim.fs.moved_buffers`: the functions that need it are off and say so, everything else goes on. The missing
+-- module is a loader that fails like `require` does.
 ---@diagnostic disable: duplicate-set-field
 -- luacheck: std +busted
 -- luacheck: globals vim
@@ -12,7 +13,7 @@ local USERS = {
   "pickers.smart",
   "pickers.smart.frecency",
   "pickers.browse",
-  "pickers.browse.buffers",
+  "lib.nvim.fs.moved_buffers",
 }
 
 describe("a lib.nvim without " .. MISSING, function()
@@ -90,13 +91,30 @@ describe("a lib.nvim without " .. MISSING, function()
     assert.same({}, about_lib(), "the caller shows the reason, it is not said a second time")
   end)
 
+  it("the same when only lib.nvim.fs.moved_buffers is missing", function()
+    local name = "lib.nvim.fs.moved_buffers"
+    package.preload[MISSING] = nil
+    package.preload[name] = function()
+      error(("module '%s' not found:"):format(name), 0)
+    end
+    vim.fn.writefile({ "x" }, dir .. "/a.md")
+    local ran, ok, err = pcall(require("pickers.browse").rename, dir .. "/a.md", dir .. "/b.md")
+    package.preload[name] = nil
+    assert.is_true(ran, tostring(ok))
+    assert.is_false(ok)
+    assert.matches(vim.pesc(name), err)
+    assert.matches("update lib.nvim", err)
+    assert.is_truthy(vim.uv.fs_lstat(dir .. "/a.md"))
+    assert.is_nil(vim.uv.fs_lstat(dir .. "/b.md"))
+  end)
+
   it("another error is not taken for an old lib.nvim", function()
-    package.loaded["pickers.browse.buffers"] = nil
-    package.preload["pickers.browse.buffers"] = function()
+    package.loaded["pickers.smart.frecency"] = nil
+    package.preload["pickers.smart.frecency"] = function()
       error("something else", 0)
     end
-    local ok, err = pcall(require("pickers.needs_lib").load, "pickers.browse.buffers")
-    package.preload["pickers.browse.buffers"] = nil
+    local ok, err = pcall(require("pickers.needs_lib").load, "pickers.smart.frecency")
+    package.preload["pickers.smart.frecency"] = nil
     assert.is_false(ok)
     assert.matches("something else", err)
   end)

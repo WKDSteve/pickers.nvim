@@ -199,7 +199,7 @@ function M.rename(from, to)
   if vim.uv.fs_lstat(to) and not case_only(from, to) then return false, "exists: " .. to end
   -- Looked up before the move: the path is gone afterwards.
   -- Without that nothing is renamed: a buffer that is missed would write the old file again.
-  local buffers, reason = require("pickers.needs_lib").load("pickers.browse.buffers")
+  local buffers, reason = require("pickers.needs_lib").load("lib.nvim.fs.moved_buffers")
   if not buffers then return false, reason end
   local plan = vim.tbl_filter(function(item)
     return vim.api.nvim_buf_is_loaded(item.buf)
@@ -207,8 +207,8 @@ function M.rename(from, to)
   local ok, err = vim.uv.fs_rename(from, to)
   if not ok then return false, tostring(err) end
   -- A buffer showing the old path, or a file below a renamed folder, follows it.
-  for _, line in ipairs(buffers.follow(plan)) do
-    notify.warn("rename: " .. line)
+  for _, left in ipairs((buffers.follow(plan))) do
+    notify.warn("rename: " .. left.text)
   end
   changed("rename", to)
   return true, nil
