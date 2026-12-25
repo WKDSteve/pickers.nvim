@@ -637,6 +637,23 @@ do
     vim.inspect(said)
   )
   same("the call ends as a dismissal", cancelled, 1)
+  local pick = require("lib.nvim.pick")
+  if type(pick.serves) ~= "function" then
+    print("  n/a  this lib.nvim has no pick.serves: a named engine")
+  else
+    require("pickers.pick_provider").register()
+    local told = 0
+    local opened, why = pick.select({ "a" }, { engine = "native" }, function()
+      told = told + 1
+    end)
+    settle()
+    check(
+      "a selection that names this engine is told that nothing opened, and why",
+      opened == false and tostring(why):find("no room", 1, true) ~= nil,
+      why
+    )
+    same("and no callback runs", told, 0)
+  end
   said = {}
   local none = require("pickers.pick_provider").provider.list({ items = { "a" } })
   check("the list of lib.nvim.pick gets none", none == nil or none.is_closed())

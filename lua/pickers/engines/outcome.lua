@@ -12,6 +12,17 @@ local notify = require("lib.nvim.notify").create("[pickers.engines]")
 
 local M = {}
 
+---The end of a call whose list never opened, as `pick_item` returns it: `on_cancel` is told, and the caller learns
+---why at once.
+---@param outcome Pickers.Outcome
+---@param reason string
+---@return false opened
+---@return string reason
+function M.not_opened(outcome, reason)
+  outcome.closed()
+  return false, reason
+end
+
 ---@class Pickers.Outcome
 ---@field take fun()    A choice (or a silent close) happened: there is no dismissal.
 ---@field closed fun()  The list went away.

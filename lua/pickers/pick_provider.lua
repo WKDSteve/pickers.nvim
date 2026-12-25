@@ -63,18 +63,17 @@ local function flat(text)
   return (tostring(text):gsub("[\r\n\t]+", " "))
 end
 
----Open a list on an engine. One that was named has to open or say why not: fzf-lua reports its errors itself and
----returns, its call is over then instead of waiting for the user.
+---Open a list on an engine. When nothing opened the engine says so with `false` and has told `on_cancel`, which is the
+---one end of a call without a name. A named engine has to open or say why not: the error is that, and `lib.nvim.pick`
+---runs no callback then.
 ---@param mod table
 ---@param wanted string|nil
 ---@param opts Pickers.PickItemOpts
 local function open_items(mod, wanted, opts)
   -- the other engines put the title in the frame, fzf-lua in front of what is typed
   if wanted == "fzf-lua" then opts.prompt = opts.prompt .. "> " end
-  local co = mod.pick_item(opts)
-  if wanted and type(co) == "thread" and coroutine.status(co) == "dead" then
-    error("fzf-lua opened nothing", 0)
-  end
+  local opened, why = mod.pick_item(opts)
+  if wanted and opened == false then error(why or "nothing opened", 0) end
 end
 
 ---@param items any[]

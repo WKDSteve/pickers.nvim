@@ -369,11 +369,14 @@ end
 ---this change. `format_item` only needs to read `.text` off a table item
 ---instead of falling through to `tostring()`.
 ---@param opts Pickers.PickItemOpts
+---@return false|nil opened  false: nothing opened, `on_cancel` is told
+---@return string|nil reason
 function M.pick_item(opts)
   local ok, Picker = pcall(require, "snacks.picker")
   if not ok then
     notify.error("snacks.picker unavailable")
-    return
+    local outcome = require("pickers.engines.outcome")
+    return outcome.not_opened(outcome.new(opts.on_cancel), "snacks.picker unavailable")
   end
 
   local preview = preview_fn()
