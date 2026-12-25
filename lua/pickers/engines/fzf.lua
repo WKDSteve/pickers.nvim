@@ -276,8 +276,9 @@ end
 ---@param call table  fzf-lua call options
 ---@param root string|nil  # Root a relative entry is against.
 ---@return table call
+---@return Pickers.Outcome|nil
 local function with_on_pick(opts, call, root)
-  if type(opts.on_pick) ~= "function" then return call end
+  if type(opts.on_pick) ~= "function" then return call, nil end
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
   call.winopts = vim.tbl_extend("force", call.winopts or {}, { on_close = outcome.closed })
   local first = first_answer(call.winopts)
@@ -303,7 +304,41 @@ local function with_on_pick(opts, call, root)
       M.after_terminal(opts.on_pick)(out)
     end)
   end
-  return call
+  return call, outcome
+end
+
+---Run `start`, which hands `call` to fzf-lua, and say whether a list opened. fzf-lua reports its errors itself and
+---returns: no run at all without a usable fzf, else a coroutine, which waits for fzf as long as the list is open and is
+---over when none opened (from the command-line window, or after an error).
+---@internal
+---@param call table  fzf-lua call options
+---@param start fun()
+---@return boolean opened
+local function opens(call, start)
+  local created, co = false, nil
+  local winopts = call.winopts
+  local on_create = winopts.on_create
+  winopts.on_create = function(...)
+    created = true
+    if on_create then return on_create(...) end
+  end
+  -- not every picker of fzf-lua returns the coroutine
+  call.cb_co = function(run)
+    co = run
+  end
+  start()
+  if co then return coroutine.status(co) ~= "dead" end
+  return created
+end
+
+---Open a picker of fzf-lua that reports to `on_pick`. When none opened, that is the end of the call.
+---@internal
+---@param call table  fzf-lua call options
+---@param outcome Pickers.Outcome|nil
+---@param start fun()
+local function open_find(call, outcome, start)
+  if not outcome then return start() end
+  if not opens(call, start) then outcome.closed() end
 end
 
 ---@param opts Pickers.EngineOpts
@@ -325,27 +360,30 @@ function M.pick_files(opts)
   if on_pick then base.actions = { ["default"] = on_pick } end
 
   -- `on_pick` takes the default action over
-  with_on_pick(opts, base, opts.roots[1])
+  local _, outcome = with_on_pick(opts, base, opts.roots[1])
+  local function open()
+    open_find(base, outcome, function()
+      safe_call(fzf.files, base)
+    end)
+  end
 
   -- Custom find command (system source: pre-built fd argv)
   if opts.find_command then
     local cmd_str = table.concat(vim.tbl_map(vim.fn.shellescape, opts.find_command), " ")
     base.cmd = cmd_str
-    safe_call(fzf.files, base)
-    return
+    return open()
   end
 
   -- Multi-root: construct fd command spanning all roots
   if #opts.roots > 1 then
     base.cmd = multi_root_cmd(opts.roots, opts.find)
-    safe_call(fzf.files, base)
-    return
+    return open()
   end
 
   -- Single root: standard fzf.files with cwd + user find flags
   base.cwd = opts.roots[1]
   base.fd_opts = fd_opts_string(opts.find)
-  safe_call(fzf.files, base)
+  open()
 end
 
 ---@param opts Pickers.EngineOpts
@@ -387,18 +425,18 @@ function M.live_grep(opts)
   -- to a handful of files rather than a tree. Paths are made relative to the
   -- cwd by fzf-lua itself, and an absolute path outside it survives unchanged
   -- (`path.relative_to` falls back to its input).
-  safe_call(
-    fzf.live_grep,
-    with_on_pick(opts, {
-      search_paths = opts.roots,
-      prompt = opts.prompt,
-      rg_opts = table.concat(rg_opts_list, " "),
-      query = opts.query,
-      winopts = { on_create = setup_double_esc },
-      fzf_opts = vim.tbl_extend("force", history_fzf_opts("grep") or {}, cheatsheet_header()),
-      path_shorten = path_shorten_opt(),
-    }, nil)
-  )
+  local call, outcome = with_on_pick(opts, {
+    search_paths = opts.roots,
+    prompt = opts.prompt,
+    rg_opts = table.concat(rg_opts_list, " "),
+    query = opts.query,
+    winopts = { on_create = setup_double_esc },
+    fzf_opts = vim.tbl_extend("force", history_fzf_opts("grep") or {}, cheatsheet_header()),
+    path_shorten = path_shorten_opt(),
+  }, nil)
+  open_find(call, outcome, function()
+    safe_call(fzf.live_grep, call)
+  end)
 end
 
 ---Combined grep + find-files picker (the `smart` action).
@@ -471,30 +509,30 @@ function M.smart(opts)
     end
   end
 
-  fzf.fzf_live(
-    contents,
-    with_on_pick(opts, {
-      prompt = opts.prompt or "Smart> ",
-      query = opts.query,
-      cwd = root,
-      is_live = true,
-      multiprocess = false,
-      previewer = "builtin",
-      file_icons = false,
-      git_icons = false,
-      color_icons = false,
-      fzf_opts = vim.tbl_extend(
-        "force",
-        { ["--no-sort"] = true },
-        history_fzf_opts("grep") or {},
-        cheatsheet_header()
-      ),
-      winopts = { on_create = setup_double_esc },
-      actions = {
-        ["default"] = actions.file_edit_or_qf,
-      },
-    }, root)
-  )
+  local call, outcome = with_on_pick(opts, {
+    prompt = opts.prompt or "Smart> ",
+    query = opts.query,
+    cwd = root,
+    is_live = true,
+    multiprocess = false,
+    previewer = "builtin",
+    file_icons = false,
+    git_icons = false,
+    color_icons = false,
+    fzf_opts = vim.tbl_extend(
+      "force",
+      { ["--no-sort"] = true },
+      history_fzf_opts("grep") or {},
+      cheatsheet_header()
+    ),
+    winopts = { on_create = setup_double_esc },
+    actions = {
+      ["default"] = actions.file_edit_or_qf,
+    },
+  }, root)
+  open_find(call, outcome, function()
+    fzf.fzf_live(contents, call)
+  end)
 end
 
 ---What closes the list that has just been created, in the window `win`. fzf-lua has to do it: closed under it, the
@@ -635,9 +673,7 @@ local function with_extras(opts, lines, exec_opts)
   return with_outcome(opts, exec_opts)
 end
 
----Open the list of a `pick_item` call. fzf-lua reports its errors itself and returns: nothing without a usable fzf, else
----the coroutine of the run, which waits for fzf as long as the list is open and is over when none opened (from the
----command-line window, or after an error).
+---Open the list of a `pick_item` call, or say why there is none.
 ---@internal
 ---@param fzf table
 ---@param lines string[]
@@ -646,15 +682,10 @@ end
 ---@return false|nil opened
 ---@return string|nil reason
 local function open_list(fzf, lines, exec_opts, outcome)
-  local created, on_create = false, exec_opts.winopts.on_create
-  exec_opts.winopts.on_create = function(...)
-    created = true
-    return on_create(...)
-  end
-  local co = fzf.fzf_exec(lines, exec_opts)
-  local open = created
-  if type(co) == "thread" then open = coroutine.status(co) ~= "dead" end
-  if open then return end
+  local opened = opens(exec_opts, function()
+    fzf.fzf_exec(lines, exec_opts)
+  end)
+  if opened then return end
   local reason = "fzf-lua opened nothing"
   if not outcome then return false, reason end
   return require("pickers.engines.outcome").not_opened(outcome, reason)
