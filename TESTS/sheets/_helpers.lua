@@ -135,17 +135,35 @@ function _G.mouse_project()
   vim.cmd.cd(_G.proj)
 end
 
----git in `_G.proj` without the global and system configuration of the machine (signing key, global hooks): an empty
----GIT_CONFIG_GLOBAL, the identity is passed with `-c`. A failure raises.
+-- what points git at another repository or configuration: a run from a git hook has `$GIT_DIR`, and a fixture's
+-- commit would go to the real repository
+local GIT_POINTERS = {
+  GIT_DIR = true,
+  GIT_WORK_TREE = true,
+  GIT_INDEX_FILE = true,
+  GIT_COMMON_DIR = true,
+  GIT_OBJECT_DIRECTORY = true,
+  GIT_NAMESPACE = true,
+  GIT_CONFIG = true,
+  GIT_CONFIG_COUNT = true,
+  GIT_CONFIG_PARAMETERS = true,
+}
+
+---git in `_G.proj` without the global and system configuration of the machine (signing key, global hooks) and without
+---git's pointers: an empty GIT_CONFIG_GLOBAL, the identity is passed with `-c`. A failure raises.
 ---@param ... string
 ---@return string stdout
 function _G.fixture_git(...)
   local empty = vim.fs.normalize(vim.fn.tempname())
   vim.fn.writefile({}, empty)
-  local env = { GIT_CONFIG_GLOBAL = empty, GIT_CONFIG_NOSYSTEM = "1" }
+  local env = {}
+  for name, value in pairs(vim.fn.environ()) do
+    if not GIT_POINTERS[name:upper()] then env[name] = value end
+  end
+  env.GIT_CONFIG_GLOBAL, env.GIT_CONFIG_NOSYSTEM = empty, "1"
   local args =
     { "git", "-c", "user.name=Sheet Author", "-c", "user.email=sheet@example.invalid", ... }
-  local r = vim.system(args, { cwd = _G.proj, text = true, env = env }):wait()
+  local r = vim.system(args, { cwd = _G.proj, text = true, env = env, clear_env = true }):wait()
   if r.code ~= 0 then error(("%s: %s"):format(table.concat(args, " "), r.stderr or ""), 0) end
   return vim.trim(r.stdout or "")
 end
