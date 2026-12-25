@@ -21,6 +21,7 @@
 ---@field folder_smart? string|nil   Smart (grep + find) in picked folder (default: nil)
 ---@field cwd_filegrep? string|nil   Files by path + `grep=<pattern>` content filter in cwd (default: nil)
 ---@field cwd_find_all? string|nil   Find files in cwd, forcing hidden+no_ignore+follow for this search only (default: nil)
+---@field focus_list? string|nil   Back into the prompt of an open list of the native engine (default: nil)
 
 -- ###########################################################################
 -- Declarative mappings (flat name -> {lhs, engine?})
@@ -90,6 +91,7 @@
 
 ---@class Pickers.Config
 ---@field engine?        Pickers.Engine
+---@field native?        Pickers.NativeConfig  # the native engine's own list (size, keys, budget, fallback)
 ---@field repos_dir?     string|nil
 ---@field deps_popup?    boolean  # lib.nvim.deps "declared tools" popup once, ever, on first setup() after install (default true; needs lib.nvim.deps — a no-op without it)
 ---@field preview_mouse? boolean  # all three engines (snacks, telescope, fzf-lua): double click in the preview jumps to the line, right click opens a context menu in preview and list (default true)

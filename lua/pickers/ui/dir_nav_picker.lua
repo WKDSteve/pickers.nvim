@@ -84,6 +84,9 @@ function M.open(cfg, callback)
       title = "Dir — Navigate to",
       items = items,
       on_select = on_select,
+      on_cancel = function()
+        callback(nil)
+      end,
     })
   else
     vim.ui.select(items, { prompt = "Navigate to:" }, on_select)

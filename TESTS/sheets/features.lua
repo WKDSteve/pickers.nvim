@@ -3,7 +3,8 @@
 -- names an id not listed here. Data: read with an empty environment like a sheet (testing.nvim docs/SHEETS.md).
 -- The list follows docs/FEATURES/ (one entry per page there).
 -- The sheets of `pickers.items` open the real picker libraries (telescope, fzf-lua, snacks): the workflow checks
--- them out beside this repository and installs fzf (a `requires` skip of a feature sheet is red under CI).
+-- them out beside this repository and installs fzf (a `requires` skip of a feature sheet is red under CI). The
+-- fourth one runs the same walk on the native engine, which needs only lib.nvim.
 -- `perf` (testing.nvim docs/PERF.md) says why `testing perf` measures a functionality through no sheet of its own:
 -- here those that start no process of their own (their code has no spawn site).
 return {

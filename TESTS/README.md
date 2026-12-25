@@ -32,6 +32,7 @@ they name.
 | `pickers.items-telescope` | `pickers.items` on the real telescope: the list shows, `al` narrows it, `<Tab>` marks two rows, `<M-s>` gets both and the list comes back with `al` typed, `<CR>` hands both over |
 | `pickers.items-fzf-lua` | the same on the real fzf-lua, with fzf running in the child's terminal (the hand test is in `abnahme-runde-pickers-nvim-im-echten-editor`) |
 | `pickers.items-snacks` | the same on the real snacks picker |
+| `pickers.two-texts-telescope`, `pickers.two-texts-snacks`, `pickers.two-texts-native`, `pickers.two-texts-fzf-lua` | a list of `lib.nvim.pick` with `format` and `text` on each real engine: a word of the matched text finds the rows that do not show it, the marks of a match, the cursor row, two marked rows and the row handed over; on fzf-lua the limit (only the shown text is matched) |
 | `pickers.bindings-keys` | every key of the nvim config's pickers section (defaults, the opt-in `<leader>mp`/`CW`/`CF`/`fa`, the 21 collection keys): typed, and the picker that comes is read (which one, root, prompt, find flags), the sub-pickers in between answered; the engine is a recorder (`_bindings.lua`) |
 | `pickers.bindings-commands` | the same for the commands: `:Pickers` and its scopes, `tabs` and `browse`, the compat commands, `:RepoFiles`/`:RepoGrep`, `:FileGrep`, `:PickersRepeat`, `:PickersScopes` and the generated commands of the nine collections (`fd` is a stand-in) |
 | `pickers.bindings-snacks` | what hands over to the engine's own pickers, on the real snacks: `:Pickers builtin`, `:PickersResume` (the query comes back), `<leader>.` (the explorer) |
@@ -63,6 +64,36 @@ testing sheets step pickers.items-fzf-lua --run --format=text   # one sheet, ste
 
 ## Coverage
 
+`native_engine_spec.lua` covers the native engine (`engine = "native"`): which
+engine answers what, `pick_item` with real windows and the real matcher of
+lib.nvim (only one screen of rows in the buffer, typing, the match highlight,
+moving and wrapping, marks, the keys of a call, every way a list ends, two lists
+at once, a resize), and the list of `lib.nvim.pick` redrawn in place
+(`set_items`, `append`, a producer, headings, actions that keep the list open).
+With a lib.nvim that has no `lib.nvim.pick.core` it reports `n/a`.
+
+`native_preview_spec.lua` covers its preview with real files in a temp folder:
+the one buffer that is refilled, the limits on a file and on a line, a binary
+and a missing file, the first preview at once and the next after the pause, a
+read that comes back late, the modes and their key, a `preview` function, the
+list of `lib.nvim.pick`, and a picture handed to a stand-in of images.nvim.
+
+`native_actions_spec.lua` covers its action table and its mouse: the keys the
+table binds (a key press, never a chord; `keys.*` moves them; a key of the call
+wins), copy with and without marks, a row without a file, open in a split
+without a cancel, the cheatsheet of the open list, click, double click and
+wheel through a stand-in of `getmousepos`, and the right-click menu of
+`pickers.preview_mouse` on a row and in the preview.
+
+`native_layout_spec.lua` covers its layouts (where the windows are, what stays
+through a change, `native.layout`/`native.layouts`), the count in the frame of
+the prompt, and the query history in a temp folder (per source, only after a
+choice, stepping back and forward, the limit).
+
+`quickfix_foreign_host_spec.lua` covers the quickfix preview and entries on
+another computer (`//server/share/x`), a Windows matter played on every
+system: what would look at a disk is replaced and written down.
+
 `items_spec.lua` covers `pickers.items` (the list of a caller's own rows): the
 neutral part on a fake engine (the check of a call, which rows an action gets,
 the restart that keeps the query, the columns), and what each adapter does with
@@ -70,6 +101,14 @@ the restart that keeps the query, the columns), and what each adapter does with
 marked rows of a real fzf-lua cannot be driven headless (its list stays empty
 without a UI), so in this spec that path is pinned on the stand-in; the test
 sheet `pickers.items-fzf-lua` drives the real one with a UI attached.
+
+`link_named_rename_spec.lua` covers a rename in the browser while the file is open
+under the name of a link to its folder, as Windows leaves it: unsaved changes, two
+buffers of one file, a rename that fails.
+
+`old_lib_spec.lua` covers a lib.nvim that lacks a module two functions need: `setup()`
+goes through, `smart.frecency` is off and says so once, a rename in the browser is
+refused with the reason, also when only `lib.nvim.fs.moved_buffers` is missing.
 
 `browse_tree_order_spec.lua` has a file of its own too: it lists
 real folders through the directory browser and through the own tree of

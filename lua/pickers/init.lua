@@ -33,6 +33,23 @@ local M = {}
 
 M.plugin_spec = require("pickers.plugin_spec").plugin_spec
 
+---The open list of the native engine: the one the cursor is in, else the one it was in last. nil with another
+---engine (their lists are the engine's own) and when none is open.
+---@return Pickers.Native.View|nil
+function M.current()
+  -- no list can be open before the engine was loaded
+  local view = package.loaded["pickers.native.view"]
+  if type(view) ~= "table" then return nil end
+  return view.current() or view.last()
+end
+
+---Put the cursor back into the prompt of that list, from any window.
+---@return boolean ok  false: no list of the native engine is open.
+function M.focus()
+  local view = M.current()
+  return view ~= nil and view.focus()
+end
+
 ---Configure and activate pickers.nvim.
 ---
 --- This sets vim.g.pickers_nvim_setup_called so that plugin/pickers.lua
@@ -54,7 +71,9 @@ function M.setup(opts)
   require("pickers.pick_provider").register()
 
   if cfg.smart.frecency and cfg.smart.frecency.enabled then
-    require("pickers.smart.frecency").patch(cfg)
+    local frecency =
+      require("pickers.needs_lib").load_or_say("pickers.smart.frecency", "smart.frecency")
+    if frecency then frecency.patch(cfg) end
   end
 
   -- One-time (persisted across restarts) popup on the first setup() after

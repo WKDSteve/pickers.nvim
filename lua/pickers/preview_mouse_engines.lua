@@ -1,5 +1,5 @@
 ---@module 'pickers.preview_mouse_engines'
----@brief The telescope and fzf-lua side of `pickers.preview_mouse`.
+---@brief The telescope, fzf-lua and native side of `pickers.preview_mouse`.
 ---@description
 --- `pickers.preview_mouse` speaks to a picker in the shape of a snacks picker: `close()`,
 --- `current()`, `items()` (optional), `preview.item`, `preview.win.win`, `list.win.win` with
@@ -16,6 +16,9 @@
 --- * fzf-lua: the result list is fzf itself in a terminal, no rows to bind. Only the preview of
 ---   the builtin previewer is a window: after a click into it, the double click and the right
 ---   click work there. A shell previewer (a terminal too) is not covered.
+--- * native: this plugin's own list. The focus stays in the prompt, where the right click is bound; the
+---   click, the double click and the wheel on a row are the view's own (`pickers.native.view`). After a
+---   click into the preview the double click and the right click work there.
 
 local M = {}
 
@@ -41,7 +44,9 @@ M.telescope = {}
 function M.telescope.item(entry)
   if type(entry) ~= "table" then return nil end
   local file = absolute(entry.path or entry.filename, entry.cwd)
-  local text = entry.ordinal
+  local row = entry.value
+  -- a row matched against another text than the shown one (`Pickers.Item.ordinal`)
+  local text = type(row) == "table" and row.ordinal and row.text or entry.ordinal
   if type(text) ~= "string" then text = tostring(entry.value or "") end
   local item = { text = text, file = file }
   if type(entry.lnum) == "number" then
@@ -255,7 +260,109 @@ function M.fzf_lua.find(win)
   if obj.fzf_winid == win then return M.fzf_lua.handle(obj), "input" end
 end
 
+-- ── native ───────────────────────────────────────────────────────────────
+
+M.native = {}
+
+---The native list owning `win`, without loading the engine: no list of it can be open before.
+---@param win integer
+---@return table|nil view
+---@return "preview"|"list"|"input"|nil part
+local function native_view(win)
+  local mod = package.loaded["pickers.native.view"]
+  if type(mod) ~= "table" or type(mod.of) ~= "function" then return nil end
+  local view = mod.of(win)
+  if not view or view.is_closed() then return nil end
+  local wins = view.windows()
+  local part = (wins.preview == win and "preview")
+    or (wins.list == win and "list")
+    or (wins.prompt == win and "input")
+    or nil
+  return view, part
+end
+
+---@param win integer
+---@return "preview"|"list"|"input"|nil
+function M.native.classify(win)
+  local _, part = native_view(win)
+  return part
+end
+
+---A row of a native list as a picker item `{ file, pos, text }`.
+---@param view table
+---@param row any
+---@return table|nil
+function M.native.item(view, row)
+  if row == nil then return nil end
+  local item = { text = view.text(row) }
+  if type(row) == "table" then
+    item.file = absolute(row.file)
+    if type(row.line) == "number" then
+      item.pos = { row.line, math.max((tonumber(row.col) or 1) - 1, 0) }
+    end
+  end
+  return item
+end
+
+---@param view table  # Pickers.Native.View
+---@return table handle
+function M.native.handle(view)
+  local wins = view.windows()
+  local h = {
+    engine = "native",
+    closed = false,
+    main = view.origin(),
+    input = { win = { win = wins.prompt } },
+    preview = { win = { win = wins.preview } },
+    list = {
+      win = { win = wins.list },
+      -- the rows of the list window are its lines; a pointer below the last row is on none (the line the
+      -- caller read names the last one there)
+      row2idx = function()
+        return view.pointed()
+      end,
+      view = function(_, line)
+        view.select_line(line)
+      end,
+    },
+  }
+  function h:current()
+    return M.native.item(view, (view.current()))
+  end
+  function h:items()
+    local out = {}
+    for _, row in ipairs(view.rows()) do
+      out[#out + 1] = M.native.item(view, row)
+    end
+    return out
+  end
+  function h:close()
+    self.closed = true
+    view.close()
+  end
+  -- the list stays open under the menu; afterwards the prompt has the focus again
+  function h:after_menu()
+    local w = wins.prompt
+    if not view.is_closed() and vim.api.nvim_win_is_valid(w) then
+      local at = vim.api.nvim_get_current_win()
+      if at == wins.list or at == wins.preview or at == self.main then
+        pcall(vim.api.nvim_set_current_win, w)
+      end
+    end
+  end
+  h.preview.item = h:current()
+  return h
+end
+
+---@param win integer
+---@return table|nil handle
+---@return "preview"|"list"|"input"|nil part
+function M.native.find(win)
+  local view, part = native_view(win)
+  if view and part then return M.native.handle(view), part end
+end
+
 ---The adapters in the order they are asked.
-M.list = { M.telescope, M.fzf_lua }
+M.list = { M.telescope, M.fzf_lua, M.native }
 
 return M

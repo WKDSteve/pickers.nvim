@@ -52,13 +52,23 @@ local function started(os_name, fn)
   return seen
 end
 
+---What was started, the program by its name: lib.nvim names one of Windows with its folder where it finds it.
+---@param argv string[]
+---@return string[]
+local function by_name(argv)
+  local out = vim.deepcopy(argv)
+  out[1] = out[1]:match("[^/\\]+$"):lower()
+  return out
+end
+
 describe("pickers.system_open", function()
   it("hands an address over unchanged", function()
     for _, os_name in ipairs({ "windows", "wsl" }) do
       local seen = started(os_name, function()
         require("pickers.sources.github").open({ url = URL })
       end)
-      assert.same({ { "rundll32.exe", "url.dll,FileProtocolHandler", URL } }, seen, os_name)
+      assert.equals(1, #seen, os_name)
+      assert.same({ "rundll32.exe", "url.dll,FileProtocolHandler", URL }, by_name(seen[1]), os_name)
     end
   end)
 
@@ -80,7 +90,8 @@ describe("pickers.system_open", function()
     end)
     vim.fn.delete(dir, "rf")
     assert.equals(1, #seen)
-    assert.is_true(seen[1][1] == "explorer.exe" or seen[1][1] == "rundll32.exe")
+    local program = by_name(seen[1])[1]
+    assert.is_true(program == "explorer.exe" or program == "rundll32.exe")
     assert.equals((file:gsub("/", "\\")), seen[1][#seen[1]])
   end)
 

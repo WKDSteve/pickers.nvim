@@ -12,8 +12,10 @@
 ---     the same key. Marks are gone after that, and `marked_keys` cannot preselect.
 ---   * A producer (`items = function(emit)`) is collected first; the list opens
 ---     on `emit(batch, true)` (or `handle.done()`).
----   * Highlights of `format` chunks are not drawn; the joined text is shown and
----     matched.
+---   * Highlights of `format` chunks are not drawn; the joined text is shown.
+---     `text`, when given, is what the typed words are matched against. fzf
+---     matches the shown text only, so on fzf-lua `text` counts without a
+---     `format`, not beside one.
 ---   * A list with a key that is not a chord (a plain letter) is left to the
 ---     fallback, which serves it.
 ---   * `builtin` with `on_confirm` is served for `git_branches` only, without it
@@ -152,6 +154,7 @@ local function smart(opts)
   mod.smart(call)
 end
 
+---The text a row shows: `format`, else `text`, else the item itself.
 ---@param item any
 ---@param opts Lib.Pick.ListOpts
 ---@return string
@@ -169,6 +172,19 @@ local function display_of(item, opts)
   end
   if opts.text then return flat(opts.text(item)) end
   return flat(item)
+end
+
+---A row for `pick_item`. With both `format` and `text` the first is shown and the second is matched.
+---@param item any
+---@param opts Lib.Pick.ListOpts
+---@return Pickers.Item
+local function row_of(item, opts)
+  local row = { text = display_of(item, opts), value = item }
+  if opts.format and opts.text then
+    local ordinal = flat(opts.text(item))
+    if ordinal ~= row.text then row.ordinal = ordinal end
+  end
+  return row
 end
 
 ---The preview of a row for the engine: the description `opts.preview` returns, or the
@@ -205,6 +221,8 @@ local function list(opts)
   end
   table.sort(names)
   local mod = engine()
+  -- an engine with a list of its own redraws it in place (native)
+  if type(mod.list) == "function" then return mod.list(opts) end
 
   local items = type(opts.items) == "table" and vim.list_slice(opts.items) or {}
   local title, query, cursor_key = opts.title, opts.query, opts.cursor_key
@@ -292,7 +310,7 @@ local function list(opts)
     local mine = generation
     local rows, cursor = {}, nil
     for i, item in ipairs(items) do
-      rows[i] = { text = display_of(item, opts), value = item }
+      rows[i] = row_of(item, opts)
       if cursor == nil and cursor_key ~= nil and key_of(item) == cursor_key then cursor = i end
     end
     local keys = {}
@@ -449,7 +467,10 @@ local BRANCH_HOOKS = {
           end,
         })
         actions.select_default:replace(function()
-          local entry = state.get_selected_entry()
+          -- the picker's own selection: get_selected_entry() is one global for all pickers and still names the
+          -- entry of the last one until this list is there
+          local picker = state.get_current_picker(prompt_bufnr)
+          local entry = picker and picker:get_selection()
           if not (entry and entry.value) then return end
           outcome.take()
           actions.close(prompt_bufnr)

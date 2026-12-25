@@ -22,21 +22,39 @@ function M.register(coll)
 
   -- Skip if the compat command already exists (e.g. a hardcoded usrcmds alias)
   if vim.fn.exists(":" .. files_cmd) ~= 2 then
-    util.usercmd(files_cmd, function(_)
-      require("pickers.command").handle({ fargs = { name, "files" } })
-    end, "[pickers coll] :" .. files_cmd .. " → :Pickers " .. name .. " files", "?")
+    util.usercmd(
+      files_cmd,
+      function(_)
+        require("pickers.command").handle({ fargs = { name, "files" } })
+      end,
+      "[pickers coll] :" .. files_cmd .. " → :Pickers " .. name .. " files",
+      "?",
+      util.complete_none
+    )
   end
 
   if vim.fn.exists(":" .. grep_cmd) ~= 2 then
-    util.usercmd(grep_cmd, function(_)
-      require("pickers.command").handle({ fargs = { name, "grep" } })
-    end, "[pickers coll] :" .. grep_cmd .. " → :Pickers " .. name .. " grep", "?")
+    util.usercmd(
+      grep_cmd,
+      function(_)
+        require("pickers.command").handle({ fargs = { name, "grep" } })
+      end,
+      "[pickers coll] :" .. grep_cmd .. " → :Pickers " .. name .. " grep",
+      "?",
+      util.complete_none
+    )
   end
 
   if vim.fn.exists(":" .. smart_cmd) ~= 2 then
-    util.usercmd(smart_cmd, function(_)
-      require("pickers.command").handle({ fargs = { name, "smart" } })
-    end, "[pickers coll] :" .. smart_cmd .. " → :Pickers " .. name .. " smart", "?")
+    util.usercmd(
+      smart_cmd,
+      function(_)
+        require("pickers.command").handle({ fargs = { name, "smart" } })
+      end,
+      "[pickers coll] :" .. smart_cmd .. " → :Pickers " .. name .. " smart",
+      "?",
+      util.complete_none
+    )
   end
 
   local filegrep_cmd = pascal .. "FileGrep"

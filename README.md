@@ -84,6 +84,7 @@ question each page answers.
 - [Collections](docs/collections.md) — user-defined named scopes: what a collection is, and how to define one.
 - [Workflow](docs/WORKFLOW.md) — how scopes, collections and engines combine into a way of working, and the traps table worth reading before you hit one.
 - [Changelog](docs/CHANGELOG.md) — what changed, in the order it happened.
+- [Glossary](docs/GLOSSARY.md) — the words this plugin uses, with references.
 - [Contributing](docs/CONTRIBUTING.md) — ground rules, project layout, and how to add a scope, an action or an engine.
 - [Feedback](https://github.com/WKDSteve/pickers.nvim/issues) — bugs, feature requests and usage questions; broader discussion in [Discussions](https://github.com/WKDSteve/pickers.nvim/discussions).
 

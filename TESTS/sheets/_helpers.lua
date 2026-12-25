@@ -135,22 +135,45 @@ function _G.mouse_project()
   vim.cmd.cd(_G.proj)
 end
 
----The mouse project as a git repository with one commit of a known author ("Sheet Author", subject "add the
----files"), plus `gamma.txt`, which is not checked in. Sets `_G.proj` and `_G.sha` (the full sha of the commit).
----git runs without the global and system profile (an empty GIT_CONFIG_GLOBAL), the identity is passed with `-c`:
----nothing of the developer's or the runner's git setup reaches the throwaway repository.
-function _G.blame_project()
-  _G.mouse_project()
+-- what points git at another repository or configuration: a run from a git hook has `$GIT_DIR`, and a fixture's
+-- commit would go to the real repository
+local GIT_POINTERS = {
+  GIT_DIR = true,
+  GIT_WORK_TREE = true,
+  GIT_INDEX_FILE = true,
+  GIT_COMMON_DIR = true,
+  GIT_OBJECT_DIRECTORY = true,
+  GIT_NAMESPACE = true,
+  GIT_CONFIG = true,
+  GIT_CONFIG_COUNT = true,
+  GIT_CONFIG_PARAMETERS = true,
+}
+
+---git in `_G.proj` without the global and system configuration of the machine (signing key, global hooks) and without
+---git's pointers: an empty GIT_CONFIG_GLOBAL, the identity is passed with `-c`. A failure raises.
+---@param ... string
+---@return string stdout
+function _G.fixture_git(...)
   local empty = vim.fs.normalize(vim.fn.tempname())
   vim.fn.writefile({}, empty)
-  local env = { GIT_CONFIG_GLOBAL = empty, GIT_CONFIG_NOSYSTEM = "1" }
-  local function git(...)
-    local args =
-      { "git", "-c", "user.name=Sheet Author", "-c", "user.email=sheet@example.invalid", ... }
-    local r = vim.system(args, { cwd = _G.proj, text = true, env = env }):wait()
-    if r.code ~= 0 then error(("%s: %s"):format(table.concat(args, " "), r.stderr or ""), 0) end
-    return vim.trim(r.stdout or "")
+  local env = {}
+  for name, value in pairs(vim.fn.environ()) do
+    if not GIT_POINTERS[name:upper()] then env[name] = value end
   end
+  env.GIT_CONFIG_GLOBAL, env.GIT_CONFIG_NOSYSTEM = empty, "1"
+  local args =
+    { "git", "-c", "user.name=Sheet Author", "-c", "user.email=sheet@example.invalid", ... }
+  local r = vim.system(args, { cwd = _G.proj, text = true, env = env, clear_env = true }):wait()
+  if r.code ~= 0 then error(("%s: %s"):format(table.concat(args, " "), r.stderr or ""), 0) end
+  return vim.trim(r.stdout or "")
+end
+
+---The mouse project as a git repository with one commit of a known author ("Sheet Author", subject "add the
+---files"), plus `gamma.txt`, which is not checked in. Sets `_G.proj` and `_G.sha` (the full sha of the commit).
+---git runs through `_G.fixture_git`: nothing of the developer's or the runner's git setup reaches the repository.
+function _G.blame_project()
+  _G.mouse_project()
+  local git = _G.fixture_git
   git("init", "-q")
   git("add", "beta.txt", "src/alpha.lua")
   git("commit", "-q", "-m", "add the files")
@@ -211,7 +234,7 @@ local function names(sel)
   )
 end
 
----Open `pickers.items` on the engine `name` ("telescope", "fzf", "snacks"): three rows, marks on, a preview
+---Open `pickers.items` on the engine `name` ("telescope", "fzf", "snacks", "native"): three rows, marks on, a preview
 ---worked out per row, the key <M-s> that says which rows it got and what was typed and opens the list again,
 ---and <CR> that says which rows it got. `_G.opened` counts how often the list was opened.
 ---@param name string
@@ -221,6 +244,64 @@ function _G.provider_setup(name)
   if name == "snacks" then require("snacks").setup({ picker = { enabled = true } }) end
   require("pickers.config").apply({ engine = name, deps_popup = false })
   assert(require("pickers.pick_provider").register(), "lib.nvim.pick is not there")
+end
+
+---A list whose rows show one text and are matched against another (`format` and `text`). `_G.chosen` is what
+---`on_select` got: the shown texts of the rows, in their order.
+---@param cursor_key? string  the row the cursor opens on, by its shown text
+function _G.two_texts(cursor_key)
+  _G.chosen = nil
+  local rows = {
+    { shown = "ring", words = "rundes gruen" },
+    { shown = "gruen shown only", words = "other" },
+    { shown = "square", words = "eckiges gruen" },
+    { shown = "alpha beta", words = "alpha beta gamma" },
+  }
+  require("lib.nvim.pick").list({
+    title = "Two texts",
+    items = rows,
+    cursor_key = cursor_key,
+    key = function(row)
+      return row.shown
+    end,
+    format = function(row)
+      return { { row.shown } }
+    end,
+    text = function(row)
+      return row.words
+    end,
+    on_select = function(_, sel)
+      local got = {}
+      for i, row in ipairs(sel.items) do
+        -- the very table that was handed over, not a copy of it
+        got[i] = vim.tbl_contains(rows, function(own)
+          return own == row
+        end, { predicate = true }) and row.shown or "a copy"
+      end
+      _G.chosen = table.concat(got, ", ")
+    end,
+  })
+end
+
+---What the list marks as matched, joined, from the extmarks of all windows ("" when nothing is). Telescope may draw
+---a row twice and mark it twice: a place counts once.
+---@return string
+function _G.match_marks()
+  local groups = { TelescopeMatching = true, SnacksPickerMatch = true, PickersNativeMatch = true }
+  local out = {}
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local buf, seen = vim.api.nvim_win_get_buf(win), {}
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+      local row, col, d = mark[2], mark[3], mark[4]
+      local place = ("%d:%d:%s"):format(row, col, d.end_col)
+      if groups[d.hl_group] and d.end_col and not seen[place] then
+        seen[place] = true
+        local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
+        out[#out + 1] = line:sub(col + 1, d.end_col)
+      end
+    end
+  end
+  return table.concat(out)
 end
 
 function _G.open_list(name)

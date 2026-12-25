@@ -98,8 +98,16 @@ function M.register(km)
     },
   }
 
+  -- Not a route either: it goes back into a list of the native engine that lost the focus.
+  actions.focus_list = {
+    rhs = function()
+      require("pickers").focus()
+    end,
+    desc = "Back into the open list (native engine)",
+  }
+
   ---@type string[]
-  local order = { "dir_pick" }
+  local order = { "dir_pick", "focus_list" }
 
   for _, r in ipairs(ROUTES) do
     -- `explorer` goes through the builtins runner rather than the command

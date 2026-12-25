@@ -14,7 +14,40 @@ replaces. `require("pickers.config").issues()` lists what was dropped.
 ```lua
 require("pickers").setup({
   -- "auto" detects telescope first, then fzf-lua, then snacks.nvim
-  engine = "auto",                      -- "auto" | "telescope" | "fzf" | "snacks"
+  engine = "auto",                      -- "auto" | "telescope" | "fzf" | "snacks" | "native"
+
+  -- engine = "native": this plugin's own list (see FEATURES/ENGINES.md). It
+  -- answers lists of items; files, grep, smart, directories and the builtins
+  -- go to `fallback`.
+  native = {
+    width = 0.8,           -- share of the editor (0..1), or columns
+    height = 0.6,          -- share of the editor (0..1), or lines
+    prompt = "top",        -- "top" | "bottom"
+    limit = 300,           -- rows kept in order
+    budget_ms = 6,         -- a slice of filtering before keys get their turn
+    sync_ms = 300,         -- <CR> waits this long for a list still being filtered
+    scheme = "default",    -- scoring, as fzf's --scheme: "default" | "path"
+    fallback = "auto",     -- "auto" | "telescope" | "fzf" | "snacks"
+    keys = {               -- action -> keys, in the prompt
+      down = { "<C-n>", "<Down>" }, up = { "<C-p>", "<Up>" },
+      page_down = { "<C-f>" }, page_up = { "<C-b>" },
+      mark = { "<Tab>" }, mark_up = { "<S-Tab>" },
+      confirm = { "<CR>" }, close = { "<Esc>" },
+      history_back = { "<C-Up>" }, history_forward = { "<C-Down>" }, -- with history.enabled
+      layout = { "<M-p>" },                                           -- the next of `layouts`
+    },
+    counter = true,        -- "12/340" in the frame of the prompt
+    layout = "default",    -- "default" (preview beside the rows) | "vertical" (above them) | "select" (none)
+    layouts = { "default", "vertical", "select" }, -- what the layout key steps through
+    select = { width = 0.5, height = 0.4 },        -- the size of the "select" layout
+    preview = {            -- of a list whose rows have one; scrolls with keys.preview_scroll_*
+      width = 0.5,         -- share of the list's width
+      height = 0.5,        -- share of the list's height, in the "vertical" layout
+      max_bytes = 1048576, -- of a file, the first megabyte is read
+      max_line_len = 2000, -- of a line, this many bytes are shown
+      debounce_ms = 40,    -- the first preview at once, a following one after this long without a new row
+    },
+  },
 
   -- One-time "which CLI tools does this plugin want, and why" popup on the
   -- first setup() after install, built from docs/install.json by lib.nvim's
@@ -82,6 +115,7 @@ require("pickers").setup({
     config_grep  = "<leader>gc",   -- Grep in nvim config
     cwd_grep     = "<leader>li",   -- Live grep in CWD
     cwd_files    = nil,            -- Find files in CWD (disabled by default)
+    cwd_filegrep = nil,            -- CWD files, filtered by `grep=<pattern>` (disabled by default)
     repos_files  = nil,            -- Pick a repo, then find files (disabled by default)
     repos_grep   = nil,            -- Pick a repo, then live grep  (disabled by default)
     system_files = nil,            -- Systemwide fd search, prompts for query (disabled by default)
@@ -90,6 +124,7 @@ require("pickers").setup({
     folder_smart = nil,            -- Smart (grep + find) in picked folder  (disabled by default)
     cwd_find_all = nil,            -- "Find all" escape hatch: forces hidden+no_ignore+follow
                                     -- for one search in CWD (disabled by default)
+    focus_list   = nil,            -- Back into an open list of the native engine (disabled by default)
   },
 
   -- Declarative mappings: a second, more flexible keymap surface alongside
@@ -141,8 +176,8 @@ require("pickers").setup({
 
   -- Unified in-picker keys: preview scroll + history navigation (patched
   -- globally into telescope/fzf-lua/snacks), plus the create_file/
-  -- open_background entry actions (merged manually into your own engine
-  -- setup() -- see lua/pickers/entry_actions/README.md). See docs/keymaps.md.
+  -- open_background and other entry actions, patched in too (your own
+  -- bindings win; see lua/pickers/entry_actions/README.md). See docs/keymaps.md.
   keys = {
     enable = true,
     preview_scroll_down  = "<PageDown>",
@@ -312,10 +347,10 @@ Tuning guide:
   own merits. Set it to `0` to disable that boost.
 - **`limit`** caps the merged list after ranking; lower it on huge trees if the
   picker feels heavy.
-- **`timeout`** bounds each per-keystroke `rg` call, and how long a keystroke
+- **`timeout`** bounds each per-keystroke `rg` call, and how long a search
   waits for the file listing of a root to arrive (it is listed once per picker,
-  see `FEATURES/ACTIONS.md`). The engines debounce input, and the call is
-  synchronous, so keep this modest.
+  see `FEATURES/ACTIONS.md`). The editor does not wait for either: the search
+  runs beside it, and a newer keystroke cancels it.
 
 Requirements: `fd` (or `fdfind`) and `rg` on `PATH`. The files half honours
 `find` (hidden/no_ignore/follow/exclude); the grep half always searches

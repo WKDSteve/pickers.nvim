@@ -20,8 +20,131 @@ fields a worked-in list needs (`query`, `multi`, `keys`, `preview`); they are
 what [`pickers.items`](ITEMS.md) is built on.
 
 - **Module:** [`engines/init.lua`](../../lua/pickers/engines/init.lua),
-  adapters in `engines/{telescope,fzf,snacks}.lua`
-- **Config:** `engine` (`"auto"` | `"telescope"` | `"fzf"` | `"snacks"`)
+  adapters in `engines/{telescope,fzf,snacks,native}.lua`
+- **Config:** `engine` (`"auto"` | `"telescope"` | `"fzf"` | `"snacks"` | `"native"`)
+
+## The native engine (own list, off by default)
+
+`engine = "native"` is a fourth backend with no picker library behind it: the
+prompt and the list are this plugin's own windows, and matching is
+`lib.nvim.pick.core` — fzf's extended search syntax (`'exact`, `^prefix`,
+`suffix$`, `!not`, `a | b`), smart case, the same ranking as fzf. `"auto"` never
+picks it; it has to be named.
+
+What it answers itself, for now:
+
+- **lists of items** (`pick_item`: everything built on [`pickers.items`](ITEMS.md),
+  `vim.ui.select` through the provider, a caller's own rows), with the initial
+  `query`, `multi` marks, the `keys` of the call and `cursor`;
+- **the list of `lib.nvim.pick`** ([PICK_PROVIDER.md](PICK_PROVIDER.md)), redrawn
+  in place: `set_items` keeps the cursor and the marks by `key`, `append` adds
+  rows to the open list, the rows of a producer show as they come, and the
+  highlights of `format` chunks are drawn.
+
+Files, grep, smart, the directory picker and the builtins are not its own yet.
+They go to the engine `native.fallback` names (`"auto"`: the first of telescope,
+fzf-lua and snacks that is installed), and `:checkhealth pickers` says which one
+that is.
+
+A list whose rows have something to show gets a preview window beside it: the
+`file` of an item (with its `line` in view and marked), the switchable
+`previews` of [`pickers.preview_modes`](ITEMS.md) (`<M-c>`, or the call's
+`preview_toggle_key`; the title lists the modes), or what a `preview` function
+answers per item. It is one buffer that is refilled, never the file itself as a
+buffer: no swap file, no filetype autocommands, no language server for a file
+that was only looked at. A file is read off the main loop, its first megabyte
+at most (`native.preview.max_bytes`), each line cut to 2000 bytes
+(`max_line_len`); a binary file is not shown as text. The first preview comes
+at once, a following one when no further row came for 40 ms (`debounce_ms`), so
+holding a key down reads the row the cursor stops on, not every row it passes.
+Only a regular file is opened: a named pipe or a device is named, not read. A picture or the
+first page of a PDF is drawn by images.nvim where
+[the images integration](IMAGES.md) is available.
+
+A list of any length stays typeable: it is filtered in slices of
+`native.budget_ms`, only the rows of one screen are formatted and drawn, and
+only `native.limit` rows are kept in order (further down the list is ordered as
+it is scrolled to). `<CR>` waits up to `native.sync_ms` for a list that is still
+being filtered, so the row it takes is the best one for what is typed.
+
+| Key (in the prompt) | Does | `native.keys` |
+|---|---|---|
+| `<C-n>` / `<Down>`, `<C-p>` / `<Up>` | next / previous row, wrapping around | `down`, `up` |
+| `<C-f>`, `<C-b>` | a screen down / up | `page_down`, `page_up` |
+| `<PageDown>`, `<PageUp>` | scroll the preview (a list without one moves by a screen) | `keys.preview_scroll_down`, `keys.preview_scroll_up` |
+| `<M-c>` | next preview mode (lists with `previews`) | `preview_toggle_key` of the call |
+| `<Tab>`, `<S-Tab>` | mark the row and move down / up (lists with marks) | `mark`, `mark_up` |
+| `<CR>` | choose: the marked rows, else the row under the cursor | `confirm` |
+| `<Esc>` | close | `close` |
+
+The entry actions and the cheatsheet of [KEYS](KEYS.md) work in these lists
+under the same `keys.*` of the configuration: open in a split, a vertical split
+or a tab, add to the buffer list, create a file, the path copies, Markdown
+links, the system application, the file manager, the file tree, OCR, and
+`<C-/>` for the cheatsheet of the very list that is open (its own keys, the
+caller's keys, the actions, the mouse). They come from one table
+([`native/actions.lua`](../../lua/pickers/native/actions.lua)); nothing is
+patched into an engine's configuration. An action acts on the marked rows, else
+on the row under the cursor; a row without a file has nothing to open or copy.
+Only a key press is bound (`<C-y>`), not a chord (`[a`): the prompt would type
+it. A key of the call wins over the table, and so does a key of `native.keys`.
+The query history, the preview toggle and the tab groups have nothing behind
+them in this list yet.
+
+With the mouse, a click puts the cursor on a row, a double click
+(`keys.mouse_confirm`) chooses it, the wheel moves through the list or scrolls
+the preview, and a right click on a row or in the preview opens
+[the menu every engine has](UI.md#mouse-in-the-preview-and-the-result-list).
+`preview_mouse = false` switches all of it off.
+
+A list has three layouts: `default` (the preview beside the rows), `vertical`
+(the preview above them) and `select` (no preview, the smaller window of
+`native.select`). `native.layout` is how lists open, and `<M-p>`
+(`native.keys.layout`) goes to the next of `native.layouts` while the list is
+open; what is typed, the cursor and the marks stay. A list without a preview has
+two of them. The frame of the prompt shows how many rows match, of how many
+(`12/340`, with `…` while the list is still being filtered; `native.counter =
+false` switches it off).
+
+With `history.enabled`, what was typed is kept per list (by its title, in
+`native-<title>.txt` under `history.dir`, `history.limit` queries) when a row
+was chosen or acted on, not when the list was dismissed. `<C-Up>` and `<C-Down>`
+(`native.keys.history_back`/`history_forward`) step through it; past the newest
+the prompt has what you had typed. `keys.history_back`/`history_forward`
+(`<C-p>`/`<C-n>`) are not used here: they move the cursor in this list.
+
+The windows have the filetypes `pickers_input`, `pickers_list` and
+`pickers_preview`, stay open
+when the focus leaves them, follow the size of the editor, and several lists
+can be open at once. `require("pickers.engines.native").current()` is the list the
+cursor is in. `require("pickers").current()` is that list, else the open one
+the cursor was in last, and `require("pickers").focus()` puts the cursor back
+into its prompt from any window (false when no list is open). No key is bound
+to it; `keymaps.focus_list = "<leader>sp"` binds one. The menu of the row (a
+right click) opens without the mouse with `native.keys.menu`, which has no
+default key either. The cheatsheet of a list names both, bound or not.
+Rows that arrive while the cursor is elsewhere do not take the focus back, and
+a source that answers after the list was closed changes nothing. The highlight
+groups are `PickersNativeMatch` (the matched
+characters, linked to `Special`) and `PickersNativeMark` (linked to
+`DiagnosticOk`).
+
+- **Module:** [`engines/native.lua`](../../lua/pickers/engines/native.lua),
+  [`native/view.lua`](../../lua/pickers/native/view.lua),
+  [`native/preview.lua`](../../lua/pickers/native/preview.lua),
+  [`native/actions.lua`](../../lua/pickers/native/actions.lua),
+  [`native/history.lua`](../../lua/pickers/native/history.lua)
+- **Config:** `native` (`width`, `height`, `prompt`, `limit`, `budget_ms`,
+  `sync_ms`, `scheme`, `fallback`, `keys`, `preview`, `counter`, `layout`,
+  `layouts`, `select`), `history`
+- **Needs:** a lib.nvim with `lib.nvim.pick.core`; without it the engine counts
+  as not installed
+- **Specs:** `TESTS/native_engine_spec.lua`, `TESTS/native_preview_spec.lua`,
+  `TESTS/native_actions_spec.lua`, `TESTS/native_layout_spec.lua`; with a UI
+  attached: `TESTS/sheets/pickers-items-native.sheet.lua` and
+  `TESTS/sheets/pickers-focus-native.sheet.lua` (the list survives a change
+  of window), `TESTS/sheets/pickers-windows-native.sheet.lua` (two lists at
+  once, a smaller editor)
 
 ## Guaranteed versions
 

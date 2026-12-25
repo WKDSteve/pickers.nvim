@@ -34,6 +34,14 @@ function M.usercmd(name, fn, desc, nargs, complete)
   lib_usercmd.create(name, fn, opts)
 end
 
+---Completion for the compat commands that take no real argument: they accept
+---an optional argument for backwards compatibility and ignore it, so there is
+---nothing to offer.
+---@return string[]
+function M.complete_none()
+  return {}
+end
+
 ---Convert snake_case name to PascalCase for compat command names.
 ---  "notes"     → "Notes"
 ---  "notes_lua" → "NotesLua"

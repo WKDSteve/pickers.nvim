@@ -137,6 +137,23 @@ function M.check()
     note("snacks.nvim (picker) not found")
   end
 
+  if require("pickers.config").get().engine == "native" then
+    local native = require("pickers.engines.native")
+    if native.available() then
+      local _, fallback = native.fallback()
+      vim.health.ok(
+        "engine = native: lists of items are this plugin's own; files, grep, smart, directories and the "
+          .. "builtins are answered by "
+          .. (fallback or "no engine (none is installed)")
+      )
+    else
+      vim.health.warn(
+        "engine = native, but lib.nvim has no lib.nvim.pick.core: the engine is skipped",
+        { "Update lib.nvim" }
+      )
+    end
+  end
+
   if not has_telescope and not has_fzf and not has_snacks then
     vim.health.error(
       "No picker engine found",

@@ -74,7 +74,7 @@ Minimal (lazy.nvim): >lua
 
 A fuller spec -- the complete key list is |pickers-config|: >lua
   require("pickers").setup({
-    engine = "auto",  -- "auto" | "telescope" | "fzf" | "snacks"
+    engine = "auto",  -- "auto" | "telescope" | "fzf" | "snacks" | "native"
     -- repos_dir already defaults to $REPOS_DIR (via lib.nvim) when set, used
     -- by the "repos" scope -- omitted here, set it only to override
     collections = {
@@ -171,6 +171,14 @@ toggle keymaps/usercmds.
            filter by content ("akronyms grep=NWBC"; several grep= AND together)
   nav      (dir only) alias name, integer depth, or path=<dir>
 
+Further subcommands: >
+  :Pickers builtin [name]     " native picker (git, LSP, help, …) by name;
+                              " without one, a choice of them
+  :Pickers tabs [group]       " a tab group (tabs.groups, default "default")
+  :Pickers browse [dir]       " browse a directory, with new/rename/delete
+<
+See docs/builtins.md, docs/FEATURES/TABS.md and docs/FEATURES/BROWSE.md.
+
 A trailing "all" after "files" or "filegrep" is the "find all" escape hatch: forces
 hidden+no_ignore+follow for this one search only, regardless of configured
 find.* defaults.  Works for every built-in scope and collection, not `dir`.
@@ -252,6 +260,7 @@ collection automatically becomes:
   • A `:Pickers <name>` scope (tab-completed alongside built-ins)
   • Compat commands  `:{PascalName}Files` / `:{PascalName}Grep` /
     `:{PascalName}Smart` / `:{PascalName}FileGrep [query]`
+    (the first three take no argument; one that is typed is ignored)
   • Optional keymaps (if `keys.files` / `keys.grep` / `keys.smart` /
     `keys.filegrep` are set)
 
@@ -309,6 +318,7 @@ automatically:
   :NotesLuaFiles    →  :Pickers notes_lua files
   :NotesLuaGrep     →  :Pickers notes_lua grep
   :NotesLuaSmart    →  :Pickers notes_lua smart
+  :NotesLuaFileGrep →  :Pickers notes_lua filegrep
 
 The name is converted to PascalCase: underscores are removed and the
 following letter is uppercased.
@@ -331,6 +341,7 @@ keymaps from the original individual modules exactly:
 The following are opt-in (nil, disabled by default):
 
   cwd_files     :Pickers cwd files    (find files in CWD)
+  cwd_filegrep  :Pickers cwd filegrep (files, filtered by grep=<pattern>)
   repos_files   :Pickers repos files  (pick a repo, then find files)
   repos_grep    :Pickers repos grep   (pick a repo, then live grep)
   system_files  :Pickers system files (systemwide fd search, prompts)
@@ -441,13 +452,13 @@ In-picker keys (preview scroll + history + entry actions)~
   cheatsheet on every backspace instead.  Like create_file/open_background
   it runs pickers.nvim logic and is patched in by pickers.entry_actions.patch.
   fzf-lua's binding is fixed to f1, same class as its ctrl-a/ctrl-o/
-  shift-enter: >lua
+  ctrl-o: >lua
     require("pickers").setup({ keys = { cheatsheet = { "<C-/>", "<M-?>" } } })
 <
   Those two keys are also the legend, visible without pressing anything: the
   telescope results_title, the fzf-lua --header and the snacks picker title
   show "<C-/> cheatsheet, <S-CR> add to buffers" ("f1 cheatsheet,
-  shift-enter add to buffers" on fzf-lua) the moment the picker opens; each
+  ctrl-o add to buffers" on fzf-lua) the moment the picker opens; each
   half drops out when its action is unbound.  On snacks the legend is
   appended to the title, which otherwise only composes from a template plus
   the live {flags} toggle badges (follow/hidden/ignored/modified booleans,
@@ -489,7 +500,7 @@ In-picker keys (preview scroll + history + entry actions)~
   concept of a multi-keystroke chord (a single logical key, not a
   pending-key state machine), so its bindings are fixed to the same single
   physical keys the direct lhs resolve to: ctrl-y/alt-y/alt-v/alt-t/alt-e/
-  alt-j/alt-l/alt-o/alt-x, same class as its ctrl-a/ctrl-o/shift-enter/f1.
+  alt-j/alt-l/alt-o/alt-x, same class as its ctrl-a/ctrl-o/f1.
   `copy_env_rooted` folds $REPOS_DIR back into the path (reading
   pickers.config's already-resolved repos_dir) and falls back to the plain
   absolute path when unset or the entry is outside it: >lua
@@ -556,6 +567,30 @@ All keys are optional.  Unset keys retain their default values.
     "telescope"  always use telescope.nvim
     "fzf"        always use fzf-lua
     "snacks"     always use snacks.nvim (picker module)
+    "native"     this plugin's own list (a prompt and the matching rows).
+                 Never picked by "auto".  Needs lib.nvim.pick.core.  It
+                 answers lists of items; files, grep, smart, directories and
+                 the builtins go to `native.fallback`.
+
+  native (table)~
+    Options of engine = "native".  See docs/FEATURES/ENGINES.md for its keys.
+      width      (number, default 0.8)  — share of the editor (0..1) or columns
+      height     (number, default 0.6)  — share of the editor (0..1) or lines
+      prompt     (string, default "top") — "top"|"bottom"
+      limit      (integer, default 300) — rows kept in order
+      budget_ms  (integer, default 6)   — one slice of filtering
+      sync_ms    (integer, default 300) — how long <CR> waits for filtering
+      scheme     (string, default "default") — "default"|"path" scoring
+      fallback   (string, default "auto") — "auto"|"telescope"|"fzf"|"snacks"
+      keys       (table)                — down, up, page_down, page_up, mark,
+                                          mark_up, confirm, close,
+                                          history_back, history_forward, layout
+      counter    (bool, default true)   — matching rows of all rows
+      layout     (string, default "default") — "default"|"vertical"|"select"
+      layouts    (string[])             — what keys.layout steps through
+      select     (table)                — width and height (default 0.5, 0.4)
+      preview    (table)                — width, height, max_bytes,
+                                          max_line_len, debounce_ms
 
   deps_popup (bool, default true)~
     Show the one-time "which CLI tools does this plugin want, and why" popup
@@ -582,6 +617,10 @@ All keys are optional.  Unset keys retain their default values.
       hidden    (bool, default true)   — show dotfiles / hidden entries
       no_ignore (bool, default false)  — ignore .gitignore/.ignore rules
       follow    (bool, default true)   — follow symlinks
+      ignore_list (bool, default false) — also exclude lib.nvim's shared
+                                          ignore list
+      native    (bool, default true)   — apply `exclude` to the engines' own
+                                          pickers too
       exclude   (string[]|nil)         — extra globs to skip (e.g. node_modules);
                                           applied to BOTH the file listing and
                                           live grep (as rg -g '!<glob>'), and to
@@ -597,6 +636,7 @@ All keys are optional.  Unset keys retain their default values.
     config_grep  (string|nil)          — default "<leader>gc"
     cwd_grep     (string|nil)          — default "<leader>li"
     cwd_files    (string|nil)          — default nil (disabled)
+    cwd_filegrep (string|nil)          — default nil (disabled)
     repos_files  (string|nil)          — default nil (disabled)
     repos_grep   (string|nil)          — default nil (disabled)
     system_files (string|nil)          — default nil (disabled)
@@ -636,12 +676,36 @@ All keys are optional.  Unset keys retain their default values.
   images (table)~
     enabled (bool, default true) — draw image entries as pictures in the
                                     preview window, see |pickers-images|
+    pdf_text (bool, default true) — telescope: an undrawable PDF previews as
+                                    text (needs pdfport.nvim)
+
+  preview_mouse (bool, default true)~
+    Double click in the preview jumps to the line, right click opens a
+    context menu.
+
+  link_insert (table)~
+    For keys.markdown_link_insert: path ("buffer"|"cwd"|"absolute"|"env") and
+    cursor = { enable, startinsert, path_cursor }.
+
+  filetree (table)~
+    enabled (bool, default true) — filetree.nvim's find/grep on a node run
+                                    through pickers.nvim
+
+  tabs (table)~
+    groups — named lists of `:Pickers` argument strings (`:Pickers tabs`)
+
+  quickfix (table)~
+    enabled, preview, keys — the quickfix window preview and filter (zf, zF,
+    p), see docs/FEATURES/QUICKFIX.md
+
+  Further `display` switches (cycle, prompt_top, preview_wrap,
+  path_adaptive): see docs/configuration.md.
 
   keys (table)~
     Unified in-picker keys: preview scroll + history navigation (patched
-    globally into telescope/fzf-lua/snacks) plus the create_file/
-    open_background/cheatsheet entry actions (merged manually into your own
-    engine setup() — see lua/pickers/entry_actions/README.md). See |pickers-keymaps|.
+    globally into telescope/fzf-lua/snacks) plus the entry actions
+    (create_file, open_background, cheatsheet, copies, …), patched in too;
+    your own bindings win. See |pickers-keymaps|.
       enable               (bool, default true) — master switch
       preview_scroll_down  (string|string[]|false, default "<PageDown>")
       preview_scroll_up    (string|string[]|false, default "<PageUp>")
@@ -651,6 +715,8 @@ All keys are optional.  Unset keys retain their default values.
       history_forward      (string|string[]|false, default "<C-n>")
       create_file          (string|string[]|false, default "<C-a>")
       open_background      (string|string[]|false, default { "<S-CR>", "<C-o>" })
+      open_background_show (bool, default false) — also show (not focus) the
+                             entry in the window behind the picker
       preview_toggle       (string|string[]|false, default false) — opt-in,
                              telescope-only (fzf-lua/snacks ship this natively)
       split                (string|string[]|false, default "<C-s>") — open in
@@ -661,6 +727,13 @@ All keys are optional.  Unset keys retain their default values.
                              new tab
       mouse_confirm        (string|string[]|false, default "<2-LeftMouse>")
                              — double-click a result to open it
+      ocr_image            (string|string[]|false, default { "<M-u>",
+                             "<leader>io" }) — read the text of an image entry
+                             (images.nvim OCR); fixed to alt-u on fzf-lua
+      tab_next, tab_prev   (string|string[]|false, default false) — opt-in,
+                             cycle the targets of a tab group from inside a
+                             picker; telescope and snacks only (not fzf-lua,
+                             not the native list)
       cheatsheet           (string|string[]|false, default { "<C-/>",
                              "<M-?>" }) — show the in-picker keymap
                              cheatsheet; fixed to f1 on fzf-lua
@@ -705,7 +778,7 @@ All keys are optional.  Unset keys retain their default values.
                              lib.nvim.explorer (filetree.nvim); fixed to
                              alt-s on fzf-lua
     fzf-lua only binds the vertical preview scroll and the fixed ctrl-a/
-    ctrl-o/shift-enter/f1 and ctrl-y/alt-y/alt-v/alt-t/alt-e/alt-j/alt-l/
+    ctrl-o/f1 and ctrl-y/alt-y/alt-v/alt-t/alt-e/alt-j/alt-l/
     alt-o/alt-x entry actions —
     horizontal scroll, history, and remapping the entry-action keys are all
     fzf-native/fixed there.
@@ -792,7 +865,7 @@ in as you type. Selecting a grep row opens the file at the matched line;
 selecting a file row opens it at the top.
 
 All three engines drive the same core (`lua/pickers/smart/`), so the ranking is
-identical regardless of engine: snacks via a synchronous live finder (order
+identical regardless of engine: snacks via an async live finder (order
 preserved with sort_empty=false), telescope via new_dynamic + sorters.empty(),
 fzf-lua via Lua-function live mode (needs fzf >= 0.45).
 

@@ -122,6 +122,7 @@ function M.telescope_mappings(orig)
     pcall(function()
       require("telescope.actions.set").edit:enhance({
         pre = function()
+          -- telescope-selection: this is the entry telescope's own default action is about to open
           local entry = require("telescope.actions.state").get_selected_entry()
           local path = entry and not entry.bufnr and (entry.path or entry.filename)
           if path and M.is_literal(path) then entry.bufnr = vim.fn.bufadd(path) end

@@ -164,6 +164,60 @@ local function item_at_cursor(win)
   return items[row]
 end
 
+-- ── other computers ──────────────────────────────────────────────────────────
+
+local ok_lib, lib_foreign_host = pcall(require, "lib.nvim.fs.foreign_host")
+
+---@internal
+---The computer in a path, for a lib.nvim without `fs.foreign_host`. Coarser: whatever is no plain name is unclear.
+---@param path string
+---@return string|nil
+local function name_in(path)
+  path = path:gsub("\\", "/"):gsub("^/%?%?/", "//?/")
+  if path:find("^[Ff][Ii][Ll][Ee]:") then return "" end
+  local host, rest = path:match("^//+([^/]+)(.*)$")
+  if not host then return nil end
+  if host == ".." or (rest .. "/"):find("/../", 1, true) then return "" end
+  if host == "?" or host == "." then return not rest:match("^/%a:/") and "" or nil end
+  return host:lower()
+end
+
+---@internal
+---The computer a path is on: nil for this one, `""` when the text does not name it clearly.
+---@param path string|nil
+---@return string|nil
+local function host_of(path)
+  if not path or path == "" then return nil end
+  return (ok_lib and lib_foreign_host or name_in)(path)
+end
+
+---@internal
+---The buffer the user came from to the list in `win`: the window a location list belongs to, else the previous one.
+---@param win integer
+---@return integer|nil
+local function origin_buf(win)
+  local from = is_loclist(win) and vim.fn.getloclist(win, { filewinid = 1 }).filewinid or 0
+  if from == 0 then from = vim.fn.win_getid(vim.fn.winnr("#")) end
+  return vim.api.nvim_win_is_valid(from) and vim.api.nvim_win_get_buf(from) or nil
+end
+
+---@internal
+---The other computer `name` is on, when it is not one of the user's own (that of the working directory and of the
+---buffer they came from). On Windows a look at `//server/share/x` connects to that computer, and a list can hold what
+---a program printed. Elsewhere such a path is an ordinary one.
+---@param name string
+---@param win integer  the list window
+---@return string|nil host  `""`: another one, but not clearly named
+local function foreign(name, win)
+  if vim.fn.has("win32") ~= 1 then return nil end
+  local host = host_of(name)
+  if not host or host == "" then return host end
+  if host == host_of(vim.uv.cwd()) then return nil end
+  local buf = origin_buf(win)
+  if buf and host == host_of(vim.api.nvim_buf_get_name(buf)) then return nil end
+  return host
+end
+
 -- ── preview ──────────────────────────────────────────────────────────────────
 
 ---@internal
@@ -193,12 +247,14 @@ end
 ---The lines of the item's file around its line, from the loaded buffer when
 ---there is one and from disk otherwise.
 ---@param item table
+---@param win integer  the list window
 ---@param height integer
 ---@param context integer
 ---@return string[] lines
 ---@return integer first  1-based line number of `lines[1]`
 ---@return string filetype
-local function source_lines(item, height, context)
+---@return boolean|nil untouched  the file was not looked at, `lines` says why
+local function source_lines(item, win, height, context)
   local lnum = math.max(item.lnum or 1, 1)
   local first = math.max(lnum - context, 1)
   local last = first + height - 1
@@ -208,6 +264,11 @@ local function source_lines(item, height, context)
     return lines, first, vim.bo[bufnr].filetype
   end
   local name = item_name(item)
+  local host = foreign(name, win)
+  if host then
+    local shown = host ~= "" and vim.fn.strtrans(host) or "its name is not clear"
+    return { ("  on another computer (%s): no preview, <CR> opens it"):format(shown) }, 1, "", true
+  end
   if name == "" or vim.fn.filereadable(name) ~= 1 then return {}, first, "" end
   -- `readfile(name, "", last)` used to materialise every line from the
   -- start of the file through `last` into one Lua table even though only
@@ -258,7 +319,7 @@ function M.preview(win)
   end
 
   local height = math.max(c.preview.height or 12, 3)
-  local lines, first, ft = source_lines(item, height, c.preview.context or 4)
+  local lines, first, ft, untouched = source_lines(item, win, height, c.preview.context or 4)
   if #lines == 0 then
     close_preview(qfbuf)
     return false
@@ -270,7 +331,7 @@ function M.preview(win)
   vim.api.nvim_set_option_value("modifiable", false, { buf = buf })
   vim.api.nvim_buf_clear_namespace(buf, NS, 0, -1)
   local target = (item.lnum or first) - first
-  if target >= 0 and target < #lines then
+  if not untouched and target >= 0 and target < #lines then
     vim.api.nvim_buf_set_extmark(
       buf,
       NS,
@@ -279,13 +340,21 @@ function M.preview(win)
       { line_hl_group = "CursorLine", priority = 200 }
     )
   end
-  if ft ~= "" and ft ~= vim.bo[buf].filetype then
+  if untouched then
+    -- the colours of the entry shown before
+    pcall(vim.treesitter.stop, buf)
+    vim.api.nvim_set_option_value("syntax", "", { buf = buf })
+    height = 1
+  elseif ft ~= "" and ft ~= vim.bo[buf].filetype then
     if not pcall(vim.treesitter.start, buf, vim.treesitter.language.get_lang(ft)) then
       vim.api.nvim_set_option_value("syntax", ft, { buf = buf })
     end
   end
 
-  local title = (" %s:%d "):format(vim.fn.fnamemodify(item_name(item), ":~:."), item.lnum or 0)
+  local name = item_name(item)
+  -- fnamemodify() completes a path, for which it can look at the disk
+  name = untouched and vim.fn.strtrans(name) or vim.fn.fnamemodify(name, ":~:.")
+  local title = (" %s:%d "):format(name, item.lnum or 0)
   local width = vim.api.nvim_win_get_width(win)
   local wcfg = {
     relative = "win",
@@ -319,7 +388,7 @@ function M.preview(win)
   -- Number the float from the file's own first shown line.
   vim.api.nvim_set_option_value(
     "statuscolumn",
-    ("%%{v:lnum + %d}"):format(first - 1) .. " ",
+    untouched and "" or ("%%{v:lnum + %d}"):format(first - 1) .. " ",
     { win = pwin }
   )
   return true

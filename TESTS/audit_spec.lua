@@ -128,7 +128,10 @@ describe("browse and the spelling of paths", function()
     vim.fn.writefile({ "x" }, at("Old/f.txt"))
     vim.cmd.edit(tmp:lower() .. "/old/f.txt")
     assert.is_true((browse.rename(at("Old"), at("New"))))
-    assert.equals(at("New/f.txt"), vim.fs.normalize(vim.api.nvim_buf_get_name(0)))
+    local name = vim.fs.normalize(vim.api.nvim_buf_get_name(0))
+    -- the folders before it stay as they were written when the file was opened
+    assert.equals(at("New/f.txt"):lower(), name:lower())
+    assert.equals("/New/f.txt", name:sub(-#"/New/f.txt"))
   end)
 
   it("a rename that changes the case only is one", function()
@@ -140,6 +143,18 @@ describe("browse and the spelling of paths", function()
       names[#names + 1] = name
     end
     assert.same({ "README.md" }, names)
+  end)
+
+  it("a hard link of the new name is an entry of its own, not the file in another case", function()
+    vim.fn.writefile({ "x" }, at("Readme.md"))
+    if vim.uv.fs_lstat(at("README.md")) then
+      print("n/a  the case of a path does not count here")
+      return
+    end
+    assert(vim.uv.fs_link(at("Readme.md"), at("README.md")))
+    local ok, err = browse.rename(at("Readme.md"), at("README.md"))
+    assert.is_false(ok)
+    assert.matches("^exists", err)
   end)
 
   it("the root of a drive lists the root, not the working directory", function()
@@ -362,7 +377,7 @@ end)
 describe("the folder picker", function()
   it("telescope: the absolute path fd prints is not joined onto the cwd again", function()
     vim.fn.mkdir(at("sub"))
-    local spec, picked, act
+    local spec, picked, act, selected
     local fakes = {
       ["telescope.builtin"] = {},
       ["telescope.pickers"] = {
@@ -388,11 +403,18 @@ describe("the folder picker", function()
         },
       },
       ["telescope.actions.state"] = {
-        get_selected_entry = function()
-          -- `fd --type d . <absolute cwd>` prints absolute paths
-          return spec.finder.entry_maker(at("sub") .. "/")
+        get_current_picker = function()
+          return {
+            get_selection = function()
+              -- `fd --type d . <absolute cwd>` prints absolute paths
+              return selected and spec.finder.entry_maker(at("sub") .. "/")
+            end,
+          }
         end,
-        get_current_picker = function() end,
+        -- one global for all pickers: the entry of the last one
+        get_selected_entry = function()
+          return { path = at("other") }
+        end,
       },
     }
     local executable = vim.fn.executable
@@ -407,6 +429,9 @@ describe("the folder picker", function()
         end,
       })
       spec.attach_mappings(0, function() end)
+      act(0)
+      assert.is_nil(picked, "an early <CR> does not take the last picker's folder")
+      selected = true
       act(0)
     end)
     vim.fn.executable = executable

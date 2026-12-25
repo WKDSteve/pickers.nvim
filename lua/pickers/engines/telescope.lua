@@ -50,6 +50,18 @@ local function load_telescope()
   return ok, builtin, pickers, finders, conf, actions, state
 end
 
+---What is selected in the picker of `prompt_bufnr`, nil until its list is there.
+---Not `state.get_selected_entry()`: that is one global for all pickers and still
+---names the entry of the last one until then.
+---@internal
+---@param state table  telescope.actions.state
+---@param prompt_bufnr integer
+---@return table|nil entry
+local function selected_entry(state, prompt_bufnr)
+  local picker = state.get_current_picker(prompt_bufnr)
+  return picker and picker:get_selection()
+end
+
 ---Safely call a function; report errors via notify.
 ---@internal
 ---@param fn function
@@ -137,6 +149,7 @@ local function with_on_select(orig, on_select, cwd)
         chosen = nil
         local picker = state.get_current_picker(prompt_bufnr)
         if picker and #picker:get_multi_selection() > 1 then return end
+        -- telescope-selection: reports what telescope's own default action opens
         local entry = state.get_selected_entry()
         local name = entry and (entry.path or entry.filename or entry.value)
         if type(name) == "string" and name ~= "" then chosen = report.absolute(name, cwd) end
@@ -185,7 +198,7 @@ local function with_on_pick(orig, opts, cwd)
     actions.select_default:replace(function()
       local picker = state.get_current_picker(prompt_bufnr)
       local entries = picker and picker:get_multi_selection() or {}
-      if #entries == 0 then entries = { state.get_selected_entry() } end
+      if #entries == 0 then entries = { selected_entry(state, prompt_bufnr) } end
       local out = {}
       for _, entry in ipairs(entries) do
         local name = entry.path or entry.filename or entry.value
@@ -446,6 +459,34 @@ local function modes_previewer(state, conf)
   })
 end
 
+---The sorter of a list whose rows are matched against another text than the shown one (`Pickers.Item.ordinal`).
+---Telescope marks the match in the shown text without asking whether it is there: fzy then marks a whole row that
+---happens to be as long as the query. A row whose shown text does not match gets no marks.
+---@param sorter table
+---@return table
+local function marks_only_matches(sorter)
+  if type(sorter.highlighter) ~= "function" then return sorter end
+  return setmetatable({
+    highlighter = function(self, prompt, display)
+      local ok, score = pcall(
+        sorter.scoring_function,
+        self,
+        prompt,
+        display,
+        { ordinal = display, display = display, index = 1 },
+        function(got)
+          return got
+        end,
+        function()
+          return -1
+        end
+      )
+      if ok and score == -1 then return {} end
+      return sorter.highlighter(self, prompt, display)
+    end,
+  }, { __index = sorter })
+end
+
 ---@param opts Pickers.PickItemOpts
 function M.pick_item(opts)
   local ok, _, pickers, finders, conf, actions, action_state
@@ -463,8 +504,8 @@ function M.pick_item(opts)
   local function env_of(bufnr)
     -- telescope lets rows be marked in every list; a call without `multi` did
     -- not ask for marks and acts on the row under the cursor
-    local picker = opts.multi and action_state.get_current_picker(bufnr) or nil
-    local marked = picker and picker:get_multi_selection() or {}
+    local picker = action_state.get_current_picker(bufnr)
+    local marked = opts.multi and picker and picker:get_multi_selection() or {}
     table.sort(marked, function(a, b)
       return (a.index or 0) < (b.index or 0)
     end)
@@ -473,16 +514,23 @@ function M.pick_item(opts)
       items[i] = entry.value
     end
     if #items == 0 then
-      local sel = action_state.get_selected_entry()
+      local sel = selected_entry(action_state, bufnr)
       if sel then items[1] = sel.value end
     end
-    return { items = items, query = action_state.get_current_line() or "" }
+    return { items = items, query = picker and picker:_get_prompt() or "" }
   end
 
   local has_preview = false
   for _, it in ipairs(opts.items) do
     if type(it) == "table" and it.file then
       has_preview = true
+      break
+    end
+  end
+  local sorter = conf.values.generic_sorter({})
+  for _, it in ipairs(opts.items) do
+    if type(it) == "table" and it.ordinal then
+      sorter = marks_only_matches(sorter)
       break
     end
   end
@@ -501,12 +549,12 @@ function M.pick_item(opts)
         results = opts.items,
         entry_maker = function(it)
           if type(it) == "table" then
-            return { value = it, display = it.text, ordinal = it.text, path = it.file }
+            return { value = it, display = it.text, ordinal = it.ordinal or it.text, path = it.file }
           end
           return { value = it, display = it, ordinal = it }
         end,
       }),
-      sorter = conf.values.generic_sorter({}),
+      sorter = sorter,
       previewer = modes and modes_previewer(modes, conf)
         or (has_preview and (image_previewer() or conf.values.file_previewer({})) or false),
       history = history_opts(),
@@ -529,7 +577,7 @@ function M.pick_item(opts)
             if env.items[1] ~= nil then opts.on_select(env.items[1], env) end
             return
           end
-          local sel = action_state.get_selected_entry()
+          local sel = selected_entry(action_state, bufnr)
           if sel then outcome.take() end
           actions.close(bufnr)
           if sel then opts.on_select(sel.value) end
@@ -580,6 +628,12 @@ function M.pick_dir(opts)
   end
 
   local cwd = opts.cwd or vim.fn.getcwd()
+  -- the folder is an argument of fd: a `.cmd` would hand it to cmd.exe, which runs what follows a `&`
+  local refusal = require("pickers.smart.search").shim_refusal(fd, cwd, "a folder path")
+  if refusal then
+    notify.error(refusal)
+    return
+  end
 
   pickers
     .new({}, {
@@ -604,8 +658,8 @@ function M.pick_dir(opts)
       history = history_opts(),
       attach_mappings = require("pickers.result_count").wrap_attach_mappings(function(_, _map)
         actions.select_default:replace(function(bufnr)
+          local sel = selected_entry(action_state, bufnr)
           actions.close(bufnr)
-          local sel = action_state.get_selected_entry()
           if sel then
             opts.on_select(
               vim.fs.normalize(sel.path or sel.value or sel[1], { expand_env = false })

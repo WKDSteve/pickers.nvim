@@ -76,3 +76,6 @@ For a collection named `"notes_lua"`:
 | `:NotesLuaGrep` | `:Pickers notes_lua grep` |
 | `:NotesLuaSmart` | `:Pickers notes_lua smart` |
 | `:NotesLuaFileGrep [query]` | `:Pickers notes_lua filegrep` |
+
+`Files`, `Grep` and `Smart` take no argument: one that is typed is ignored, and
+`<Tab>` offers nothing. `:Pickers notes_lua files all` widens a search.

@@ -5,6 +5,49 @@
 ---@type Pickers.Config
 local M = {
   engine = "auto",
+  -- engine = "native": this plugin's own list (a prompt and the matching rows, drawn here; matching by
+  -- lib.nvim.pick.core with fzf's syntax). It answers lists of items; files, grep, smart, directories and the
+  -- builtins go to `fallback` until they are its own. See pickers.engines.native.
+  native = {
+    width = 0.8, -- share of the editor (0..1), or columns
+    height = 0.6, -- share of the editor (0..1), or lines
+    prompt = "top", -- "top": the best row is right below the prompt; "bottom"
+    limit = 300, -- rows kept in order; further down the list is ordered as it is scrolled to
+    budget_ms = 6, -- a slice of filtering may take this long before keys get their turn
+    sync_ms = 300, -- <CR> waits this long for a list that is still being filtered
+    scheme = "default", -- scoring, as fzf's --scheme: "default" or "path"
+    fallback = "auto", -- the engine for what the native one does not have: "auto"|"telescope"|"fzf"|"snacks"
+    keys = {
+      down = { "<C-n>", "<Down>" },
+      up = { "<C-p>", "<Up>" },
+      page_down = { "<C-f>" },
+      page_up = { "<C-b>" },
+      mark = { "<Tab>" },
+      mark_up = { "<S-Tab>" },
+      confirm = { "<CR>" },
+      close = { "<Esc>" },
+      -- what was typed into this list before (only with history.enabled); <C-p>/<C-n> are up and down here
+      history_back = { "<C-Up>" },
+      history_forward = { "<C-Down>" },
+      layout = { "<M-p>" }, -- the next of `layouts`
+      menu = {}, -- the menu of the row, as a right click on it opens; no key by default
+    },
+    counter = true, -- "12/340" in the frame of the prompt: matching rows of all rows
+    -- How a list is arranged: "default" (the preview beside the rows), "vertical" (the preview above them),
+    -- "select" (no preview, the smaller window of `select`). The `layout` key steps through `layouts`.
+    layout = "default",
+    layouts = { "default", "vertical", "select" },
+    select = { width = 0.5, height = 0.4 },
+    -- The preview of a list whose rows have one. It scrolls with keys.preview_scroll_down / _up (which page
+    -- the list when it has no preview) and switches its mode with <M-c>, as on every engine.
+    preview = {
+      width = 0.5, -- share of the list's width
+      height = 0.5, -- share of the list's height, in the "vertical" layout
+      max_bytes = 1048576, -- of a file, the first megabyte is read
+      max_line_len = 2000, -- of a line, this many bytes are shown
+      debounce_ms = 40, -- the first preview at once, a following one after this long without a new row
+    },
+  },
   -- One-time "which CLI tools does this plugin want, and why" popup on
   -- first setup() after install (via lib.nvim.deps). false disables it for
   -- this plugin specifically, right here in the spec passed to setup() —
@@ -99,6 +142,9 @@ local M = {
     -- search only, regardless of configured find.* defaults. Opt-in, nil by
     -- default -- same as cwd_files. Equivalent to `:Pickers cwd files all`.
     cwd_find_all = nil,
+    -- Back into the prompt of a list of the native engine that lost the focus (a click outside, <C-w>w).
+    -- Opt-in, nil by default; the same as require("pickers").focus().
+    focus_list = nil,
   },
 
   -- Declarative mappings: one flat surface listing every picker action by

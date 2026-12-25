@@ -51,7 +51,7 @@ return function(item)
   ---@diagnostic disable-next-line: undefined-field
   if not path and type(item.text) == "string" then
     ---@diagnostic disable-next-line: undefined-field
-    path = item.text
+    path = item.shown_text or item.text -- `shown_text`: the row is matched against another text
   end
 
   return path

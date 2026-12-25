@@ -1792,8 +1792,12 @@ do
   local prev_actions = package.loaded["telescope.actions"]
   local entry, closed = { path = real }, 0
   package.loaded["telescope.actions.state"] = {
-    get_selected_entry = function()
-      return entry
+    get_current_picker = function()
+      return {
+        get_selection = function()
+          return entry
+        end,
+      }
     end,
   }
   package.loaded["telescope.actions"] = {
@@ -2007,8 +2011,12 @@ do
   -- telescope: closes the picker only when the action can run
   local entry, closed = { path = img }, 0
   package.loaded["telescope.actions.state"] = {
-    get_selected_entry = function()
-      return entry
+    get_current_picker = function()
+      return {
+        get_selection = function()
+          return entry
+        end,
+      }
     end,
   }
   package.loaded["telescope.actions"] = {
@@ -2193,18 +2201,22 @@ do
 
   -- telescope: stub the state module the handler reads lazily.
   local prev_state = package.loaded["telescope.actions.state"]
-  local multi = {}
+  local multi, current = {}, { path = x }
   package.loaded["telescope.actions.state"] = {
     get_current_picker = function()
       return {
         get_multi_selection = function()
           return multi
         end,
+        get_selection = function()
+          return current
+        end,
         original_win_id = nil,
       }
     end,
+    -- one global for all pickers: the entry of the last one
     get_selected_entry = function()
-      return { path = x }
+      return { path = y }
     end,
   }
   local ts = require("pickers.entry_actions.adapters.telescope").get_mappings()
@@ -2217,6 +2229,34 @@ do
     "entry_actions.telescope: multi-selection -> every selected entry, one per line",
     vim.fn.getreg("+") == x .. "\n" .. y,
     vim.fn.getreg("+")
+  )
+  -- a key before the list is there: nothing is selected yet
+  multi, current = {}, nil
+  local prev_notify = vim.notify
+  vim.notify = function() end
+  vim.fn.setreg("+", "before")
+  ts.i["<C-y>"](1)
+  local acted = {}
+  local system = require("pickers.entry_actions.system")
+  local prev_run = system.run
+  system.run = function(_, path)
+    acted[#acted + 1] = path or "nothing"
+  end
+  local open_system = config.get().keys.open_system
+  for lhs, fn in pairs(ts.n) do
+    if vim.tbl_contains(open_system or {}, lhs) then fn(1) end
+  end
+  system.run = prev_run
+  vim.notify = prev_notify
+  check(
+    "entry_actions.telescope: an early key does not copy the entry of the last picker",
+    vim.fn.getreg("+") == "before",
+    vim.fn.getreg("+")
+  )
+  check(
+    "entry_actions.telescope: an early key does not open the entry of the last picker",
+    #acted > 0 and not vim.tbl_contains(acted, y),
+    vim.inspect(acted)
   )
   package.loaded["telescope.actions.state"] = prev_state
 
@@ -6120,8 +6160,12 @@ do
     close = function() end,
   }
   package.loaded["telescope.actions.state"] = {
-    get_selected_entry = function()
-      return _G.__pickers_test_telescope_entry
+    get_current_picker = function()
+      return {
+        get_selection = function()
+          return _G.__pickers_test_telescope_entry
+        end,
+      }
     end,
   }
   package.loaded["pickers.engines.telescope"] = nil
@@ -8164,6 +8208,29 @@ do
   check("bindings.collections: :ZzquxGrep registered", vim.fn.exists(":ZzquxGrep") == 2)
   check("bindings.collections: :ZzquxSmart registered", vim.fn.exists(":ZzquxSmart") == 2)
 
+  -- the three ignore their argument: <Tab> has nothing to offer, and says so instead of typing a tab
+  for _, action in ipairs({ "Files", "Grep", "Smart" }) do
+    local cmd = "Zzqux" .. action
+    local def = vim.api.nvim_get_commands({})[cmd]
+    check("bindings.collections: :" .. cmd .. " has a completion", def and def.complete ~= nil)
+    check(
+      "bindings.collections: :" .. cmd .. " offers nothing it would ignore",
+      #vim.fn.getcompletion(cmd .. " ", "cmdline") == 0
+    )
+    local typed
+    vim.keymap.set("c", "<F9>", function()
+      typed = vim.fn.getcmdline()
+      return "<C-c>"
+    end, { expr = true })
+    vim.api.nvim_feedkeys(
+      vim.api.nvim_replace_termcodes(":" .. cmd .. " <Tab><F9>", true, false, true),
+      "mtx",
+      false
+    )
+    vim.keymap.del("c", "<F9>")
+    check("bindings.collections: <Tab> after :" .. cmd .. " types no tab", typed == cmd .. " ")
+  end
+
   captured = nil
   vim.cmd("ZzquxFiles")
   check(
@@ -9779,6 +9846,27 @@ do
       == "intro|[a.lua](../src/a.lua)|[b.lua](../src/b.lua)|tail"
   )
 
+  -- snacks closes with `stopinsert` while the window behind is the current one already: its cursor goes one to the left
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "012345" })
+  vim.api.nvim_win_set_cursor(edit_win, { 1, 3 })
+  require("pickers.entry_actions.adapters.snacks").get_actions().markdown_link_insert.action({
+    main = edit_win,
+    selected = function()
+      return { { file = abs } }
+    end,
+    close = function()
+      vim.api.nvim_win_set_cursor(edit_win, { 1, 2 })
+    end,
+  })
+  vim.wait(1000, function()
+    return #vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] > 6
+  end, 10)
+  check(
+    "link_insert on snacks: the link goes where the cursor was, not one to the left of it",
+    vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "012[a.lua](../src/a.lua)345",
+    vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1]
+  )
+
   -- refuses: no paths, a non-editable target
   check("link_insert.run: no paths -> false", li.run({}, { win = edit_win }) == false)
   vim.api.nvim_set_option_value("modifiable", false, { buf = buf })
@@ -10818,6 +10906,32 @@ do
     return lgot ~= nil
   end)
   check("async: the listed file is in the result", lgot ~= nil and #lgot == 1)
+
+  -- An autocommand runs like this since Neovim 0.13. Before, it had a coroutine of its own; `gsub`
+  -- calls its callback in the running one on every version.
+  local smart_job = require("pickers.smart.job")
+  local cgot
+  smart_job.start(function()
+    local value
+    local ok, err = pcall(string.gsub, "x", "x", function()
+      value = smart_job.await(function(done)
+        vim.schedule(function()
+          done("answer")
+        end)
+      end, 1000)
+    end)
+    return { ok = ok, err = err, value = value }
+  end, function(result)
+    cgot = result
+  end)
+  drain(function()
+    return cgot ~= nil
+  end)
+  check(
+    "async: a wait below a C function in a job blocks instead of raising",
+    cgot ~= nil and cgot.ok and cgot.value == "answer",
+    cgot and tostring(cgot.err)
+  )
 
   vim.system = orig_system
   search.find_tool, search.is_cmd_shim = orig_find, orig_shim

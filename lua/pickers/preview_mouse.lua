@@ -180,7 +180,8 @@ local function list_lines(picker)
   if not ok or type(items) ~= "table" then return out end
   for _, it in ipairs(items) do
     local path = M.item_path(it)
-    local row = path and vim.fn.fnamemodify(path, ":~:.") or tostring(it.text or "")
+    local row = path and vim.fn.fnamemodify(path, ":~:.")
+      or tostring(it.shown_text or it.text or "")
     out[#out + 1] = (row:gsub("[\r\n]+", " ")) -- one entry, one line: a buffer line has no break
   end
   return out
@@ -196,8 +197,12 @@ local function list_to_quickfix(picker)
   for _, it in ipairs(items) do
     local path = M.item_path(it)
     local pos = type(it.pos) == "table" and it.pos or {}
-    qf[#qf + 1] =
-      { filename = path, lnum = pos[1] or 1, col = (pos[2] or 0) + 1, text = it.text or "" }
+    qf[#qf + 1] = {
+      filename = path,
+      lnum = pos[1] or 1,
+      col = (pos[2] or 0) + 1,
+      text = it.shown_text or it.text or "",
+    }
   end
   after_close(picker, function()
     vim.fn.setqflist({}, " ", { title = "pickers", items = qf })
@@ -439,6 +444,60 @@ function M.menu_items(picker, part, win)
   return out
 end
 
+---@type table<integer, function>  what waits to give the focus back, by number
+local waiting = {}
+local last_id = 0
+
+---@internal
+---Gives the focus back to `picker` after the entry that was picked in its menu. The entry runs from the
+---typeahead once the menu is closed (lib.nvim; older ones run it at once), and it acts on the window it was
+---picked for: a `vim.schedule` here would come before it and take that window away. A key at the front of the
+---typeahead comes behind the entry, which is put in front of it, and before anything the user types next.
+---@param picker table
+function M._focus_back(picker)
+  last_id = last_id + 1
+  local id = last_id
+  waiting[id] = function()
+    pcall(picker.after_menu, picker)
+  end
+  local call = "<Cmd>lua require('pickers.preview_mouse')._run_waiting(%d)<CR>"
+  vim.api.nvim_feedkeys(vim.keycode(call:format(id)), "in", false)
+  -- the typeahead can be emptied, by an error for one
+  vim.defer_fn(function()
+    M._run_waiting(id)
+  end, 100)
+end
+
+---@internal
+---@param id integer
+function M._run_waiting(id)
+  local run = waiting[id]
+  waiting[id] = nil
+  if run then run() end
+end
+
+---Open the menu of `part` of `picker`.
+---@param picker table
+---@param part "list"|"preview"
+---@param win integer
+---@param at_mouse boolean  At the pointer; false: at the text cursor.
+---@return boolean opened
+local function open_menu(picker, part, win, at_mouse)
+  local items = M.menu_items(picker, part, win)
+  if not items or #items == 0 then return false end
+  -- an engine that closes its picker when the focus leaves it (telescope) holds it open
+  if type(picker.before_menu) == "function" then pcall(picker.before_menu, picker) end
+  local surf = require("lib.nvim.contextmenu").open(items, { mouse = at_mouse })
+  -- and gets the focus back once the menu is gone (an entry that closed the picker runs first)
+  if surf and type(surf.on_close) == "function" and type(picker.after_menu) == "function" then
+    surf:on_close(function()
+      M._focus_back(picker)
+    end)
+  end
+  -- the menu opens above the picker's floats on its own (lib.nvim.ui.kit.menu, lib.nvim@63ebb1d)
+  return true
+end
+
 ---Right click handler. The click is mapped in every picker window, the input field too: the
 ---focus sits there while the user points at the list or the preview, and a mapping is looked up
 ---in the buffer that has the focus, not in the one under the pointer. So the window that gets
@@ -465,20 +524,18 @@ local function right_click()
       pcall(vim.api.nvim_win_set_cursor, win, { pos.line, math.max(pos.column - 1, 0) })
     end
   end
-  local items = M.menu_items(picker, part, win)
-  if not items or #items == 0 then return end
-  -- an engine that closes its picker when the focus leaves it (telescope) holds it open
-  if type(picker.before_menu) == "function" then pcall(picker.before_menu, picker) end
-  local surf = require("lib.nvim.contextmenu").open(items, { mouse = true })
-  -- and gets the focus back once the menu is gone (an entry that closed the picker runs first)
-  if surf and type(surf.on_close) == "function" and type(picker.after_menu) == "function" then
-    surf:on_close(function()
-      vim.schedule(function()
-        pcall(picker.after_menu, picker)
-      end)
-    end)
-  end
-  -- the menu opens above the picker's floats on its own (lib.nvim.ui.kit.menu, lib.nvim@63ebb1d)
+  open_menu(picker, part, win, true)
+end
+
+---The menu of the row the cursor of a list is on, without the mouse: what a right click on that row opens,
+---at the text cursor.
+---@param win integer  A window of the picker (its prompt, its rows).
+---@return boolean opened  false: `win` is of no picker, the feature is off, or the row has no entry.
+function M.menu(win)
+  if not enabled() then return false end
+  local picker = M.find_picker(win)
+  if not picker or not picker.list or not picker.list.win then return false end
+  return open_menu(picker, "list", picker.list.win.win, false)
 end
 
 ---@param buf integer
@@ -588,6 +645,9 @@ function M.install()
           or ft == "snacks_picker_list"
           or ft == "snacks_picker_input"
           or ft == "TelescopePrompt"
+          or ft == "pickers_input"
+          or ft == "pickers_list"
+          or ft == "pickers_preview"
           or vim.w.fzf_lua_preview
         )
       then
@@ -598,8 +658,9 @@ function M.install()
   -- telescope enters its prompt window first and sets the filetype after: WinEnter saw none
   vim.api.nvim_create_autocmd("FileType", {
     group = group,
-    pattern = "TelescopePrompt",
-    desc = "pickers: bind the mouse maps in a telescope prompt",
+    -- the native list names its prompt after it has the focus, too
+    pattern = { "TelescopePrompt", "pickers_input" },
+    desc = "pickers: bind the mouse maps in a telescope or native prompt",
     callback = function(args)
       local win = vim.api.nvim_get_current_win()
       if enabled() and vim.api.nvim_win_get_buf(win) == args.buf then bind(win) end

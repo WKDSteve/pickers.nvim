@@ -9,15 +9,12 @@ local SETUP = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua")
   require("pickers").setup({ engine = "telescope" })
   _G.proj = vim.fs.normalize(vim.fn.tempname())
   vim.fn.mkdir(_G.proj, "p")
-  local function git(...)
-    local out = vim.fn.system(vim.list_extend({ "git", "-C", _G.proj }, { ... }))
-    assert(vim.v.shell_error == 0, out)
-  end
+  -- no global git configuration of the machine (signing key, global hooks) has a say in the throwaway repository
+  local git = _G.fixture_git
   vim.fn.writefile({ "one" }, _G.proj .. "/changedk3.txt")
   git("init", "-q")
   git("add", "changedk3.txt")
-  git("-c", "user.name=sheet", "-c", "user.email=sheet@example.test", "-c", "commit.gpgsign=false",
-    "commit", "-q", "-m", "first")
+  git("commit", "-q", "-m", "first")
   vim.fn.writefile({ "two" }, _G.proj .. "/changedk3.txt")
   vim.fn.writefile({ "new" }, _G.proj .. "/untrackedk3.txt")
   vim.cmd.cd(_G.proj)
