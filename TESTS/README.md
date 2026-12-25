@@ -94,6 +94,10 @@ choice, stepping back and forward, the limit).
 another computer (`//server/share/x`), a Windows matter played on every
 system: what would look at a disk is replaced and written down.
 
+`git_status_async_spec.lua` covers `pickers.git_status_filtered.open` with a fake
+`vim.system`: git is not waited for, the newer of two calls wins, and a list whose
+answer comes after the user moved on stays closed and says so.
+
 `items_spec.lua` covers `pickers.items` (the list of a caller's own rows): the
 neutral part on a fake engine (the check of a call, which rows an action gets,
 the restart that keeps the query, the columns), and what each adapter does with
