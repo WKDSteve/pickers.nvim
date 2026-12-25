@@ -531,6 +531,19 @@ do
   check("with the row under the cursor", selected and selected.item == rows[4])
   check("no dismissal after a choice", cancelled == 0)
 
+  -- without a `key` the item is its own identity
+  local plain = provider.list({ items = { "one", "two", "three" }, cursor_key = "two" })
+  local pview = View.current()
+  pview.settle()
+  check("cursor_key without key: the item itself", plain.current() == "two", plain.current())
+  plain.set_items({ "zero", "one", "two" }, { cursor_key = "one" })
+  pview.settle()
+  check("and in set_items", plain.current() == "one", plain.current())
+  plain.set_items({ 3, 2, 1 }, { cursor_key = 1 })
+  pview.settle()
+  check("a number is an item, not a row", plain.current() == 1, plain.current())
+  plain.close()
+
   -- a list that starts with a heading opens below it, and so does a filtered one
   local grouped = provider.list({
     items = rows,
