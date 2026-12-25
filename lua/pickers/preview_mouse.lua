@@ -180,7 +180,8 @@ local function list_lines(picker)
   if not ok or type(items) ~= "table" then return out end
   for _, it in ipairs(items) do
     local path = M.item_path(it)
-    local row = path and vim.fn.fnamemodify(path, ":~:.") or tostring(it.text or "")
+    local row = path and vim.fn.fnamemodify(path, ":~:.")
+      or tostring(it.shown_text or it.text or "")
     out[#out + 1] = (row:gsub("[\r\n]+", " ")) -- one entry, one line: a buffer line has no break
   end
   return out
@@ -196,8 +197,12 @@ local function list_to_quickfix(picker)
   for _, it in ipairs(items) do
     local path = M.item_path(it)
     local pos = type(it.pos) == "table" and it.pos or {}
-    qf[#qf + 1] =
-      { filename = path, lnum = pos[1] or 1, col = (pos[2] or 0) + 1, text = it.text or "" }
+    qf[#qf + 1] = {
+      filename = path,
+      lnum = pos[1] or 1,
+      col = (pos[2] or 0) + 1,
+      text = it.shown_text or it.text or "",
+    }
   end
   after_close(picker, function()
     vim.fn.setqflist({}, " ", { title = "pickers", items = qf })

@@ -46,6 +46,8 @@
 ---copy — so a caller never needs to search its own list back by label.
 ---@class Pickers.Item
 ---@field text string   Display text — what's shown and fuzzy-matched against.
+---@field ordinal string?  What the typed words are matched against instead of `text`, which is still what
+---                      is shown (telescope, snacks, native). fzf matches the shown text only: fzf-lua ignores it.
 ---@field file string?  Absolute path to preview. When at least one item in a
 ---                      `pick_item` call carries this, every engine attaches
 ---                      its own native file previewer (telescope's
