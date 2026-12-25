@@ -3,6 +3,8 @@
 -- line in the colours of the file, the engine's own keys for a split, a tab and the quickfix list open the place, a
 -- file on another computer is not looked at, and a list without places says so on those keys. With a lib.nvim that
 -- has no places the option counts for nothing, and the list answers as before.
+-- A second part, for the sheets pickers.location-again-<engine>: a list that the engine brings back
+-- answers again.
 -- The steps run as a coroutine beside the editor, so that the keys typed here are read in between.
 
 -- luacheck: globals vim
@@ -154,7 +156,8 @@ local function no_picker()
 end
 
 ---@param name string
-local function run(name)
+---@param part "places"|"again"
+local function run(name, part)
   local engine = ENGINES[name]
 
   ---@param row integer
@@ -215,6 +218,111 @@ local function run(name)
     over(key .. " refused", { "cancel nil", 1 })
   end
 
+  ---The engine brings a list back that is over.
+  local function brought_back()
+    local handle
+    local real = require("lib.nvim.pick").list
+    ---@diagnostic disable-next-line: duplicate-set-field
+    require("lib.nvim.pick").list = function(...)
+      handle = real(...)
+      return handle
+    end
+    local function back()
+      settled("the list before is gone", no_picker)
+      _G.notes = {}
+      require("pickers.builtins").run("resume")
+      settled("brought back", engine.open)
+    end
+    ---@param want string[]
+    local function round(want)
+      settled("round " .. #want, function()
+        return no_picker() and #ends >= #want
+      end)
+      _G.eq({ ends, _G.notes }, { want, {} })
+    end
+    ---@param why string
+    local function is_over(why)
+      local before = #ends
+      back()
+      vim.api.nvim_input("<CR>")
+      wait(why, function()
+        return _G.note_with(why)
+      end)
+      settled(why .. ": the list is gone", no_picker)
+      _G.eq({ why, #ends }, { why, before })
+    end
+
+    open(1)
+    vim.api.nvim_input("<C-v>")
+    over("the first hit", { "cancel vsplit", 2, 1, "a.lua 90 6" })
+    vim.cmd.cd("/")
+    back()
+    _G.eq(handle.is_closed(), false)
+    vim.api.nvim_input("<C-v>")
+    round({ "cancel vsplit", "cancel vsplit" })
+    _G.eq(
+      { vim.api.nvim_buf_get_name(0), vim.api.nvim_win_get_cursor(0), #vim.api.nvim_list_wins() },
+      { dir .. "/a.lua", { 90, 6 }, 3 }
+    )
+    vim.cmd.cd(dir)
+    back()
+    vim.api.nvim_input("<Esc><Esc>")
+    round({ "cancel vsplit", "cancel vsplit", "cancel nil" })
+    back()
+    vim.api.nvim_input("<CR><CR>")
+    round({ "cancel vsplit", "cancel vsplit", "cancel nil", "select first row" })
+    back()
+    handle.close()
+    settled("closed by its caller", no_picker)
+    _G.eq({ handle.is_closed(), #ends }, { true, 4 })
+
+    open(1, {
+      actions = {
+        mine = {
+          key = "<M-k>",
+          fn = function()
+            ends[#ends + 1] = "action"
+          end,
+        },
+      },
+    })
+    vim.api.nvim_input("<M-k>")
+    round({ "action" })
+    back()
+    vim.api.nvim_input("<M-k>")
+    round({ "action", "action" })
+    back()
+    -- its handle is that of the list on the screen: other rows close it and open it again
+    handle.set_items({ ROWS[2] })
+    wait("the other rows", function()
+      return not _G.on_screen("first row")
+    end)
+    settled("open with other rows", engine.open)
+    vim.api.nvim_input("<CR>")
+    round({ "action", "action", "select money row" })
+
+    open(1, {
+      on_select = function()
+        ends[#ends + 1] = "one"
+        handle.close()
+      end,
+    })
+    vim.api.nvim_input("<CR>")
+    round({ "one" })
+    is_over("answered already")
+
+    open(1, { location = false })
+    vim.api.nvim_input("<CR>")
+    round({ "select first row" })
+    is_over("answered already")
+
+    open(1)
+    vim.api.nvim_input("<Esc><Esc>")
+    round({ "cancel nil" })
+    vim.cmd("new | wincmd p | close")
+    is_over("the window this list was opened from is closed")
+  end
+
   -- first: the setup of snacks counts once
   engine.own_key()
   _G.provider_setup(name)
@@ -224,6 +332,11 @@ local function run(name)
     open(1)
     vim.api.nvim_input("<CR>")
     over("a lib.nvim without places", { "select first row", 1 })
+    return
+  end
+
+  if part == "again" then
+    brought_back()
     return
   end
 
@@ -352,14 +465,15 @@ end
 
 ---Run the steps on the engine `name`; `_G.location_done()` is true once they are through and raises what failed.
 ---@param name "telescope"|"fzf"|"snacks"|"native"
-return function(name)
+---@param part? "places"|"again"
+return function(name, part)
   local state = nil
   _G.location_done = function()
     if type(state) == "string" then error(state, 0) end
     return state == true
   end
   coroutine.wrap(function()
-    local ok, err = xpcall(run, debug.traceback, name)
+    local ok, err = xpcall(run, debug.traceback, name, part or "places")
     state = ok or tostring(err)
   end)()
 end

@@ -613,7 +613,7 @@ local function with_outcome(opts, exec_opts)
       opts.on_open(function()
         outcome.take()
         close()
-      end)
+      end, nil, outcome.again())
       if on_create then return on_create(...) end
     end
   end

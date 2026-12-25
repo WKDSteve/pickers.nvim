@@ -26,25 +26,33 @@ end
 ---@class Pickers.Outcome
 ---@field take fun()    A choice (or a silent close) happened: there is no dismissal.
 ---@field closed fun()  The list went away.
+---@field again fun(): boolean  The engine shows a list that went away once more: it can be answered and dismissed again. False: it was never away.
 
 ---@param on_cancel fun()|nil
 ---@param on_take fun()|nil  Told at once, the first time something is taken: the choice itself is told a step later.
 ---@return Pickers.Outcome
 function M.new(on_cancel, on_take)
-  local taken, told = false, false
+  local now = {} ---@type { taken?: boolean, told?: boolean, gone?: boolean }  one showing of the list
   return {
     take = function()
-      if not taken and on_take then on_take() end
-      taken = true
+      if not now.taken and on_take then on_take() end
+      now.taken = true
     end,
     closed = function()
-      if taken or told or type(on_cancel) ~= "function" then return end
+      local mine = now
+      mine.gone = true
+      if mine.taken or mine.told or type(on_cancel) ~= "function" then return end
       vim.schedule(function()
-        if taken or told then return end
-        told = true
+        if mine.taken or mine.told then return end
+        mine.told = true
         local ok, err = pcall(on_cancel)
         if not ok then notify.error("on_cancel failed: " .. tostring(err)) end
       end)
+    end,
+    again = function()
+      if not now.gone then return false end
+      now = {}
+      return true
     end,
   }
 end

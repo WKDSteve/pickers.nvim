@@ -37,7 +37,15 @@ A list without places, and a `select`, has nothing to open: on telescope these k
 quickfix list do, and one for a split or a tab is `<CR>`. fzf-lua has none of them there.
 
 The other keys of the native list for a file (copy the path, reveal it, open it in the background) do not know
-`location`. All of this needs a lib.nvim with `lib.nvim.pick.engines.place`; with an older one the rows have no place.
+`location`.
+
+`:PickersResume`, and the engine's own `:Telescope resume`, `Snacks.picker.resume()` and `:FzfLua resume`, bring such a
+list back to take the next hit from it. Every showing has one end. It stays over when the plugin has closed it, when
+other rows have replaced it, or when the window it was opened from is closed: a choice says so then and does nothing. A
+list without places never answers twice. The native list has no resume.
+
+All of this needs a lib.nvim with `lib.nvim.pick.engines.place`; with an older one the rows have no place. With one
+that has places and no `resumed` a list that is brought back stays over.
 
 ## A call that names its engine
 
