@@ -478,6 +478,43 @@ function M.smart(opts)
   )
 end
 
+---What closes the list that has just been created, in the window `win`. fzf-lua has to do it: closed under it, the
+---list stays the open one for fzf-lua, which then builds the next one into it.
+---
+---Not `fzf-lua.win.close()`, which closes the list fzf-lua knows as the open one. And marked as closing afterwards:
+---the fzf of a closed list ends a moment later, fzf-lua closes that list once more and forgets the one that is open by
+---then, whose keys then leave its window on the screen. While fzf-lua is still creating the list that waits for
+---its terminal mode, which would otherwise start in the window behind, as Insert mode.
+---@internal
+---@param win integer
+---@return fun()
+local function closer(win)
+  local ok, list = pcall(function()
+    return require("fzf-lua.utils").fzf_winobj()
+  end)
+  local closed = false
+  local function close()
+    if closed then return end
+    closed = true
+    if not (ok and list) then return pcall(vim.api.nvim_win_close, win, true) end
+    pcall(list.close, list)
+    list.closing = true
+  end
+  local creating = true
+  vim.schedule(function()
+    creating = false
+  end)
+  return function()
+    if not creating then return close() end
+    vim.api.nvim_create_autocmd("TermEnter", {
+      once = true,
+      desc = "pickers.nvim: close an fzf list nobody waits for any more",
+      callback = vim.schedule_wrap(close),
+    })
+    vim.defer_fn(close, TERMINAL_WAIT_MS)
+  end
+end
+
 ---`on_cancel`, `on_open` and `cursor` of a `pick_item` call. Without any of
 ---them `exec_opts` comes back untouched.
 ---@internal
@@ -503,10 +540,10 @@ local function with_outcome(opts, exec_opts)
   winopts.on_close = outcome.closed
   if opts.on_open then
     winopts.on_create = function(...)
-      local win = vim.api.nvim_get_current_win()
+      local close = closer(vim.api.nvim_get_current_win())
       opts.on_open(function()
         outcome.take()
-        pcall(vim.api.nvim_win_close, win, true)
+        close()
       end)
       if on_create then return on_create(...) end
     end
