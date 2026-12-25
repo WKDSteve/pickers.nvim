@@ -13,6 +13,10 @@ return {
       reason = "fzf-lua is not to be found",
     },
     { lua = [[vim.fn.executable("fzf") == 1]], reason = "the program fzf is not installed" },
+    {
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua").lib_reaches()]],
+      reason = "this lib.nvim has no `places.reach`: no list with `location` is brought back to answer again, and no file on another computer is asked about",
+    },
   },
   steps = {
     {
