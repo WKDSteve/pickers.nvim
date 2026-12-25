@@ -131,6 +131,7 @@ local function pick_confirm(outcome, on_pick)
     end
     if #out == 0 then return end
     outcome.take()
+    require("pickers.engines.keep_cursor")()
     picker:close()
     vim.schedule(function()
       on_pick(out)
@@ -426,7 +427,7 @@ function M.pick_item(opts)
     }
   end
 
-  local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+  local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
   if opts.on_cancel or opts.on_open or opts.cursor then
     snacks_opts = snacks_opts or {}
     -- an empty list must still open, or nothing would ever report it closed
@@ -441,7 +442,7 @@ function M.pick_item(opts)
   -- The extras of `pickers.items`: what was typed before, keys of the call, and
   -- `<CR>` on several marked rows. Callers that pass none of them get exactly
   -- the options above.
-  if opts.query or opts.multi or (opts.keys and #opts.keys > 0) then
+  if opts.query or opts.multi or opts.on_take or (opts.keys and #opts.keys > 0) then
     snacks_opts = snacks_opts or {}
     if opts.query and opts.query ~= "" then snacks_opts.pattern = opts.query end
 
@@ -490,16 +491,16 @@ function M.pick_item(opts)
           vim.tbl_extend("force", snacks_opts.win[where].keys or {}, bound)
       end
     end
-    if opts.multi then
-      -- `select`'s own confirm reports the row under the cursor only. This one
-      -- reports the marked rows; `select` then sees a close without a choice
+    if opts.multi or opts.on_take then
+      -- `select`'s own confirm reports the row under the cursor only, and says
+      -- nothing before it does. This one reports the marked rows; `select` then sees a close without a choice
       -- and calls back with nil, which is ignored below.
       snacks_opts.actions.confirm = function(picker)
         local env = env_of(picker)
         if env.items[1] ~= nil then outcome.take() end
         picker:close()
         vim.schedule(function()
-          if env.items[1] ~= nil then opts.on_select(env.items[1], env) end
+          if env.items[1] ~= nil then opts.on_select(env.items[1], opts.multi and env or nil) end
         end)
       end
     end
@@ -537,6 +538,14 @@ function M.pick_item(opts)
       outcome.closed()
     end
   end)
+  if type(picker) == "table" and type(picker.close) == "function" then
+    local close = picker.close
+    -- the one place every way out goes through, `select`'s own choice included
+    picker.close = function(self, ...)
+      if not self.closed then require("pickers.engines.keep_cursor")() end
+      return close(self, ...)
+    end
+  end
   if opts.on_open then
     opts.on_open(function()
       outcome.take()
