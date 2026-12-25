@@ -3,8 +3,8 @@
 -- line in the colours of the file, the engine's own keys for a split, a tab and the quickfix list open the place, a
 -- file on another computer is not looked at, and a list without places says so on those keys. With a lib.nvim that
 -- has no places the option counts for nothing, and the list answers as before.
--- A second part, for the sheets pickers.location-again-<engine>: a list that the engine brings back
--- answers again.
+-- A second part, for the sheets pickers.location-again-<engine>: the entry actions for a file (copy the path, reveal it,
+-- open it in the background) ask for the place, and a list that the engine brings back answers again.
 -- The steps run as a coroutine beside the editor, so that the keys typed here are read in between.
 
 -- luacheck: globals vim
@@ -218,6 +218,98 @@ local function run(name, part)
     over(key .. " refused", { "cancel nil", 1 })
   end
 
+  ---The entry actions for a file. Nothing of the machine is used: no clipboard, no file manager.
+  local function entry_actions()
+    local copied, revealed = {}, {}
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.fn.setreg = function(reg, text)
+      if reg == "+" then copied[#copied + 1] = text end
+    end
+    require("pickers.entry_actions.system").LAUNCHERS.reveal = function(path)
+      revealed[#revealed + 1] = path
+      return true
+    end
+    require("pickers.config").get().keys.open_background_show = true
+
+    ---@param key string
+    ---@param cond fun(): any
+    local function stays(key, cond)
+      vim.api.nvim_input(key)
+      wait(key, cond)
+      settled(key .. ": the list stays", engine.open)
+      _G.eq({ key, ends }, { key, {} })
+    end
+    local function dismiss(at)
+      vim.api.nvim_input("<Esc><Esc>")
+      over("dismissed", { "cancel nil", 1, 1, at })
+    end
+
+    open(1)
+    stays("<C-y>", function()
+      return #copied == 1
+    end)
+    stays("<M-x>", function()
+      return #revealed == 1
+    end)
+    _G.eq({ copied, revealed }, { { dir .. "/a.lua" }, { dir .. "/a.lua" } })
+    stays("<C-o>", function()
+      return vim.fn.bufloaded(dir .. "/a.lua") == 1
+    end)
+    dismiss("a.lua 90 6")
+    open(1)
+    stays("<Tab><Tab><C-y>", function()
+      return #copied == 2
+    end)
+    _G.eq(copied[2], dir .. "/a.lua\n" .. dir .. "/$HOME.lua")
+    dismiss()
+
+    -- another computer: its name is copied by its text, the rest asks
+    require("lib.nvim.ui.dialog").yesno = function(_, _, cb)
+      asked, answer = asked + 1, cb
+    end
+    copied, revealed = {}, {}
+    open(3)
+    stays("<C-y>", function()
+      return #copied == 1
+    end)
+    stays("<M-y>", function()
+      return #copied == 2
+    end)
+    stays("<M-t>", function()
+      return _G.note_with("is not looked for")
+    end)
+    _G.eq(
+      { copied, asked, looked },
+      { { "//nowhere-host/share/a.lua", "//nowhere-host/share" }, 0, {} }
+    )
+    dismiss()
+    for _, key in ipairs({ "<M-x>", "<C-o>" }) do
+      open(3)
+      vim.api.nvim_input(key)
+      wait(key .. ": the question", function()
+        return asked == 1
+      end)
+      over(key .. " on another computer", { "cancel nil", 1 })
+      answer(false)
+      _G.eq({ key, asked, looked, revealed }, { key, 1, {}, {} })
+      answer(true)
+      _G.eq({ key, #looked > 0, revealed }, { key, true, {} }) -- it is not there
+    end
+
+    if engine.none then
+      copied = {}
+      open(1, { location = false })
+      for _, key in ipairs({ "<C-y>", "<M-x>", "<C-o>" }) do
+        _G.notes = {}
+        stays(key, function()
+          return _G.note_with("this row has no file")
+        end)
+      end
+      _G.eq({ copied, revealed }, { {}, {} })
+      dismiss()
+    end
+  end
+
   ---The engine brings a list back that is over.
   local function brought_back()
     local handle
@@ -336,7 +428,9 @@ local function run(name, part)
   end
 
   if part == "again" then
-    brought_back()
+    require("pickers.entry_actions.patch").patch()
+    entry_actions()
+    if name ~= "native" then brought_back() end
     return
   end
 

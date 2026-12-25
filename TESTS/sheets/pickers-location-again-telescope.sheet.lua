@@ -1,10 +1,10 @@
--- Feature pickers.provider (TESTS/sheets/features.lua): a list whose rows are places in files, on telescope. One that the
--- engine brings back answers again.
+-- Feature pickers.provider (TESTS/sheets/features.lua): a list whose rows are places in files, on telescope. The entry
+-- actions for a file ask for the place, and a list that the engine brings back answers again.
 -- The steps are in _location.lua, the same for every engine.
 return {
   id = "pickers.location-again-telescope",
   feature = "pickers.provider",
-  title = "a list of places on telescope answers again when it is brought back",
+  title = "the path of a row that is a place is copied, revealed and opened behind telescope, and the list answers again when it is brought back",
   engine = "rpc",
   sizes = { { rows = 30, cols = 160 } },
   requires = {

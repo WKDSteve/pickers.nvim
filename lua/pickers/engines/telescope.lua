@@ -622,7 +622,15 @@ function M.pick_item(opts)
           actions.close(bufnr)
           if sel then after_close(opts.on_select, sel.value) end
         end)
-        if opts.places then lib_telescope.place_actions(prompt, places_for(prompt)) end
+        if opts.places then
+          lib_telescope.place_actions(prompt, places_for(prompt))
+          require("pickers.entry_actions.place").set(prompt, {
+            places = opts.places.places,
+            close = function()
+              actions.close(prompt)
+            end,
+          })
+        end
         if map then
           for _, key in ipairs(opts.keys or {}) do
             map({ "i", "n" }, key.key, function(prompt_bufnr)

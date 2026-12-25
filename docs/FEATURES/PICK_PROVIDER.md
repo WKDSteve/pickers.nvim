@@ -36,8 +36,13 @@ nothing to open says so and the list stays, except on fzf-lua, where it is close
 A list without places, and a `select`, has nothing to open: on telescope these keys say so. On snacks the keys for the
 quickfix list do, and one for a split or a tab is `<CR>`. fzf-lua has none of them there.
 
-The other keys of the native list for a file (copy the path, reveal it, open it in the background) do not know
-`location`.
+The entry actions that copy a path (`keys.copy_*`, `keys.markdown_link`), show the file in the file manager
+(`keys.reveal_in_manager`) and open it in the background (`keys.open_background`) take the place of the row, too, and
+leave the list open. fzf-lua has them only in a list with places, on the keys of its `actions.files`. The name of a
+file on another computer is copied without a look at it; the project it is in is not looked for. To reveal or to open
+such a file the user is asked, and the list is closed for the question, as if it had been dismissed. In a list without
+places these keys say that the row has no file. The other entry actions (create, insert a link, open with the default
+program, reveal in the tree, OCR) do not know places.
 
 `:PickersResume`, and the engine's own `:Telescope resume`, `Snacks.picker.resume()` and `:FzfLua resume`, bring such a
 list back to take the next hit from it. Every showing has one end. It stays over when the plugin has closed it, when
@@ -45,7 +50,8 @@ other rows have replaced it, or when the window it was opened from is closed: a 
 list without places never answers twice. The native list has no resume.
 
 All of this needs a lib.nvim with `lib.nvim.pick.engines.place`; with an older one the rows have no place. With one
-that has places and no `resumed` a list that is brought back stays over.
+that has places and no `resumed` a list that is brought back stays over, and a file on another computer is not
+revealed or opened in the background.
 
 ## A call that names its engine
 

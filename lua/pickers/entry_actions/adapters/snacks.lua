@@ -31,6 +31,7 @@ local link_insert = require("pickers.entry_actions.link_insert")
 local system = require("pickers.entry_actions.system")
 local tree_reveal = require("pickers.entry_actions.tree_reveal")
 local ocr_image = require("pickers.entry_actions.ocr_image")
+local entry_place = require("pickers.entry_actions.place")
 
 local M = {}
 
@@ -80,6 +81,16 @@ local function do_copy(fmt)
     ---@diagnostic disable-next-line: undefined-field
     local items = picker and picker:selected({ fallback = true }) or {}
     if #items == 0 and item then items = { item } end
+
+    local ctx = entry_place.get(picker)
+    if ctx then
+      -- the position `select` gave the entry
+      local rows = vim.tbl_map(function(it)
+        return it.idx
+      end, items)
+      table.sort(rows)
+      return entry_place.copy(ctx, rows, fmt, origin_win(picker))
+    end
 
     local paths = {}
     for _, it in ipairs(items) do
@@ -132,7 +143,9 @@ end
 ---@param action "open"|"reveal"
 ---@return fun(picker: any, item: any)
 local function do_system(action)
-  return function(_picker, item)
+  return function(picker, item)
+    local ctx = action == "reveal" and entry_place.get(picker)
+    if ctx then return entry_place.reveal(ctx, item and item.idx) end
     system.run(action, extract(item))
   end
 end
@@ -177,6 +190,8 @@ end
 ---@param picker any
 ---@param item any
 local function do_open_background(picker, item)
+  local ctx = entry_place.get(picker)
+  if ctx then return entry_place.background(ctx, item and item.idx, origin_win(picker)) end
   local path = extract(item)
   if not path then
     notify.warn("No valid path found")
