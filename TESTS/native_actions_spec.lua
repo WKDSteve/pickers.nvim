@@ -134,8 +134,10 @@ local function entry(name)
 end
 
 -- ── files ───────────────────────────────────────────────────────────────────
-local dir = vim.fs.normalize(vim.fn.tempname())
+local dir = vim.fn.tempname()
 vim.fn.mkdir(dir, "p")
+-- the name a buffer gets: on macOS the temp folder is a symbolic link (/tmp -> /private/tmp)
+dir = vim.fs.normalize(assert(vim.uv.fs_realpath(dir)))
 local function file(name)
   local path = dir .. "/" .. name
   vim.fn.writefile({ "first of " .. name, "second", "third" }, path)
