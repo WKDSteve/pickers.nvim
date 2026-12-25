@@ -60,7 +60,7 @@ Every keymap, user command, and autocommand `pickers.nvim` registers. Kept in sy
 | `:FileGrepConfig [query]` | `:Pickers config filegrep` | `*` | Same, in the nvim config |
 | `:PickersRepeat` | `pickers.last.run()` | `?` | Reopen the most recently dispatched `:Pickers` action (same resolved scope/root/action), without re-resolving any interactive sub-picker |
 | `:PickersScopes` | `pickers.ui.scope_picker.list()` | `?` | List every scope `:Pickers` can resolve — built-in scopes plus every user-defined collection — via `notify.info`, without opening the interactive scope picker |
-| `:PickersResume` | `:Pickers builtin resume` | `?` | Reopen the last picker with its last query (the engine's own native resume/history-of-open-pickers feature); fzf-lua has no resume concept |
+| `:PickersResume` | `:Pickers builtin resume` | `?` | Reopen the last picker with its last query (the engine's own native resume/history-of-open-pickers feature). Not offered on fzf-lua: there it only warns; use `:FzfLua resume` |
 
 ---
 

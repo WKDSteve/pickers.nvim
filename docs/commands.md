@@ -260,8 +260,9 @@ resume/history-of-open-pickers feature, via `:Pickers builtin resume`. Not
 the same thing as `:PickersRepeat`: this resumes the *engine's* last picker
 session (including whatever you'd typed into the prompt); `:PickersRepeat`
 replays pickers.nvim's own last resolved scope/action from scratch, with an
-empty prompt. fzf-lua has no resume concept, so this is a documented no-op
-`notify.warn` there — see [docs/builtins.md](builtins.md).
+empty prompt. Not offered on fzf-lua: there it only warns that the builtin has
+no implementation for this engine; use fzf-lua's own `:FzfLua resume` — see
+[docs/builtins.md](builtins.md).
 
 See also [docs/cheatsheet.md](cheatsheet.md) for a condensed, single-page version of this reference.
 
