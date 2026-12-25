@@ -22,6 +22,7 @@ local link_insert = require("pickers.entry_actions.link_insert")
 local system = require("pickers.entry_actions.system")
 local tree_reveal = require("pickers.entry_actions.tree_reveal")
 local ocr_image = require("pickers.entry_actions.ocr_image")
+local place = require("pickers.entry_actions.place")
 
 local M = {}
 
@@ -80,6 +81,22 @@ local function selected_paths(prompt_bufnr)
 end
 
 ---@internal
+---As `selected_paths`, for a list whose rows are places: the rows, in the order of the list.
+---@param prompt_bufnr integer
+---@return integer[] rows
+---@return integer|nil win
+local function selected_rows(prompt_bufnr)
+  local picker = require("telescope.actions.state").get_current_picker(prompt_bufnr)
+  local entries = picker and picker:get_multi_selection() or {}
+  if #entries == 0 then entries = { selected_entry(prompt_bufnr) } end
+  local rows = vim.tbl_map(function(entry)
+    return entry.index
+  end, entries)
+  table.sort(rows)
+  return rows, picker and picker.original_win_id or nil
+end
+
+---@internal
 ---Path-copy entry action (see pickers.entry_actions.path_copy): copy the
 ---selected entries' paths in `fmt`, without closing or otherwise disturbing
 ---the picker -- same non-disruptive "stay in place" behavior as
@@ -88,6 +105,11 @@ end
 ---@return fun(prompt_bufnr: integer)
 local function do_copy(fmt)
   return function(prompt_bufnr)
+    local ctx = place.get(prompt_bufnr)
+    if ctx then
+      local rows, behind = selected_rows(prompt_bufnr)
+      return place.copy(ctx, rows, fmt, behind)
+    end
     local paths, win = selected_paths(prompt_bufnr)
     path_copy.run(fmt, paths, { win = win })
   end
@@ -114,6 +136,8 @@ end
 ---@return fun(prompt_bufnr: integer)
 local function do_system(action)
   return function(prompt_bufnr)
+    local ctx = action == "reveal" and place.get(prompt_bufnr)
+    if ctx then return place.reveal(ctx, (selected_entry(prompt_bufnr) or {}).index) end
     system.run(action, extract(selected_entry(prompt_bufnr)))
   end
 end
@@ -154,12 +178,16 @@ end
 local function do_open_background(prompt_bufnr)
   local action_state = require("telescope.actions.state")
   local entry = selected_entry(prompt_bufnr)
+  local picker = action_state.get_current_picker(prompt_bufnr)
+  local ctx = place.get(prompt_bufnr)
+  if ctx then
+    return place.background(ctx, entry and entry.index, picker and picker.original_win_id)
+  end
   local path = extract(entry)
   if not path then
     notify.warn("No valid path found")
     return
   end
-  local picker = action_state.get_current_picker(prompt_bufnr)
   local pos = entry and entry.lnum and { entry.lnum, math.max((entry.col or 1) - 1, 0) } or nil
   open_background.run(path, { win = picker and picker.original_win_id, pos = pos })
 end

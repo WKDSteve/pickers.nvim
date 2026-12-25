@@ -473,9 +473,19 @@ function M.pick_item(opts)
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
   local picker ---@type table|nil  the one on the screen
 
-  ---The one place every way out goes through, `select`'s own choice included.
-  local function watch_close()
+  ---What a new list on the screen needs. Its `close` is the one place every way out goes through, `select`'s own
+  ---choice included.
+  local function take_up()
     if type(picker) ~= "table" or type(picker.close) ~= "function" then return end
+    if opts.places then
+      local shown = picker
+      require("pickers.entry_actions.place").set(shown, {
+        places = opts.places.places,
+        close = function()
+          shown:close()
+        end,
+      })
+    end
     local close = picker.close
     picker.close = function(self, ...)
       if not self.closed then
@@ -516,7 +526,7 @@ function M.pick_item(opts)
       if picker and shown ~= picker then
         -- `Snacks.picker.resume()` makes a new one of the same options. `select` has told its end already
         picker = shown
-        watch_close()
+        take_up()
         if opts.on_open and outcome.again() then tell_open(true) end
       end
     end
@@ -637,7 +647,7 @@ function M.pick_item(opts)
       outcome.closed()
     end
   end)
-  watch_close()
+  take_up()
   tell_open()
 end
 

@@ -362,6 +362,7 @@ function M.list(opts)
   end
 
   if places then
+    view.places = places
     view.open_place = function(cmd)
       places.open(view.current(), cmd, function(how, run)
         if ended then return false end

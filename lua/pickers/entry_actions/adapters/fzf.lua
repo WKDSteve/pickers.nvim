@@ -53,6 +53,7 @@ local link_insert = require("pickers.entry_actions.link_insert")
 local system = require("pickers.entry_actions.system")
 local tree_reveal = require("pickers.entry_actions.tree_reveal")
 local ocr_image = require("pickers.entry_actions.ocr_image")
+local place = require("pickers.entry_actions.place")
 
 local M = {}
 
@@ -141,15 +142,24 @@ local function extract_all(selected, o)
   return paths
 end
 
+---What an action above does in a list whose rows are places (`M.place_actions`), by its function: the key it is on is
+---the user's to choose (`actions.files` of fzf-lua).
+---@type table<function, fun(ctx: Pickers.EntryPlaces, rows: integer[], win: integer|nil)>
+local ON_PLACES = setmetatable({}, { __mode = "k" })
+
 ---@internal
 ---Path-copy entry action (see pickers.entry_actions.path_copy), then resume.
 ---@param fmt string
 ---@return fun(selected: table|string, o: table|nil)
 local function do_copy(fmt)
-  return function(selected, o)
+  local function copy(selected, o)
     path_copy.run(fmt, extract_all(selected, o), { win = origin_win(o) })
     resume()
   end
+  ON_PLACES[copy] = function(ctx, rows, win)
+    place.copy(ctx, rows, fmt, win)
+  end
+  return copy
 end
 
 ---@internal
@@ -172,10 +182,16 @@ end
 ---@param action "open"|"reveal"
 ---@return fun(selected: table|string, o: table|nil)
 local function do_system(action)
-  return function(selected, o)
+  local function run(selected, o)
     system.run(action, extract_all(selected, o)[1])
     resume()
   end
+  if action == "reveal" then
+    ON_PLACES[run] = function(ctx, rows)
+      place.reveal(ctx, rows[1])
+    end
+  end
+  return run
 end
 
 ---@internal
@@ -227,6 +243,9 @@ local function do_open_background(selected, o)
   -- best-effort.
   open_background.run(path, { win = origin_win(o) })
   resume()
+end
+ON_PLACES[do_open_background] = function(ctx, rows, win)
+  place.background(ctx, rows[1], win)
 end
 
 ---@internal
@@ -312,6 +331,28 @@ local function do_cheatsheet()
       end,
     })
   end, 150)
+end
+
+---The actions for a list whose rows are places, on the keys they have in `actions.files` of fzf-lua (the lists of
+---`fzf_exec` have none of those). They run while fzf stays open.
+---@param ctx Pickers.EntryPlaces
+---@param rows_of fun(selected: string[]|nil): integer[]
+---@return table<string, table> actions
+function M.place_actions(ctx, rows_of)
+  local out = {}
+  local configured = require("fzf-lua.config").globals.actions
+  for key, action in pairs(configured and configured.files or {}) do
+    local run = ON_PLACES[type(action) == "table" and (action.fn or action[1]) or action]
+    if run then
+      out[key] = {
+        fn = function(selected)
+          run(ctx, rows_of(selected), (origin_win()))
+        end,
+        exec_silent = true,
+      }
+    end
+  end
+  return out
 end
 
 ---Build the fzf-lua `actions` table fragment for create_file/open_background/
