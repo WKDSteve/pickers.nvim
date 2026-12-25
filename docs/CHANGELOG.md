@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **A call of `lib.nvim.pick` can name its engine.** `list` and `select` with `engine` (a name; lib.nvim resolves an order) open on that very engine, not on the configured one; `serves` in the provider says whether it is there, and why not. No other engine stands in, also not for one that fails while it opens. With a lib.nvim without `pick.serves` the name counts for nothing, as before. `TESTS/pick_provider_spec.lua`, `TESTS/sheets/pickers-engine-*.sheet.lua`.
+
 [x] **Fix: a list of `lib.nvim.pick` with `format` and `text` is searched by `text`.** The rows were matched against the text they show, and `text` was dropped: search terms that are not on the screen found nothing. A row has two texts now (`Pickers.Item.ordinal` beside `text`) on telescope, snacks and native; the copy keys and the right-click menu name it by the shown one, and telescope marks no match in a row that does not show it. fzf matches only what it shows, so there `format` alone counts. `TESTS/sheets/pickers-two-texts-*.sheet.lua`.
 
 [x] **Fix: `../../link/dir/b.md` for the file next to the open one.** With a search root that is reached through a link, the entry kept the name of the link while Neovim had resolved the folder of the buffer and the cwd: the path relative to the buffer climbed out and back in, and a link relative to the cwd was written in full. The folders of such an entry are resolved, too (`pickers.entry_actions.relative`). `TESTS/linked_folder_spec.lua`.

@@ -17,6 +17,16 @@ A row of a `list` can show one text and be found by another: with both `format` 
 that text is both. A match is marked where the shown text holds it (the native engine marks only rows whose two texts
 are the same).
 
+## A call that names its engine
+
+A plugin can ask `list` and `select` for one engine (`engine = "telescope"`, `"fzf-lua"`, `"snacks"`, `"native"`) or
+for the first of an order that is there. pickers.nvim answers with exactly that engine, whatever `engine` you
+configured; one that is not installed is "not served": nothing opens, and the plugin gets the reason. An engine that
+fails while it opens is not replaced by another one either. On fzf-lua the title stands in front of what is typed, so
+it ends in `> ` there. What was typed is remembered only with `history.enabled`, as in every other list.
+
+This needs a lib.nvim with `pick.serves`. With an older one the name is ignored and the configured engine answers.
+
 ## What the engines cannot do
 
 * A list is not redrawn in place: `set_items`, `append`, `set_title`, `refresh` and an action with `close = false`
