@@ -89,6 +89,10 @@ through a change, `native.layout`/`native.layouts`), the count in the frame of
 the prompt, and the query history in a temp folder (per source, only after a
 choice, stepping back and forward, the limit).
 
+`quickfix_foreign_host_spec.lua` covers the quickfix preview and entries on
+another computer (`//server/share/x`), a Windows matter played on every
+system: what would look at a disk is replaced and written down.
+
 `items_spec.lua` covers `pickers.items` (the list of a caller's own rows): the
 neutral part on a fake engine (the check of a call, which rows an action gets,
 the restart that keeps the query, the columns), and what each adapter does with

@@ -17,6 +17,13 @@ unloaded files are read from disk up to the needed line, so a thousand-entry
 
 `p` toggles the preview for the session.
 
+On Windows a look at `//server/share/x` connects to that computer, and a list
+can hold what a program printed. An entry on another computer is therefore not
+read: the float names the computer instead, and `<CR>` still opens the file.
+The computers of the working directory and of the buffer you came from count as
+your own. Neovim itself looks at each file once when a list is filled (`:grep`,
+`:make`, `setqflist()`); the plugin has no part in that.
+
 ## Filter
 
 `zf` opens [`pickers.refine`](REFINE.md)'s prompt over the list's entries,
