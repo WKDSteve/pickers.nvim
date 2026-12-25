@@ -59,6 +59,7 @@ end
 ---@return fun(ctx: Pickers.Native.ActionCtx)
 local function open_with(cmd)
   return function(ctx)
+    if ctx.view.open_place then return ctx.view.open_place(cmd) end
     local path, line = need_path(ctx), ctx.line
     if not path then return end
     ctx.close()
