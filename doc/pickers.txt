@@ -298,7 +298,8 @@ Collection fields:
     ""     — list all immediate subdirs; user picks one interactively
     "xyz-" — list only subdirs whose name starts with "xyz-"
 
-  keys ({ files?: string, grep?: string, smart?: string }|nil)~
+  keys ({ files?: string, grep?: string, smart?: string,
+          filegrep?: string }|nil)~
     Optional normal-mode keymaps registered at startup.
 
   only_git (boolean|nil)~
@@ -350,6 +351,8 @@ The following are opt-in (nil, disabled by default):
   folder_smart  :Pickers folder smart (pick folder, then grep + find)
   cwd_find_all  :Pickers cwd files all ("find all" escape hatch: forces
                                         hidden+no_ignore+follow for one search)
+  focus_list    require("pickers").focus() (back into the prompt of an open
+                                        list of the native engine)
 
 Disable all keymaps: >lua
   require("pickers").setup({ keymaps = { enable = false } })
@@ -584,7 +587,8 @@ All keys are optional.  Unset keys retain their default values.
       fallback   (string, default "auto") — "auto"|"telescope"|"fzf"|"snacks"
       keys       (table)                — down, up, page_down, page_up, mark,
                                           mark_up, confirm, close,
-                                          history_back, history_forward, layout
+                                          history_back, history_forward, layout,
+                                          menu (no key by default)
       counter    (bool, default true)   — matching rows of all rows
       layout     (string, default "default") — "default"|"vertical"|"select"
       layouts    (string[])             — what keys.layout steps through
@@ -646,6 +650,8 @@ All keys are optional.  Unset keys retain their default values.
     cwd_find_all (string|nil)          — default nil (disabled) — "find all"
                                           escape hatch, forces
                                           hidden+no_ignore+follow for one search
+    focus_list   (string|nil)          — default nil (disabled) — back into the
+                                          prompt of an open native list
 
   mappings (table, default {})~
     Declarative mappings: table<name, {lhs, engine?}>, empty by default.
