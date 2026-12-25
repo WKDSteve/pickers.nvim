@@ -90,6 +90,16 @@ They are created through lib.nvim; the `VimEnter` fallback lives in the augroup 
 | `VimEnter` | none | `lua/pickers/bindings/autocmds.lua` (registered from `plugin/pickers.lua`) | Register default keymaps/usercmds at startup when the user did *not* call `setup()` (guarded by `vim.g.pickers_nvim_setup_called`). Fires once. |
 | `User` | `LazyLoad` | `lua/pickers/engines/when_loaded.lua` | Deferred engine wiring: run the one patch per engine (`pickers.engines.patcher`: in-picker keys, entry actions, history, `find.exclude`, `display.*`, PDF text preview) into telescope, fzf-lua or snacks once lazy.nvim reports that engine loaded, instead of `require`-ing it at `setup()` time. One is registered per engine that still has to be patched, and each deletes itself as soon as its own engine arrives. Not registered at all when the engine is already loaded, or when lazy.nvim is absent (a one-shot hook on `require` of the engine takes over there, scheduled right after the first `require` returns). |
 
+**`preview_mouse`** (on by default, `cfg.preview_mouse`; augroup `pickers_preview_mouse`, installed with an engine):
+
+| Event(s) | Pattern / buffer | Source File | Description |
+| --- | --- | --- | --- |
+| `WinEnter` | a picker's input, list or preview window | `lua/pickers/preview_mouse.lua` | Bind the mouse maps (double click, context menu) |
+| `FileType` | `TelescopePrompt`, `pickers_input` | `lua/pickers/preview_mouse.lua` | The same for a prompt that gets its filetype after `WinEnter` |
+| `WinLeave` | a buffer with those maps | `lua/pickers/preview_mouse.lua` | Put the previous maps back |
+
+Autocommands that live only as long as one picker or menu (tab groups tagging their prompt via `FileType`, the native list's own, `BufWipeout` watchers for dismissal) are not listed.
+
 **`quickfix`** (on by default, `cfg.quickfix.enabled`):
 
 | Event(s) | Pattern / buffer | Source File | Description |
