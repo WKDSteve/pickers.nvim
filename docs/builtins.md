@@ -142,7 +142,8 @@ Two different things that both talk about "git status":
   per-commit diff previews on `git_commits`/`git_bcommits`.
 - **`lsp_declarations`**: telescope has no picker for `textDocument/declaration`
   (only the non-list `vim.lsp.buf.declaration()`).
-- **`resume`**: fzf-lua has no picker-session resume concept.
+- **`resume`**: not wired up for fzf-lua. `:Pickers builtin resume` and
+  `:PickersResume` only warn there; use fzf-lua's own `:FzfLua resume`.
 - **`undo`**: telescope has no undo-tree picker.
 - **`filetypes` / `spell_suggest`**: snacks has no equivalent picker for either.
 - **`icons` / `lazy_specs`**: snacks-only (icon picker; lazy.nvim plugin specs)
