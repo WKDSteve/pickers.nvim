@@ -68,6 +68,25 @@ function M.probe(requested)
   return nil, nil
 end
 
+---The engines by their names in `lib.nvim.pick`.
+---@type table<string, string>
+local LIB_NAMES =
+  { telescope = "telescope", ["fzf-lua"] = "fzf", snacks = "snacks", native = "native" }
+
+---The engine a caller of `lib.nvim.pick` names, and no other one: neither the configured engine nor "auto" stands in.
+---@param name string  In the words of `lib.nvim.pick`: "telescope"|"fzf-lua"|"snacks"|"native"
+---@return table|nil mod
+---@return string|nil reason  nil with a nil `mod`: no engine of this plugin
+function M.by_name(name)
+  local own = LIB_NAMES[name]
+  if not own then return nil, nil end
+  local mod = try_load(own)
+  if own == "native" then return mod, not mod and "this lib.nvim is too old for it" or nil end
+  local reason = require("lib.nvim.pick.engines").missing(name)
+  if reason or not mod then return nil, reason or "not installed" end
+  return mod, nil
+end
+
 ---Load the best available engine, respecting the config default.
 ---@param requested Pickers.Engine|nil  Override; nil → use config default.
 ---@return table|nil  Engine module, or nil when nothing is available.

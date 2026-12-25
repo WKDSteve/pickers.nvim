@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **A call of `lib.nvim.pick` can name its engine.** `list` and `select` with `engine` (a name; lib.nvim resolves an order) open on that very engine, not on the configured one; `serves` in the provider says whether it is there, and why not. No other engine stands in, also not for one that fails while it opens. With a lib.nvim without `pick.serves` the name counts for nothing, as before. `TESTS/pick_provider_spec.lua`, `TESTS/sheets/pickers-engine-*.sheet.lua`.
+
 [x] **Fix: `git_status_filtered` does not block the editor on git.** Both git calls run in the background and the list opens when they have answered; the newer of two calls wins. The list takes the focus, so it stays closed, with a message, once the user is in another window or buffer or in Insert mode. `TESTS/git_status_async_spec.lua`.
 
 [x] **Fix: a list of `lib.nvim.pick` with `format` and `text` is searched by `text`.** The rows were matched against the text they show, and `text` was dropped: search terms that are not on the screen found nothing. A row has two texts now (`Pickers.Item.ordinal` beside `text`) on telescope, snacks and native; the copy keys and the right-click menu name it by the shown one, and telescope marks no match in a row that does not show it. fzf matches only what it shows, so there `format` alone counts. `TESTS/sheets/pickers-two-texts-*.sheet.lua`.
