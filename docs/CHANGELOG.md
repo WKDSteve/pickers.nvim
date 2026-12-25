@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix (Windows): the quickfix preview went to another computer by itself.** Moving through a list with an entry like `//server/share/x`, which can come from the output of a program, connected to that server. Such an entry is not read any more: the float names the computer, `<CR>` opens the file as before. The computers of the working directory and of the buffer one came from are not asked about. `TESTS/quickfix_foreign_host_spec.lua`.
+
 [x] **`<Tab>` after `:{PascalName}Files`, `Grep` and `Smart` of a collection** typed a tab character. They take no argument, so it offers nothing, as after `:FindConfig` and the like. `TESTS/pickers_spec.lua`.
 
 [x] **The native engine has layouts, a count and a history.** Three layouts (`default`: the preview beside the rows, `vertical`: above them, `select`: none, smaller), set with `native.layout` and changed in an open list with `<M-p>` (`native.keys.layout`, order in `native.layouts`); query, cursor and marks stay. The frame of the prompt shows matching rows of all rows (`native.counter`). With `history.enabled` the queries of a list are kept per title and recalled with `<C-Up>`/`<C-Down>` (`native.keys.history_back`/`history_forward`). One key written in two spellings (`<c-y>`, `<C-y>`) is bound once.
