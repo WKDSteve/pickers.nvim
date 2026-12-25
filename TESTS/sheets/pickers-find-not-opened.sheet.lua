@@ -67,7 +67,7 @@ return {
       note = "files with fzf",
     },
     {
-      wait = [[vim.bo.filetype == "fzf" and vim.fn.mode() == "t"]],
+      wait = [[_G.fzf_ready()]],
       timeout = 15000,
       note = "opens",
     },
@@ -86,7 +86,7 @@ return {
       note = "grep with fzf",
     },
     {
-      wait = [[vim.bo.filetype == "fzf" and vim.fn.mode() == "t"]],
+      wait = [[_G.fzf_ready()]],
       timeout = 15000,
       note = "opens",
     },
@@ -105,7 +105,7 @@ return {
       note = "smart with fzf",
     },
     {
-      wait = [[vim.bo.filetype == "fzf" and vim.fn.mode() == "t"]],
+      wait = [[_G.fzf_ready()]],
       timeout = 15000,
       note = "opens",
     },

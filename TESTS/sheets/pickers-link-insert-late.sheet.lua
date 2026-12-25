@@ -98,7 +98,7 @@ return {
     { wait = [[vim.fn.mode() == "n"]], timeout = 5000 },
     { lua = [[_G.open("fzf", false)]], note = "fzf: nothing changes behind the list" },
     {
-      wait = [[_G.on_screen("beta") and vim.bo.filetype == "fzf" and vim.fn.mode() == "t"]],
+      wait = [[_G.fzf_ready() and _G.on_screen("beta")]],
       timeout = 15000,
       note = "the list",
     },
@@ -113,7 +113,7 @@ return {
     { wait = [[vim.fn.mode() == "n"]], timeout = 5000 },
     { lua = [[_G.open("fzf", true)]], note = "fzf: the window gets another buffer meanwhile" },
     {
-      wait = [[_G.on_screen("beta") and vim.bo.filetype == "fzf" and vim.fn.mode() == "t"]],
+      wait = [[_G.fzf_ready() and _G.on_screen("beta")]],
       timeout = 15000,
       note = "the list",
     },
@@ -140,7 +140,7 @@ return {
     },
     { lua = [[_G.open("fzf", false)]], note = "fzf closed: nothing changes behind the list" },
     {
-      wait = [[_G.on_screen("beta") and vim.bo.filetype == "fzf" and vim.fn.mode() == "t"]],
+      wait = [[_G.fzf_ready() and _G.on_screen("beta")]],
       timeout = 15000,
       note = "the list",
     },
@@ -158,7 +158,7 @@ return {
       note = "fzf closed: the window gets another buffer meanwhile",
     },
     {
-      wait = [[_G.on_screen("beta") and vim.bo.filetype == "fzf" and vim.fn.mode() == "t"]],
+      wait = [[_G.fzf_ready() and _G.on_screen("beta")]],
       timeout = 15000,
       note = "the list",
     },
