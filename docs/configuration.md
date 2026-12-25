@@ -123,6 +123,7 @@ require("pickers").setup({
     folder_smart = nil,            -- Smart (grep + find) in picked folder  (disabled by default)
     cwd_find_all = nil,            -- "Find all" escape hatch: forces hidden+no_ignore+follow
                                     -- for one search in CWD (disabled by default)
+    focus_list   = nil,            -- Back into an open list of the native engine (disabled by default)
   },
 
   -- Declarative mappings: a second, more flexible keymap surface alongside

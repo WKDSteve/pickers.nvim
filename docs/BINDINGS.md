@@ -34,6 +34,7 @@ Every keymap, user command, and autocommand `pickers.nvim` registers. Kept in sy
 | *None* (`nil`) | `"config_smart"` | `:Pickers config smart` | Combined grep + find in nvim config *(disabled by default)* |
 | *None* (`nil`) | `"folder_smart"` | `:Pickers folder smart` | Pick a folder, then combined grep + find *(disabled by default)* |
 | *None* (`nil`) | `"cwd_find_all"` | `:Pickers cwd files all` | "Find all" escape hatch: forces hidden+no_ignore+follow for one search *(disabled by default)* |
+| *None* (`nil`) | `"focus_list"` | `require("pickers").focus()` | Back into the prompt of an open list of the native engine that lost the focus *(not bound by default)* |
 
 ---
 
@@ -164,12 +165,15 @@ Only with `engine = "native"` (off by default). Bound in the prompt of the list,
 | `history_back` | `<C-Up>` | The query typed into this list before (with `history.enabled`) |
 | `history_forward` | `<C-Down>` | The next newer query; past the newest, what you had typed |
 | `layout` | `<M-p>` | The next layout of `native.layouts`: `default`, `vertical`, `select` |
+| `menu` | *(not bound)* | The menu of the row under the cursor: what a right click on it opens, without the mouse |
 | `confirm` | `<CR>` | Choose the marked rows, else the row under the cursor |
 | `close` | `<Esc>` | Close the list |
 
 The in-picker actions of the table above (`keys.*`: `split`, `vsplit`, `tab`, `open_background`, `create_file`, the `copy_*` family, `markdown_link`, `markdown_link_insert`, `open_system`, `reveal_in_manager`, `reveal_in_tree`, `ocr_image`, `cheatsheet`, `preview_scroll_left`/`_right`) are bound in the native list too, each on its key presses (`<C-y>`), never on a chord (`[a`). Not bound there: `history_back`/`history_forward`, `preview_toggle`, `tab_next`/`tab_prev`. A key of `native.keys` or of the call wins over them.
 
-A list that lost the focus (a click outside, `<C-w>w`) stays open. `require("pickers").focus()` puts the cursor back into its prompt; no key is bound to it by default.
+A list that lost the focus (a click outside, `<C-w>w`) stays open. `keymaps.focus_list` (not bound by default; the same as `require("pickers").focus()`) puts the cursor back into its prompt.
+
+Every way of the mouse has a key: the row with `down`/`up`, choosing with `confirm`, the preview with `keys.preview_scroll_down`/`_up`, the menu of the row with `menu`, the way back into the list with `keymaps.focus_list`. The last two are named actions without a default key.
 
 | Mouse in the native list | Does |
 | --- | --- |

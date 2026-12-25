@@ -475,6 +475,28 @@ end
 ---focus sits there while the user points at the list or the preview, and a mapping is looked up
 ---in the buffer that has the focus, not in the one under the pointer. So the window that gets
 ---the menu is the one under the mouse.
+---Open the menu of `part` of `picker`.
+---@param picker table
+---@param part "list"|"preview"
+---@param win integer
+---@param at_mouse boolean  At the pointer; false: at the text cursor.
+---@return boolean opened
+local function open_menu(picker, part, win, at_mouse)
+  local items = M.menu_items(picker, part, win)
+  if not items or #items == 0 then return false end
+  -- an engine that closes its picker when the focus leaves it (telescope) holds it open
+  if type(picker.before_menu) == "function" then pcall(picker.before_menu, picker) end
+  local surf = require("lib.nvim.contextmenu").open(items, { mouse = at_mouse })
+  -- and gets the focus back once the menu is gone (an entry that closed the picker runs first)
+  if surf and type(surf.on_close) == "function" and type(picker.after_menu) == "function" then
+    surf:on_close(function()
+      M._focus_back(picker)
+    end)
+  end
+  -- the menu opens above the picker's floats on its own (lib.nvim.ui.kit.menu, lib.nvim@63ebb1d)
+  return true
+end
+
 local function right_click()
   local win = vim.fn.getmousepos().winid
   local picker, part = M.find_picker(win)
@@ -497,18 +519,18 @@ local function right_click()
       pcall(vim.api.nvim_win_set_cursor, win, { pos.line, math.max(pos.column - 1, 0) })
     end
   end
-  local items = M.menu_items(picker, part, win)
-  if not items or #items == 0 then return end
-  -- an engine that closes its picker when the focus leaves it (telescope) holds it open
-  if type(picker.before_menu) == "function" then pcall(picker.before_menu, picker) end
-  local surf = require("lib.nvim.contextmenu").open(items, { mouse = true })
-  -- and gets the focus back once the menu is gone (an entry that closed the picker runs first)
-  if surf and type(surf.on_close) == "function" and type(picker.after_menu) == "function" then
-    surf:on_close(function()
-      M._focus_back(picker)
-    end)
-  end
-  -- the menu opens above the picker's floats on its own (lib.nvim.ui.kit.menu, lib.nvim@63ebb1d)
+  open_menu(picker, part, win, true)
+end
+
+---The menu of the row the cursor of a list is on, without the mouse: what a right click on that row opens,
+---at the text cursor.
+---@param win integer  A window of the picker (its prompt, its rows).
+---@return boolean opened  false: `win` is of no picker, the feature is off, or the row has no entry.
+function M.menu(win)
+  if not enabled() then return false end
+  local picker = M.find_picker(win)
+  if not picker or not picker.list or not picker.list.win then return false end
+  return open_menu(picker, "list", picker.list.win.win, false)
 end
 
 ---@param buf integer

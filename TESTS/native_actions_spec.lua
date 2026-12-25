@@ -380,6 +380,19 @@ do
   check("no chord it cannot press", not text:find("[a", 1, true))
   check("no action it does not have", not text:find("history", 1, true))
   check("the mouse", text:find("right click", 1, true))
+  check(
+    "the menu of the row has no key and is named with its option",
+    text:find("%(not bound%)%s+Menu of the row %(native%.keys%.menu%)") ~= nil
+  )
+  check(
+    "nor has the way back into the list",
+    text:find("%(not bound%)%s+Back into this list from another window %(keymaps%.focus_list%)")
+      ~= nil
+  )
+  check(
+    "and no key opens the menu by default",
+    map_of(api.nvim_win_get_buf(view.windows().prompt), "<M-m>") == nil
+  )
 
   local floats_before = #api.nvim_list_wins()
   press(view, "<C-/>")
@@ -680,6 +693,49 @@ do
   same("in a new tab", #api.nvim_list_tabpages(), 2)
   vim.cmd("silent! tabonly")
   close_all()
+end
+
+-- ── the same menu and the way back, by key ──────────────────────────────────
+print("native actions: the menu of the row and the way back, by key")
+do
+  local before = vim.deepcopy(config.get())
+  config.apply({
+    native = { keys = { menu = { "<M-m>" } } },
+    keymaps = { focus_list = "<leader>zl" },
+  })
+  require("pickers.bindings.keymaps").register(config.get().keymaps)
+
+  local view = open()
+  local wins = view.windows()
+  check(
+    "the key of native.keys.menu is in the prompt",
+    map_of(api.nvim_win_get_buf(wins.prompt), "<M-m>") ~= nil
+  )
+  -- the pointer is somewhere else: the key means the row of the cursor
+  pointer = { winid = view.origin(), line = 1, column = 1 }
+  press(view, "<Down>")
+  menu = nil
+  press(view, "<M-m>")
+  check("it opens the menu", menu ~= nil)
+  vim.fn.setreg('"', "")
+  entry("Copy path").cmd()
+  same("of the row the cursor is on, not the pointer", vim.fn.getreg('"'), two)
+  check("the list stays open under it", not view.is_closed())
+  local text = table.concat(actions.lines(view), "\n")
+  check("the cheatsheet names the key", text:find("<M%-m>%s+Menu of the row") ~= nil)
+  check("and the key that leads back", text:find("<leader>zl%s+Back into this list") ~= nil)
+
+  api.nvim_set_current_win(view.origin())
+  vim.cmd("stopinsert")
+  settle()
+  local back = vim.fn.maparg("<leader>zl", "n", false, true)
+  check("keymaps.focus_list is a normal-mode key", type(back.callback) == "function")
+  back.callback()
+  check("that leads back into the prompt", api.nvim_get_current_win() == wins.prompt)
+  close_all()
+  pcall(vim.keymap.del, "n", "<leader>zl")
+  config.reset()
+  config.apply(before)
 end
 
 vim.fn.getmousepos = real_mousepos

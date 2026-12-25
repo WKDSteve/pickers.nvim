@@ -21,6 +21,7 @@
 ---@field folder_smart? string|nil   Smart (grep + find) in picked folder (default: nil)
 ---@field cwd_filegrep? string|nil   Files by path + `grep=<pattern>` content filter in cwd (default: nil)
 ---@field cwd_find_all? string|nil   Find files in cwd, forcing hidden+no_ignore+follow for this search only (default: nil)
+---@field focus_list? string|nil   Back into the prompt of an open list of the native engine (default: nil)
 
 -- ###########################################################################
 -- Declarative mappings (flat name -> {lhs, engine?})

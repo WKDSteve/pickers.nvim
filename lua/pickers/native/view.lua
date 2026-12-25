@@ -679,6 +679,9 @@ function M.open(spec)
     layout = function()
       view.next_layout()
     end,
+    menu = function()
+      require("pickers.preview_mouse").menu(prompt.winid)
+    end,
     confirm = view.confirm,
     close = view.close,
   }

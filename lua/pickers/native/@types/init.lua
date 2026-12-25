@@ -71,7 +71,7 @@
 ---@field sync_ms? number  How long `<CR>` waits for a list that is still being filtered (default 300).
 ---@field scheme? "default"|"path"  How matches are scored, as fzf's `--scheme` (default "default").
 ---@field fallback? Pickers.Engine  The engine that answers what the native one does not have yet (default "auto").
----@field keys? table<string, string[]>  Action (`down`, `up`, `page_down`, `page_up`, `mark`, `mark_up`, `history_back`, `history_forward`, `layout`, `confirm`, `close`) -> keys.
+---@field keys? table<string, string[]>  Action (`down`, `up`, `page_down`, `page_up`, `mark`, `mark_up`, `history_back`, `history_forward`, `layout`, `menu`, `confirm`, `close`) -> keys.
 ---@field preview? Pickers.NativePreviewConfig
 ---@field counter? boolean  Matching rows of all rows in the frame of the prompt (default true).
 ---@field layout? "default"|"vertical"|"select"  How a list opens (default "default").

@@ -30,6 +30,7 @@ local M = {
       history_back = { "<C-Up>" },
       history_forward = { "<C-Down>" },
       layout = { "<M-p>" }, -- the next of `layouts`
+      menu = {}, -- the menu of the row, as a right click on it opens; no key by default
     },
     counter = true, -- "12/340" in the frame of the prompt: matching rows of all rows
     -- How a list is arranged: "default" (the preview beside the rows), "vertical" (the preview above them),
@@ -141,6 +142,9 @@ local M = {
     -- search only, regardless of configured find.* defaults. Opt-in, nil by
     -- default -- same as cwd_files. Equivalent to `:Pickers cwd files all`.
     cwd_find_all = nil,
+    -- Back into the prompt of a list of the native engine that lost the focus (a click outside, <C-w>w).
+    -- Opt-in, nil by default; the same as require("pickers").focus().
+    focus_list = nil,
   },
 
   -- Declarative mappings: one flat surface listing every picker action by

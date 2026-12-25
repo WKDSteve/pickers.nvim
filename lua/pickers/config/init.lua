@@ -81,6 +81,7 @@ local KEYMAP_ACTIONS = {
   "folder_smart",
   "cwd_filegrep",
   "cwd_find_all",
+  "focus_list",
 }
 
 ---Every action of `keys` that takes a key (`enable` and `open_background_show` are switches).

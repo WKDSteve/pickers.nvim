@@ -304,9 +304,13 @@ local MOVES = {
   { "history_back", "Previous query of this list (with history.enabled)" },
   { "history_forward", "Next query of this list" },
   { "layout", "Next layout" },
+  { "menu", "Menu of the row" },
   { "confirm", "Choose" },
   { "close", "Close" },
 }
+
+---Actions that have no key by default and are listed all the same, with the option that binds them.
+local UNBOUND = { menu = "native.keys.menu" }
 
 ---The cheatsheet of `view`: what its keys do, read from the keys it has.
 ---@param view Pickers.Native.View
@@ -327,8 +331,15 @@ function M.lines(view)
     if type(lhs) == "string" then lhs = { lhs } end
     if type(lhs) == "table" and #lhs > 0 then
       list[#list + 1] = { table.concat(lhs, " / "), move[2] }
+    elseif UNBOUND[move[1]] then
+      list[#list + 1] = { "(not bound)", move[2] .. " (" .. UNBOUND[move[1]] .. ")" }
     end
   end
+  local back = (cfg.keymaps or {}).focus_list
+  list[#list + 1] = {
+    type(back) == "string" and back ~= "" and back or "(not bound)",
+    "Back into this list from another window (keymaps.focus_list)",
+  }
   groups[#groups + 1] = { "List", list }
 
   -- the keys of this very list: what its caller bound

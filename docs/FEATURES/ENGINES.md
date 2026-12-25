@@ -120,8 +120,9 @@ can be open at once. `require("pickers.engines.native").current()` is the list t
 cursor is in. `require("pickers").current()` is that list, else the open one
 the cursor was in last, and `require("pickers").focus()` puts the cursor back
 into its prompt from any window (false when no list is open). No key is bound
-to it; bind one yourself, for example
-`vim.keymap.set("n", "<leader>sp", function() require("pickers").focus() end)`.
+to it; `keymaps.focus_list = "<leader>sp"` binds one. The menu of the row (a
+right click) opens without the mouse with `native.keys.menu`, which has no
+default key either. The cheatsheet of a list names both, bound or not.
 Rows that arrive while the cursor is elsewhere do not take the focus back, and
 a source that answers after the list was closed changes nothing. The highlight
 groups are `PickersNativeMatch` (the matched
