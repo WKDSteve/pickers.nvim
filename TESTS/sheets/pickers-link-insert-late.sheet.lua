@@ -1,5 +1,7 @@
 -- Feature pickers.keys (TESTS/sheets/features.lua) on every real engine: <M-n> writes its link after the list is closed.
 -- When the window behind shows another buffer by then, nothing is written and a message says so.
+-- fzf-lua is asked twice: by default it only hides its list before a key acts, with `no_hide` it closes the list and
+-- forgets which window it was opened from.
 return {
   id = "pickers.link-insert-late",
   feature = "pickers.keys",
@@ -125,6 +127,55 @@ return {
     {
       expect = [[_G.eq({ _G.text(_G.note), _G.text(_G.other) }, { "here", "" })]],
       note = "neither into the buffer it was asked for nor into the other one",
+    },
+    {
+      expect = [[require("fzf-lua.utils").__CTX() ~= nil]],
+      note = "fzf-lua only hid this list and kept its own context of it",
+    },
+    { input = "<Esc>", note = "Normal mode" },
+    { wait = [[vim.fn.mode() == "n"]], timeout = 5000 },
+    {
+      lua = [[require("fzf-lua").setup({ defaults = { no_hide = true } }, true)]],
+      note = "from here on fzf-lua closes its list instead of hiding it",
+    },
+    { lua = [[_G.open("fzf", false)]], note = "fzf closed: nothing changes behind the list" },
+    {
+      wait = [[_G.on_screen("beta") and vim.bo.filetype == "fzf" and vim.fn.mode() == "t"]],
+      timeout = 15000,
+      note = "the list",
+    },
+    { steady = 150 },
+    { input = "<M-n>", note = "a link to the row" },
+    {
+      wait = [[_G.text(_G.note):find("beta.txt", 1, true) ~= nil]],
+      timeout = 9000,
+      note = "it is written",
+    },
+    { input = "<Esc>", note = "Normal mode" },
+    { wait = [[vim.fn.mode() == "n"]], timeout = 5000 },
+    {
+      lua = [[_G.open("fzf", true)]],
+      note = "fzf closed: the window gets another buffer meanwhile",
+    },
+    {
+      wait = [[_G.on_screen("beta") and vim.bo.filetype == "fzf" and vim.fn.mode() == "t"]],
+      timeout = 15000,
+      note = "the list",
+    },
+    { steady = 150 },
+    { input = "<M-n>", note = "a link to the row" },
+    {
+      wait = [[table.concat(_G.notes, "|"):find("no link inserted", 1, true) ~= nil]],
+      timeout = 9000,
+      note = "it says that nothing was written",
+    },
+    {
+      expect = [[_G.eq({ _G.text(_G.note), _G.text(_G.other) }, { "here", "" })]],
+      note = "neither into the buffer it was asked for nor into the other one",
+    },
+    {
+      expect = [[require("fzf-lua.utils").__CTX() == nil]],
+      note = "fzf-lua closed this list and has no context of its own any more",
     },
     { input = "<Esc>", note = "Normal mode" },
     { wait = [[vim.fn.mode() == "n"]], timeout = 5000 },

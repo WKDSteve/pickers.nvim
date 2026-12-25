@@ -57,15 +57,23 @@ local ocr_image = require("pickers.entry_actions.ocr_image")
 local M = {}
 
 ---@internal
----fzf-lua's cached invocation context window: the window the picker was
----opened from, same role as telescope's original_win_id / snacks' picker.main.
+---The window the picker was opened from, same role as telescope's
+---original_win_id / snacks' picker.main. fzf-lua keeps it in the options of the
+---run. Its cached context (`utils.__CTX()`) is there only while the list is
+---hidden (the `hide` profile, on by default): a list that is closed (`no_hide`,
+---another profile, fzf-tmux) has cleared it before the action runs.
+---@param o table|nil  fzf-lua's options of the run
 ---@return integer|nil
 ---@return integer|nil buf  what that window showed when the picker opened
-local function origin_win()
-  local ok, ctx = pcall(function()
-    return require("fzf-lua.utils").__CTX()
-  end)
-  if not (ok and ctx) then return nil, nil end
+local function origin_win(o)
+  local ctx = type(o) == "table" and o.__CTX or nil
+  if not ctx then
+    local ok, cached = pcall(function()
+      return require("fzf-lua.utils").__CTX()
+    end)
+    ctx = ok and cached or nil
+  end
+  if not ctx then return nil, nil end
   return ctx.winid, ctx.bufnr
 end
 
@@ -139,7 +147,7 @@ end
 ---@return fun(selected: table|string, o: table|nil)
 local function do_copy(fmt)
   return function(selected, o)
-    path_copy.run(fmt, extract_all(selected, o), { win = origin_win() })
+    path_copy.run(fmt, extract_all(selected, o), { win = origin_win(o) })
     resume()
   end
 end
@@ -152,7 +160,7 @@ end
 ---@param selected table|string
 ---@param o table|nil  fzf-lua's options of the run
 local function do_link_insert(selected, o)
-  local paths, win, buf = extract_all(selected, o), origin_win()
+  local paths, win, buf = extract_all(selected, o), origin_win(o)
   vim.defer_fn(function()
     link_insert.run(paths, { win = win, buf = buf })
   end, 50)
@@ -217,7 +225,7 @@ local function do_open_background(selected, o)
   end
   -- No line/col here (would need to parse the raw grep-formatted entry) --
   -- best-effort.
-  open_background.run(path, { win = origin_win() })
+  open_background.run(path, { win = origin_win(o) })
   resume()
 end
 
