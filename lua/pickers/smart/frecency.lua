@@ -36,7 +36,9 @@
 --- lib.nvim.bindings.autocmd the same way, with no standalone fallback
 --- (LUA-01).
 
+local entry_key = require("lib.nvim.fs.entry_key")
 local lib_autocmd = require("lib.nvim.bindings.autocmd")
+local normkey = require("lib.nvim.fs.normkey")
 
 local M = {}
 
@@ -100,13 +102,14 @@ local function store(cfg)
   return handle
 end
 
----Record a visit to `abspath`. Marks the in-memory store dirty; call
----`M.flush()` (or wait for the `VimLeavePre` autocmd from `M.patch()`) to
+---Record a visit to `abspath`, with the links of its folder resolved: one file
+---is one entry, whatever it was opened through. Marks the in-memory store dirty;
+---call `M.flush()` (or wait for the `VimLeavePre` autocmd from `M.patch()`) to
 ---persist it.
 ---@param cfg     Pickers.Config
 ---@param abspath string
 function M.record(cfg, abspath)
-  store(cfg):record(abspath)
+  store(cfg):record(entry_key(abspath))
 end
 
 ---Frecency score for `abspath` -- combines visit frequency (log-dampened, so
@@ -116,7 +119,8 @@ end
 ---@param abspath string
 ---@return number
 function M.score(cfg, abspath)
-  return store(cfg):score(abspath)
+  -- a visit recorded before the folder was resolved has the name it was opened by
+  return math.max(store(cfg):score(entry_key(abspath)), store(cfg):score(abspath))
 end
 
 ---Write any pending visits to disk. No-op when nothing changed since the
@@ -159,17 +163,54 @@ end
 ---Build the `abspath -> weighted bonus` lookup table `score.rank` expects,
 ---for exactly the candidate paths in this query (no point scoring paths
 ---that aren't even in the result set).
+---
+---Runs with every keystroke, so only the search roots are resolved, not the
+---folder of each candidate: below a root nothing follows a link.
 ---@param cfg     Pickers.Config
 ---@param abspaths string[]
+---@param roots?  string[]  the search roots, as the candidates have them; without them each folder is resolved
 ---@return table<string, number>
-function M.lookup(cfg, abspaths)
+function M.lookup(cfg, abspaths, roots)
   -- The gate stays here rather than in the store: disabled means "do not
   -- read the file at all", and a store cannot know what a caller's config
   -- switch means.
   if not (cfg.smart.frecency and cfg.smart.frecency.enabled) then return {} end
   -- The weight is passed per call, not baked into the handle: a store handle
   -- lives for the session and `smart.frecency.weight` can change under it.
-  return store(cfg):lookup(abspaths, cfg.smart.frecency.weight or 1.0)
+  local weight = cfg.smart.frecency.weight or 1.0
+  local bonus = store(cfg):lookup(abspaths, weight)
+
+  local asked, real_names = {}, {}
+  local function ask(path, name)
+    if name ~= path then
+      asked[path] = name
+      real_names[#real_names + 1] = name
+    end
+  end
+  if not roots then
+    local folders = {}
+    for _, path in ipairs(abspaths) do
+      ask(path, entry_key(path, folders))
+    end
+  end
+  for _, root in ipairs(roots or {}) do
+    -- a root on another computer stays as it is
+    local real = root:find("^[/\\][/\\]") and root or normkey(root)
+    real = real:gsub("/+$", "")
+    local prefix = root:gsub("/+$", "") .. "/"
+    if real .. "/" ~= prefix then
+      for _, path in ipairs(abspaths) do
+        if vim.startswith(path, prefix) then ask(path, real .. path:sub(#prefix)) end
+      end
+    end
+  end
+  if #real_names > 0 then
+    local found = store(cfg):lookup(real_names, weight)
+    for path, name in pairs(asked) do
+      if (found[name] or 0) > (bonus[path] or 0) then bonus[path] = found[name] end
+    end
+  end
+  return bonus
 end
 
 ---Test-only: drop the in-memory cache so the next call re-reads from disk
