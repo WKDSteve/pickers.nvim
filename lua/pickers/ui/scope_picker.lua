@@ -39,6 +39,9 @@ function M.open(callback)
       title = "Pickers — Scope",
       items = scopes,
       on_select = callback,
+      on_cancel = function()
+        callback(nil)
+      end,
     })
   else
     vim.ui.select(scopes, { prompt = "Scope:" }, callback)

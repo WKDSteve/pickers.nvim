@@ -14,6 +14,9 @@ function M.open(callback)
       title = "Pickers — Action",
       items = ACTIONS,
       on_select = callback,
+      on_cancel = function()
+        callback(nil)
+      end,
     })
   else
     vim.ui.select(ACTIONS, { prompt = "Action:" }, callback)
