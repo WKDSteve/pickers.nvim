@@ -428,7 +428,8 @@ local function modes_previewer(state, conf)
     end,
     get_buffer_by_name = function(_, entry)
       -- the entry's position, not its text: two entries may read the same
-      return state:current() .. "\0" .. tostring(entry.index or entry.value.text)
+      -- no NUL in it: telescope asks `vim.filetype.match` about the name, which raises on 0.11 then
+      return state:current() .. " " .. tostring(entry.index or entry.value.text)
     end,
     define_preview = function(self, entry)
       local spec = state:spec(entry.value)

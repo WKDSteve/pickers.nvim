@@ -9,7 +9,8 @@ return {
   title = "pickers.items on telescope: the list shows, two rows are marked, a key acts on them, the query stays",
   task = "pickers.nvim/abnahme-runde-pickers-nvim-im-echten-editor",
   engine = "rpc",
-  sizes = { { rows = 24, cols = 100 } },
+  -- the second is wide enough for telescope's preview
+  sizes = { { rows = 24, cols = 100 }, { rows = 30, cols = 160 } },
   requires = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua").add_deps("plenary.nvim", "telescope.nvim")]],

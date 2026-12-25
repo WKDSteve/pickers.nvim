@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a preview of its own on telescope raised on Neovim 0.11.** A list with `preview` (`pickers.items`, `lib.nvim.pick`) showed "E976: Using a Blob as a String" for every row: the name of the preview buffer held a NUL, and telescope asks `vim.filetype.match` about it. `TESTS/sheets/pickers-items-telescope.sheet.lua`, in a size with a preview.
+
 [x] **`:PickersResume` and `:Pickers builtin resume` work on fzf-lua.** They only warned there that fzf-lua had no such thing, but it has: the last list comes back with what was typed. Without a list before, fzf-lua says that there is nothing to resume. `TESTS/sheets/pickers-resume-command-fzf-lua.sheet.lua`.
 
 [x] **Fix: on fzf-lua a list of `lib.nvim.pick` that was replaced in the same step took the next one with it.** The first list of an editor waits for the version of fzf; after `set_items`, or `close()` and a new list, both opened then, fzf-lua built the second into the window of the first, and the late close of the first ended it as dismissed. The same after `close()` and a new list with the version known. A list that nobody waits for any more is not opened now (`still_wanted`), and a close that is still to come is done before the next list opens. `TESTS/sheets/pickers-replaced-fzf-lua.sheet.lua`.
