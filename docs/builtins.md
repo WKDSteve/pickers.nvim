@@ -106,7 +106,7 @@ Two different things that both talk about "git status":
   preview and all, with no staged/unstaged split.
 - **`git_status_filtered`** is pickers.nvim's own in-house list (like `browse`/
   `explorer`'s fzf-lua row — no native counterpart on any engine has this),
-  built from `lib.nvim.git.status_porcelain` (the same porcelain parser
+  built from `lib.nvim.git.status_porcelain_async` (the same porcelain parser
   gitsuite.nvim and filetree.nvim already use — no second parser). It is
   filterable to staged/unstaged/both (a file after `git rm --cached` is `D` under
   staged, `??` under the other two), with the filter switchable via three
@@ -114,9 +114,9 @@ Two different things that both talk about "git status":
   when it was written `pick_item()` had no per-call keys on any of the three
   engines ([`pickers.items`](FEATURES/ITEMS.md) has them since; the rows stay,
   they need no key to remember). git runs in the background and the list opens
-  once it has answered; asked twice, the newer call wins, and an answer that
-  arrives after you went elsewhere (window, buffer, cwd, Insert mode) is
-  dropped. Picking a file row opens it; `pickers.entry_actions` (`<C-y>`/`<M-y>`/
+  once it has answered; asked twice, the newer call wins. The list takes the
+  focus, so once you went elsewhere (another window or buffer, Insert mode) it
+  stays closed and a message names the command that opens it. Picking a file row opens it; `pickers.entry_actions` (`<C-y>`/`<M-y>`/
   `<M-l>`, `[a`/`ML`, …) apply automatically, same as any other `pick_item()`-based
   list here.
 

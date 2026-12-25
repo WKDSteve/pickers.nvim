@@ -163,34 +163,39 @@ end
 ---@field engine_mod? table
 ---@field dir? string  Git dir/cwd to query (`git -C <dir> status ...`). Defaults to the cwd.
 ---@field filter? Pickers.GitStatusFiltered.Filter  Defaults to "all".
+---@field asked? Pickers.GitStatusFiltered.Place  @internal Where the first list was asked for, passed on by its filter rows.
+
+---@class Pickers.GitStatusFiltered.Place
+---@field win integer
+---@field buf integer
+---@field mode string  First letter of the mode.
 
 ---Number of the newest `open()` call: the answer of an older one is dropped.
 local latest = 0
 
----Where the user is, as far as an answer that opens a list has to know it.
----@return { win: integer, buf: integer, cwd: string, mode: string }
+---@return Pickers.GitStatusFiltered.Place
 local function place()
   return {
     win = vim.api.nvim_get_current_win(),
     buf = vim.api.nvim_get_current_buf(),
-    cwd = vim.fn.getcwd(),
     mode = vim.api.nvim_get_mode().mode:sub(1, 1),
   }
 end
 
----Whether a list asked for at `from` would still be wanted now: same window and
----buffer, same cwd (unless the call named its own `dir`), and no other mode
----entered since. Falling back to Normal mode is fine: an engine that closes its
----own list (the filter rows) leaves Insert mode only afterwards.
----@param from table  What `place()` returned when the call was made.
----@param own_dir boolean
+---Whether the user is still at one of `places`: same window, same buffer, and
+---no other mode entered since (the list would take the keys typed there).
+---Falling back to Normal mode is fine: an engine that closes its own list (the
+---filter rows) leaves Insert mode only afterwards.
+---@param places Pickers.GitStatusFiltered.Place[]
 ---@return boolean
-local function still_there(from, own_dir)
+local function still_there(places)
   local now = place()
-  return now.win == from.win
-    and now.buf == from.buf
-    and (own_dir or now.cwd == from.cwd)
-    and (now.mode == from.mode or now.mode == "n")
+  local at, mode = false, now.mode == "n"
+  for _, p in ipairs(places) do
+    at = at or (now.win == p.win and now.buf == p.buf)
+    mode = mode or now.mode == p.mode
+  end
+  return at and mode
 end
 
 ---@internal
@@ -199,7 +204,8 @@ end
 ---@param filter Pickers.GitStatusFiltered.Filter
 ---@param root string
 ---@param map table
-local function show(engine_mod, dir, filter, root, map)
+---@param asked Pickers.GitStatusFiltered.Place
+local function show(engine_mod, dir, filter, root, map, asked)
   local rows = M.build_rows(map, filter)
   if #rows == 0 then notify.info("git status: no " .. M.FILTER_LABELS[filter] .. " changes") end
 
@@ -214,7 +220,7 @@ local function show(engine_mod, dir, filter, root, map)
       if item.kind == "toggle" then
         -- next turn: an engine may call this before its windows are settled
         vim.schedule(function()
-          M.open({ engine_mod = engine_mod, dir = dir, filter = item.filter })
+          M.open({ engine_mod = engine_mod, dir = dir, filter = item.filter, asked = asked })
         end)
       elseif item.kind == "file" then
         require("pickers.engines.literal").edit(item.file)
@@ -226,8 +232,9 @@ end
 ---Open the list on `opts.engine_mod` (default: the resolved engine).
 ---
 ---git runs in the background and the list opens when it has answered. Of two
----calls the newer one wins; an answer that arrives after the user went to
----another window or buffer, changed the cwd or started typing is dropped.
+---calls the newer one wins. The list takes the focus, so it stays closed, and
+---the user is told, once they went to another window or buffer or started
+---typing. The list a filter row was picked in does not count as going elsewhere.
 ---@param opts Pickers.GitStatusFiltered.Opts|nil
 function M.open(opts)
   opts = opts or {}
@@ -240,14 +247,12 @@ function M.open(opts)
 
   latest = latest + 1
   local ticket = latest
-  local from = place()
-  local function wanted()
-    return ticket == latest and still_there(from, opts.dir ~= nil)
-  end
+  local here = place()
+  local asked = opts.asked or here
 
   local git = require("lib.nvim.git")
   git.run_async({ "rev-parse", "--show-toplevel" }, { dir = dir }, function(res)
-    if not wanted() then return end
+    if ticket ~= latest then return end
     local root = res.ok and vim.trim(res.stdout) or ""
     if root == "" then
       notify.warn("git status: not inside a git repository")
@@ -255,12 +260,19 @@ function M.open(opts)
     end
 
     git.status_porcelain_async({ dir = dir }, function(map, err)
-      if not wanted() then return end
+      if ticket ~= latest then return end
       if not map then
         notify.error("git status: " .. tostring(err or "failed"))
         return
       end
-      show(engine_mod, dir, filter, root, map)
+      if not still_there({ asked, here }) then
+        notify.info(
+          "git status: list not opened since you moved on, "
+            .. "`:Pickers builtin git_status_filtered` opens it"
+        )
+        return
+      end
+      show(engine_mod, dir, filter, root, map, asked)
     end)
   end)
 end
