@@ -143,7 +143,8 @@ characters, linked to `Special`) and `PickersNativeMark` (linked to
   `TESTS/native_actions_spec.lua`, `TESTS/native_layout_spec.lua`; with a UI
   attached: `TESTS/sheets/pickers-items-native.sheet.lua` and
   `TESTS/sheets/pickers-focus-native.sheet.lua` (the list survives a change
-  of window)
+  of window), `TESTS/sheets/pickers-windows-native.sheet.lua` (two lists at
+  once, a smaller editor)
 
 ## Guaranteed versions
 
