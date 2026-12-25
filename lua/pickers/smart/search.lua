@@ -301,25 +301,38 @@ M.CMD_META = '[&|<>%^%%!"]'
 
 ---True when `name` resolves to a `.cmd`/`.bat` shim: its command line then goes
 ---through cmd.exe, which interprets `& | < > ^ % !` and quotes in ANY argument.
+---npm puts a shell script without extension beside `fd.cmd`, and the lookup may name that one: Windows cannot
+---start it, and whoever looks again with another 'shell' gets the `.cmd`. So the file beside it decides, unless
+---an `.exe` is there too.
 ---@param name string
 ---@return boolean
 function M.is_cmd_shim(name)
   local path = require("lib.nvim.cross.executable").path(name)
   if not path then return false end
   local lower = path:lower()
-  return lower:match("%.cmd$") ~= nil or lower:match("%.bat$") ~= nil
+  if lower:match("%.cmd$") or lower:match("%.bat$") then return true end
+  if lower:match("%.[^./\\]*$") or not require("lib.nvim.cross.platform.is_windows")() then
+    return false
+  end
+  local function beside(ext)
+    return vim.uv.fs_stat(path .. ext) ~= nil
+  end
+  return not (beside(".com") or beside(".exe")) and (beside(".cmd") or beside(".bat"))
 end
 
 ---A problem message when `text` would be interpreted by cmd.exe on its way to
 ---`tool` (a .cmd/.bat shim), else nil. Such a prompt is refused, not passed on.
 ---@param tool string
 ---@param text string
+---@param what string|nil  what `text` is, for the message (default: "a pattern")
 ---@return string|nil
-function M.shim_refusal(tool, text)
+function M.shim_refusal(tool, text, what)
   if text:find(M.CMD_META) and M.is_cmd_shim(tool) then
     local binary = tool == "fdfind" and "fd" or tool -- the Debian alias has no .exe
     return tool
-      .. ' is a .cmd/.bat shim: a pattern containing & | < > ^ % ! or " cannot be '
+      .. " is a .cmd/.bat shim: "
+      .. (what or "a pattern")
+      .. ' containing & | < > ^ % ! or " cannot be '
       .. "passed to it safely (install "
       .. binary
       .. ".exe)"

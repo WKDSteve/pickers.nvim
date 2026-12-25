@@ -551,6 +551,12 @@ function M.pick_dir(opts)
   end
 
   local cwd = opts.cwd or vim.fn.getcwd()
+  -- the folder is an argument of fd: a `.cmd` would hand it to cmd.exe, which runs what follows a `&`
+  local refusal = require("pickers.smart.search").shim_refusal(fd, cwd, "a folder path")
+  if refusal then
+    notify.error(refusal)
+    return
+  end
 
   vim.system(
     { fd, "--type", "d", "--hidden", "--follow", "--exclude", ".git", ".", cwd },
