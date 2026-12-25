@@ -9841,6 +9841,27 @@ do
       == "intro|[a.lua](../src/a.lua)|[b.lua](../src/b.lua)|tail"
   )
 
+  -- snacks closes with `stopinsert` while the window behind is the current one already: its cursor goes one to the left
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "012345" })
+  vim.api.nvim_win_set_cursor(edit_win, { 1, 3 })
+  require("pickers.entry_actions.adapters.snacks").get_actions().markdown_link_insert.action({
+    main = edit_win,
+    selected = function()
+      return { { file = abs } }
+    end,
+    close = function()
+      vim.api.nvim_win_set_cursor(edit_win, { 1, 2 })
+    end,
+  })
+  vim.wait(1000, function()
+    return #vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] > 6
+  end, 10)
+  check(
+    "link_insert on snacks: the link goes where the cursor was, not one to the left of it",
+    vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "012[a.lua](../src/a.lua)345",
+    vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1]
+  )
+
   -- refuses: no paths, a non-editable target
   check("link_insert.run: no paths -> false", li.run({}, { win = edit_win }) == false)
   vim.api.nvim_set_option_value("modifiable", false, { buf = buf })
