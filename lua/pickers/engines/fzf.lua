@@ -251,6 +251,24 @@ local function default_action_with(on_select, root)
   end
 end
 
+---One answer per showing of a list. fzf-lua hides a list before it tells a choice, and fzf runs on: a second <CR> right
+---behind the first is a second choice. Shown again (`:FzfLua resume`) the list can be answered again.
+---@internal
+---@param winopts table  `on_create` is wrapped
+---@return fun(): boolean  true when this answer is the first one
+local function first_answer(winopts)
+  local answered, on_create = false, winopts.on_create
+  winopts.on_create = function(...)
+    answered = false
+    if on_create then return on_create(...) end
+  end
+  return function()
+    local first = not answered
+    answered = true
+    return first
+  end
+end
+
 ---With `on_pick`: the default action reports the accepted lines instead of
 ---opening them, and a close without one reports `on_cancel`.
 ---@internal
@@ -261,6 +279,8 @@ end
 local function with_on_pick(opts, call, root)
   if type(opts.on_pick) ~= "function" then return call end
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+  call.winopts = vim.tbl_extend("force", call.winopts or {}, { on_close = outcome.closed })
+  local first = first_answer(call.winopts)
   call.actions = call.actions or {}
   call.actions["default"] = function(selected, o)
     local ok, fzf_path = pcall(require, "fzf-lua.path")
@@ -277,13 +297,12 @@ local function with_on_pick(opts, call, root)
         }
       end
     end
-    if #out == 0 then return end
+    if #out == 0 or not first() then return end
     outcome.take()
     vim.schedule(function()
       M.after_terminal(opts.on_pick)(out)
     end)
   end
-  call.winopts = vim.tbl_extend("force", call.winopts or {}, { on_close = outcome.closed })
   return call
 end
 
@@ -525,17 +544,21 @@ end
 local function with_outcome(opts, exec_opts)
   if not (opts.on_cancel or opts.on_open or opts.cursor) then return exec_opts, nil end
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
+  local winopts = exec_opts.winopts or {}
+  local first = first_answer(winopts)
   -- an action that ends the list takes the outcome; the preview toggle (a table) does not end it
   for name, action in pairs(exec_opts.actions or {}) do
     if type(action) == "function" then
       exec_opts.actions[name] = function(selected, o)
         -- a key acts on an empty list, too
-        if name ~= "default" or (selected and selected[1]) then outcome.take() end
+        if name ~= "default" or (selected and selected[1]) then
+          if not first() then return end
+          outcome.take()
+        end
         return action(selected, o)
       end
     end
   end
-  local winopts = exec_opts.winopts or {}
   local on_create = winopts.on_create
   winopts.on_close = outcome.closed
   if opts.on_open then

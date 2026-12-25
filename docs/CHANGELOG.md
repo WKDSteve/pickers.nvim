@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a second answer in a list of `lib.nvim.pick` that the engine brought back was swallowed.** After `:Telescope resume`, `Snacks.picker.resume()` or `:FzfLua resume` of a list that was answered or dismissed, a choice or a key did nothing and said nothing. The user is told now, once, that the list was answered already (with a lib.nvim that has the sentence). A `select` on snacks could not even be closed with `<CR>` there: the own confirm of `Snacks.picker.select` answers once. And a second `<CR>` right behind the first counts as one choice on fzf-lua, where fzf runs on behind the hidden list. `TESTS/sheets/pickers-resume-telescope.sheet.lua`, `TESTS/sheets/pickers-resume-snacks.sheet.lua`, `TESTS/sheets/pickers-resume-fzf-lua.sheet.lua`.
+
 [x] **Fix: a list of `lib.nvim.pick` that its caller had closed could not be brought back.** `:Telescope resume` aborted with "Invalid buffer id" and left the window behind in Insert mode, `:FzfLua resume` closed the list again at once: the engine tells once more that a list opened, and the provider closed it as one that had been replaced meanwhile. The first time counts now. A choice in such a list reports nothing. `TESTS/sheets/pickers-resume-telescope.sheet.lua`, `TESTS/sheets/pickers-resume-fzf-lua.sheet.lua`.
 
 [x] **Fix: after `set_items` the prompt of a `lib.nvim.pick` list on snacks was in Normal mode.** The end of Insert mode of the closed list reached the one that replaced it: what was typed next were commands, and `<C-c>` did not dismiss it. The prompt starts Insert mode again when that end is over. `TESTS/sheets/pickers-reopen-snacks.sheet.lua`.

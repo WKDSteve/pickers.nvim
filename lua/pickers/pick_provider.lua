@@ -341,6 +341,19 @@ local function list(opts)
     end
   end
 
+  ---Whether a choice or a key comes from a list that is over. An engine can bring one back that was answered or
+  ---dismissed (`:Telescope resume`): then the user is told. One that was replaced, or closed by its caller, is of a
+  ---`generation` before.
+  ---@param mine integer
+  ---@return boolean
+  local function ended_before(mine)
+    if closed and mine == generation then
+      local ok, closing = pcall(require, "lib.nvim.pick.engines.closing")
+      if ok and closing.answered_before then closing.answered_before() end
+    end
+    return closed or mine ~= generation
+  end
+
   render = function()
     render_queued = false
     -- new rows between the choice and its report must not open the list again over it
@@ -359,7 +372,8 @@ local function list(opts)
         key = action.key,
         desc = action.desc or name,
         run = function(env)
-          if not closed and mine == generation then run_action(action, env) end
+          if ended_before(mine) then return end
+          run_action(action, env)
         end,
       }
     end
@@ -386,7 +400,7 @@ local function list(opts)
         end
       end,
       on_select = function(row, env)
-        if closed or mine ~= generation then return end
+        if ended_before(mine) then return end
         open, closer, leaving = false, nil, false
         local values = values_of(env)
         if #values == 0 then values = { row.value } end
