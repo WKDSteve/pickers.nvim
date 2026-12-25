@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **`<M-n>` / `MI` write their link into the buffer they were pressed over, or not at all.** The link is written after the list is closed. When the window behind is gone by then or shows another buffer, nothing is inserted and a message says so; the link went into that other buffer or window before. `TESTS/sheets/pickers-link-insert-late.sheet.lua`, `TESTS/pickers_spec.lua`.
+
 [x] **Fix: a choice on snacks left the cursor one character further to the left.** The window behind has the focus before the Insert mode of the prompt ends, and the end of Insert mode moves the cursor there: text inserted by `on_select` or a key went before the wrong character, and a key with `close = false` moved it again each time. It stays where it was, by the means the native engine has for that (`pickers.engines.keep_cursor`). `TESTS/sheets/pickers-after-close-snacks.sheet.lua`.
 
 [x] **Fix: a choice on fzf-lua was told in the mode of its terminal.** The window of fzf was gone, its terminal mode was not: Insert mode that `on_select` or a key started ended again at once. The reports of a call (`on_select`, keys, `on_cancel`, `on_pick`, `on_confirm` of `git_branches`) wait for the end of that mode, half a second at most. A key on an empty list is no dismissal any more. `TESTS/sheets/pickers-after-close-fzf-lua.sheet.lua`.

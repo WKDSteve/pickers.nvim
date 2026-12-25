@@ -153,10 +153,11 @@ local function build()
       notify.warn("this row has no file")
       return
     end
-    local paths, origin = ctx.paths, ctx.origin
+    local link_insert = require("pickers.entry_actions.link_insert")
+    local paths, place = ctx.paths, link_insert.place(ctx.origin)
     ctx.close()
     vim.schedule(function()
-      require("pickers.entry_actions.link_insert").run(paths, { win = origin })
+      link_insert.run(paths, place)
     end)
   end)
   local system_names = {}
