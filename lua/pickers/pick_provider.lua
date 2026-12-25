@@ -554,7 +554,7 @@ local BRANCH_HOOKS = {
           local branch = line and line:match("^[%*+]*%s*%(?([^%s)]+)")
           if not branch then return end
           outcome.take()
-          on_confirm(branch, line)
+          require("pickers.engines.fzf").after_terminal(on_confirm)(branch, line)
         end,
       },
       winopts = { on_close = outcome.closed },
