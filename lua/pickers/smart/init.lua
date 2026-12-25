@@ -71,15 +71,18 @@ function M.query(query, opts)
 
   local frecency
   if sm.frecency and sm.frecency.enabled then
-    local abspaths = {}
-    for _, f in ipairs(files) do
-      abspaths[#abspaths + 1] = f.abspath
-    end
-    for _, g in ipairs(greps) do
-      abspaths[#abspaths + 1] = g.abspath
+    local abspaths, roots, seen = {}, {}, {}
+    for _, list in ipairs({ files, greps }) do
+      for _, item in ipairs(list) do
+        abspaths[#abspaths + 1] = item.abspath
+        if item.root and not seen[item.root] then
+          seen[item.root] = true
+          roots[#roots + 1] = item.root
+        end
+      end
     end
     local cfg = require("pickers.config").get()
-    frecency = require("pickers.smart.frecency").lookup(cfg, abspaths)
+    frecency = require("pickers.smart.frecency").lookup(cfg, abspaths, roots)
   end
 
   local ranked = require("pickers.smart.score").rank(
