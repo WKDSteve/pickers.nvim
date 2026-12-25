@@ -439,6 +439,38 @@ function M.menu_items(picker, part, win)
   return out
 end
 
+---@type table<integer, function>  what waits to give the focus back, by number
+local waiting = {}
+local last_id = 0
+
+---@internal
+---Gives the focus back to `picker` after the entry that was picked in its menu. The entry runs from the
+---typeahead once the menu is closed (lib.nvim; older ones run it at once), and it acts on the window it was
+---picked for: a `vim.schedule` here would come before it and take that window away. A key at the front of the
+---typeahead comes behind the entry, which is put in front of it, and before anything the user types next.
+---@param picker table
+function M._focus_back(picker)
+  last_id = last_id + 1
+  local id = last_id
+  waiting[id] = function()
+    pcall(picker.after_menu, picker)
+  end
+  local call = "<Cmd>lua require('pickers.preview_mouse')._run_waiting(%d)<CR>"
+  vim.api.nvim_feedkeys(vim.keycode(call:format(id)), "in", false)
+  -- the typeahead can be emptied, by an error for one
+  vim.defer_fn(function()
+    M._run_waiting(id)
+  end, 100)
+end
+
+---@internal
+---@param id integer
+function M._run_waiting(id)
+  local run = waiting[id]
+  waiting[id] = nil
+  if run then run() end
+end
+
 ---Right click handler. The click is mapped in every picker window, the input field too: the
 ---focus sits there while the user points at the list or the preview, and a mapping is looked up
 ---in the buffer that has the focus, not in the one under the pointer. So the window that gets
@@ -473,9 +505,7 @@ local function right_click()
   -- and gets the focus back once the menu is gone (an entry that closed the picker runs first)
   if surf and type(surf.on_close) == "function" and type(picker.after_menu) == "function" then
     surf:on_close(function()
-      vim.schedule(function()
-        pcall(picker.after_menu, picker)
-      end)
+      M._focus_back(picker)
     end)
   end
   -- the menu opens above the picker's floats on its own (lib.nvim.ui.kit.menu, lib.nvim@63ebb1d)
