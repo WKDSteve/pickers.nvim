@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: on fzf-lua without its `hide` profile `<M-n>` did not know the window behind the list.** fzf-lua hides its list by default and keeps its context of it; with `no_hide`, another profile or fzf-tmux it closes the list and clears that context before the key acts. The link went into whatever buffer the window showed by then, `copy_buffer_relative` took the alternate file or the cwd as its base, and `keys.open_background_show` showed nothing. The window comes from the options of the run now. `TESTS/sheets/pickers-link-insert-late.sheet.lua`, `TESTS/audit_spec.lua`.
+
 [x] **`<M-n>` / `MI` write their link into the buffer they were pressed over, or not at all.** The link is written after the list is closed. When the window behind is gone by then or shows another buffer, nothing is inserted and a message says so; the link went into that other buffer or window before. `TESTS/sheets/pickers-link-insert-late.sheet.lua`, `TESTS/pickers_spec.lua`.
 
 [x] **Fix: a choice on snacks left the cursor one character further to the left.** The window behind has the focus before the Insert mode of the prompt ends, and the end of Insert mode moves the cursor there: text inserted by `on_select` or a key went before the wrong character, and a key with `close = false` moved it again each time. It stays where it was, by the means the native engine has for that (`pickers.engines.keep_cursor`). `TESTS/sheets/pickers-after-close-snacks.sheet.lua`.

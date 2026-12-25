@@ -288,6 +288,34 @@ describe("entry actions on fzf-lua", function()
     assert.equals(at("b c.lua"), copied("ctrl-y", "[ M] b c.lua\t" .. at("b c.lua"), { cwd = "/" }))
   end)
 
+  it("the window behind the list is the one of the run", function()
+    -- fzf-lua has cleared its own context by then
+    local wins = {}
+    local fakes = {
+      ["fzf-lua"] = { resume = function() end },
+      ["fzf-lua.path"] = fake_path,
+      ["fzf-lua.utils"] = { __CTX = function() end },
+      ["pickers.entry_actions.path_copy"] = setmetatable({
+        run = function(_, _, opts)
+          wins[#wins + 1] = opts.win
+        end,
+      }, { __index = require("pickers.entry_actions.path_copy") }),
+      ["pickers.entry_actions.open_background"] = {
+        run = function(_, opts)
+          wins[#wins + 1] = opts.win
+        end,
+      },
+    }
+    with_modules(fakes, { "pickers.entry_actions.adapters.fzf" }, function()
+      local actions = require("pickers.entry_actions.adapters.fzf").get_actions()
+      local o = { cwd = tmp, __CTX = { winid = 77, bufnr = 1 } }
+      actions["alt-j"]({ "a.lua" }, o)
+      actions["ctrl-o"]({ "a.lua" }, o)
+      vim.wait(100) -- both open the list again a moment later
+    end)
+    assert.same({ 77, 77 }, wins)
+  end)
+
   it("create file asks in the folder of the row", function()
     local got
     local fakes = {

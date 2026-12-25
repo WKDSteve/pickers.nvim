@@ -67,7 +67,7 @@ only (one application/window per marked entry would be a surprise).
 `buffer_relative` needs the window behind the picker (its buffer's directory is
 the base a link written into that buffer resolves against — cwd is the wrong
 base): telescope `picker.original_win_id`, snacks `picker.main`, fzf-lua
-`utils.__CTX().winid`; then the alternate file, then the cwd.
+the `__CTX.winid` of the run's options; then the alternate file, then the cwd.
 
 Deliberately NOT ported: trash, and the recursive Markdown-link variant (`MR` —
 a result row is one file, not a directory subtree). filetree.nvim's `gb` ("add
@@ -272,8 +272,9 @@ its own way and passes it as `opts.win` to `open_background.run(path, opts)`:
 
 - telescope: `action_state.get_current_picker(prompt_bufnr).original_win_id`
 - snacks: `picker.main`
-- fzf-lua: `require("fzf-lua.utils").__CTX().winid` (the cached invocation
-  context) — best-effort, no cursor positioning (would need to parse the raw
+- fzf-lua: `o.__CTX.winid`, `o` being the options fzf-lua hands to the action
+  (its cached `utils.__CTX()` is cleared by then, unless the list is only
+  hidden) — best-effort, no cursor positioning (would need to parse the raw
   grep-formatted selected line for a line number)
 
 telescope also passes `opts.pos` (`{lnum, col}`) when the entry carries one
