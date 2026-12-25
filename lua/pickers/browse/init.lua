@@ -198,7 +198,9 @@ function M.rename(from, to)
   -- lstat: a link whose target is gone is something to overwrite, too
   if vim.uv.fs_lstat(to) and not case_only(from, to) then return false, "exists: " .. to end
   -- Looked up before the move: the path is gone afterwards.
-  local buffers = require("pickers.browse.buffers")
+  -- Without that nothing is renamed: a buffer that is missed would write the old file again.
+  local buffers, reason = require("pickers.needs_lib").load("pickers.browse.buffers")
+  if not buffers then return false, reason end
   local plan = vim.tbl_filter(function(item)
     return vim.api.nvim_buf_is_loaded(item.buf)
   end, buffers.plan(from, to))
