@@ -598,7 +598,7 @@ function M.pick_item(opts)
         postfix = "refresh-preview",
       }
     end
-    fzf.fzf_exec(
+    return fzf.fzf_exec(
       lines,
       with_extras(opts, lines, {
         prompt = opts.prompt,
@@ -629,7 +629,6 @@ function M.pick_item(opts)
         actions = mode_actions,
       })
     )
-    return
   end
 
   if not has_preview then
@@ -658,7 +657,7 @@ function M.pick_item(opts)
       by_line[line] = opts.items[i]
     end
 
-    fzf.fzf_exec(
+    return fzf.fzf_exec(
       lines,
       with_extras(opts, lines, {
         prompt = opts.prompt,
@@ -677,7 +676,6 @@ function M.pick_item(opts)
         },
       })
     )
-    return
   end
 
   local lines, by_line = {}, {}
@@ -691,7 +689,7 @@ function M.pick_item(opts)
     by_line[line] = it
   end
 
-  fzf.fzf_exec(
+  return fzf.fzf_exec(
     lines,
     with_extras(opts, lines, {
       prompt = opts.prompt,

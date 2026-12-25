@@ -487,6 +487,154 @@ do
   _G.fzf_call.opts.winopts.on_close()
   pump()
   check("a close without an action is a dismissal", reported[1] == "cancel")
+
+  -- the history of what was typed: only when the user has it on
+  local function history_of()
+    fzf.pick_item({ items = { "a" }, prompt = "p", on_select = function() end })
+    return _G.fzf_call.opts.fzf_opts["--history"]
+  end
+  local dir = vim.fn.tempname()
+  require("pickers.config").apply({ history = { enabled = false, dir = dir } })
+  check("no history unless it is on", history_of() == nil, history_of())
+  require("pickers.config").apply({ history = { enabled = true, dir = dir } })
+  check("history when it is on", history_of() ~= nil)
+  require("pickers.config").reset()
+  vim.fn.delete(dir, "rf")
+end
+
+-- ── a call that names its engine ────────────────────────────────────────────
+do
+  local real_by_name, real_serves = engines.by_name, pick.serves
+  local there = { ["fzf-lua"] = engine, telescope = engine, native = engine }
+  local fails = false
+  local real_pick_item = engine.pick_item
+  engine.pick_item = function(opts)
+    real_pick_item(opts)
+    if fails then error("broken engine", 0) end
+  end
+  local reported = {}
+  local function ask(more)
+    reported = {}
+    return vim.tbl_extend("force", {
+      title = "T",
+      items = { "a", "b" },
+      on_select = function(item)
+        reported[#reported + 1] = item
+      end,
+      on_cancel = function()
+        reported[#reported + 1] = "cancel"
+      end,
+    }, more)
+  end
+
+  -- a lib.nvim without `pick.serves` knows no `engine` and cannot say "not served": the configured one answers
+  engines.probe = function()
+    return engine, "telescope"
+  end
+  pick.serves = nil
+  engines.by_name = function()
+    error("must not be asked", 0)
+  end
+  calls = {}
+  provider.provider.list(ask({ engine = "nope" }))
+  provider.provider.select({ "a" }, { engine = { "nope", "snacks" }, prompt = "P" }, function() end)
+  check("an old lib.nvim: engine counts for nothing", #calls == 2, #calls)
+  check("and the title stays as it is", calls[1] and calls[1].opts.prompt == "T")
+  pick.serves = real_serves
+
+  engines.by_name = function(name)
+    if name == "snacks" then return nil, "snacks.nvim is not installed" end
+    return there[name], nil
+  end
+  if type(real_serves) ~= "function" then
+    print("  SKIP this lib.nvim has no pick.serves: a named engine")
+  else
+    engines.probe = function()
+      error("the configured engine must not be asked", 0)
+    end
+    calls = {}
+    check("a served engine", pick.serves("telescope") == true and pick.serves("native", "select"))
+    local yes, why = pick.serves("snacks")
+    check("one that is not here says why", yes == false and why:find("not installed", 1, true), why)
+    local handle, reason = pick.list(ask({ engine = "snacks" }))
+    check("is not served", handle == nil and #calls == 0, reason)
+    check(
+      "and the reason comes back",
+      tostring(reason):find("snacks.nvim is not installed", 1, true)
+    )
+    pump()
+    check("without a callback", #reported == 0)
+    check("a name this plugin does not know is lib.nvim's", provider.provider.serves("kit") == nil)
+
+    pick.list(ask({ engine = { "snacks", "fzf-lua" } }))
+    check(
+      "an order: the next one, title and prompt sign",
+      last().opts.prompt == "T> ",
+      last().opts.prompt
+    )
+    last().opts.on_select(last().opts.items[2], { items = { last().opts.items[2] } })
+    last().opts.on_cancel()
+    check("one end", vim.deep_equal(reported, { "b" }), vim.inspect(reported))
+    pick.list(ask({ engine = "telescope" }))
+    check("the title of another engine is bare", last().opts.prompt == "T", last().opts.prompt)
+    last().opts.on_cancel()
+    local opened = pick.select({ "x" }, { engine = "fzf-lua", prompt = "S" }, function() end)
+    check("select, too", opened == true and last().opts.prompt == "S> ")
+
+    calls = {}
+    handle, reason = pick.list(ask({
+      engine = "telescope",
+      actions = { a = { key = "d", fn = function() end } },
+    }))
+    check("a plain letter: not served, and why", handle == nil and #calls == 0, reason)
+    check("the reason names the key", tostring(reason):find("d is no key", 1, true), reason)
+
+    fails = true
+    handle, reason = pick.list(ask({ engine = { "telescope", "native" } }))
+    check("an engine that fails is not served", handle == nil and #calls == 1, #calls)
+    check("the reason is the error", tostring(reason):find("broken engine", 1, true), reason)
+    last().opts.on_cancel()
+    pump()
+    check("and nothing is called, also later", #reported == 0, vim.inspect(reported))
+    fails = false
+    handle = pick.list(ask({ engine = "telescope" }))
+    local first = last().opts
+    fails = true
+    handle.set_items({ "c" })
+    pump()
+    check("one that fails when it opens again: a dismissal", vim.deep_equal(reported, { "cancel" }))
+    check("and the handle is closed", handle.is_closed() == true)
+    first.on_cancel()
+    last().opts.on_cancel()
+    pump()
+    check("once", #reported == 1, vim.inspect(reported))
+    fails = false
+
+    -- fzf-lua reports its own errors and returns
+    engine.pick_item = function()
+      local co = coroutine.create(function() end)
+      coroutine.resume(co)
+      return co
+    end
+    handle, reason = pick.list(ask({ engine = "fzf-lua" }))
+    check("a call of fzf-lua that is over is not served", handle == nil, reason)
+  end
+  engine.pick_item, engines.by_name = real_pick_item, real_by_name
+
+  -- the real lookup: nobody stands in
+  if type(real_serves) == "function" then
+    local lib_engines = require("lib.nvim.pick.engines")
+    local missing = lib_engines.missing
+    lib_engines.missing = function()
+      return "gone"
+    end
+    local mod, why = engines.by_name("telescope")
+    check("by_name: no other engine", mod == nil and why == "gone", why)
+    mod, why = engines.by_name("fzf")
+    check("by_name: the names of lib.nvim only", mod == nil and why == nil)
+    lib_engines.missing = missing
+    check("by_name: native", engines.by_name("native") == require("pickers.engines.native"))
+  end
 end
 
 engines.probe = real_probe

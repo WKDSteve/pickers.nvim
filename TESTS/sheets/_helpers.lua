@@ -246,6 +246,72 @@ function _G.provider_setup(name)
   assert(require("pickers.pick_provider").register(), "lib.nvim.pick is not there")
 end
 
+---The engines whose list is open, by the names of `lib.nvim.pick`, "" without one.
+---@return string
+function _G.open_engines()
+  local engine_of = {
+    TelescopePrompt = "telescope",
+    fzf = "fzf-lua",
+    snacks_picker_input = "snacks",
+    pickers_input = "native",
+    ["lib-kit-picker-results"] = "kit",
+  }
+  local got = {}
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local name = engine_of[vim.bo[vim.api.nvim_win_get_buf(win)].filetype]
+    if name then got[#got + 1] = name end
+  end
+  return table.concat(got, " ")
+end
+
+---A list of three rows that names its engine; `_G.ends` is every report, `_G.opened` and `_G.why` what came back.
+---@param engine string|string[]
+function _G.named_list(engine)
+  _G.ends = {}
+  local handle, why = require("lib.nvim.pick").list({
+    engine = engine,
+    title = "Named",
+    items = { "alpha row", "beta row", "gamma row" },
+    key = tostring,
+    cursor_key = "beta row",
+    on_select = function(item)
+      table.insert(_G.ends, item)
+    end,
+    on_cancel = function()
+      table.insert(_G.ends, "cancel")
+    end,
+  })
+  _G.handle, _G.opened, _G.why = handle, handle ~= nil, why
+end
+
+---`select` with two equal rows and a third.
+---@param engine string|string[]
+function _G.named_select(engine)
+  _G.ends = {}
+  _G.opened, _G.why = require("lib.nvim.pick").select(
+    { "same row", "same row", "other row" },
+    { engine = engine, prompt = "Which", initial_index = 2 },
+    function(item, idx)
+      table.insert(_G.ends, tostring(item) .. " " .. tostring(idx))
+    end
+  )
+end
+
+---The adapter of `name` (its module below `pickers.engines`) opens its list and then raises.
+---@param name string
+function _G.break_engine(name)
+  local mod = require("pickers.engines." .. name)
+  for _, fn in ipairs({ "pick_item", "list" }) do
+    local real = mod[fn]
+    if real then
+      mod[fn] = function(opts)
+        real(opts)
+        error("broken engine", 0)
+      end
+    end
+  end
+end
+
 ---A list whose rows show one text and are matched against another (`format` and `text`). `_G.chosen` is what
 ---`on_select` got: the shown texts of the rows, in their order.
 ---@param cursor_key? string  the row the cursor opens on, by its shown text

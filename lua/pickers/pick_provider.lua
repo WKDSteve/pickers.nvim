@@ -18,6 +18,8 @@
 ---     `format`, not beside one.
 ---   * A list with a key that is not a chord (a plain letter) is left to the
 ---     fallback, which serves it.
+---   * A call that names its `engine` gets that one or none (`serves`); the
+---     configured engine does not stand in.
 ---   * `builtin` with `on_confirm` is served for `git_branches` only, without it
 ---     the engine's own picker acts itself (and its dismissal is not reported).
 
@@ -28,10 +30,26 @@ local M = {}
 ---The name this plugin registers under.
 M.NAME = "pickers"
 
+---The engine the call names. A lib.nvim without `pick.serves` hands `engine` through without knowing it, and would
+---not tell its caller that nobody answers: there the name counts for nothing, as before.
+---@param opts table
+---@return string|nil
+local function named_engine(opts)
+  if type(opts.engine) ~= "string" then return nil end
+  return type(require("lib.nvim.pick").serves) == "function" and opts.engine or nil
+end
+
 ---The engine that answers, set up; raises without one (`lib.nvim.pick` then uses its fallback).
+---@param wanted? string  This one and no other.
 ---@return table mod
 ---@return string name
-local function engine()
+local function engine(wanted)
+  if wanted then
+    local named, why = engines.by_name(wanted)
+    if not named then error(why or "unknown engine", 0) end
+    engines.ensure_mouse()
+    return named, wanted
+  end
   local mod, name = engines.probe()
   if not mod or not name then error("no picker engine is installed") end
   engines.ensure_mouse()
@@ -45,6 +63,20 @@ local function flat(text)
   return (tostring(text):gsub("[\r\n\t]+", " "))
 end
 
+---Open a list on an engine. One that was named has to open or say why not: fzf-lua reports its errors itself and
+---returns, its call is over then instead of waiting for the user.
+---@param mod table
+---@param wanted string|nil
+---@param opts Pickers.PickItemOpts
+local function open_items(mod, wanted, opts)
+  -- the other engines put the title in the frame, fzf-lua in front of what is typed
+  if wanted == "fzf-lua" then opts.prompt = opts.prompt .. "> " end
+  local co = mod.pick_item(opts)
+  if wanted and type(co) == "thread" and coroutine.status(co) == "dead" then
+    error("fzf-lua opened nothing", 0)
+  end
+end
+
 ---@param items any[]
 ---@param opts Lib.Pick.SelectOpts
 ---@param on_choice fun(item: any|nil, idx: integer|nil)
@@ -55,13 +87,14 @@ local function select(items, opts, on_choice)
     end)
     return
   end
-  local mod = engine()
+  local wanted = named_engine(opts)
+  local mod = engine(wanted)
   local rows = {}
   for i, value in ipairs(items) do
     local text = opts.format_item and opts.format_item(value) or tostring(value)
     rows[i] = { text = flat(text), idx = i }
   end
-  mod.pick_item({
+  open_items(mod, wanted, {
     items = rows,
     prompt = opts.prompt or "Select:",
     cursor = opts.initial_index,
@@ -210,17 +243,21 @@ end
 
 ---@param opts Lib.Pick.ListOpts
 ---@return Lib.Pick.Handle|nil
+---@return string|nil reason
 local function list(opts)
   -- every engine binds chords in the prompt only: a plain letter would be typed
   local names = {}
   for name, action in pairs(opts.actions or {}) do
     if type(action) == "table" and action.key and action.fn then
-      if not action.key:match("^<[^<>]+>$") then return nil end
+      if not action.key:match("^<[^<>]+>$") then
+        return nil, action.key .. " is no key for a list that is typed in"
+      end
       names[#names + 1] = name
     end
   end
   table.sort(names)
-  local mod = engine()
+  local wanted = named_engine(opts)
+  local mod = engine(wanted)
   -- an engine with a list of its own redraws it in place (native)
   if type(mod.list) == "function" then return mod.list(opts) end
 
@@ -232,7 +269,8 @@ local function list(opts)
   local typed = nil ---@type (fun(): string)|nil
   ---@diagnostic disable-next-line: missing-fields
   local handle = {} ---@type Lib.Pick.Handle
-  local render
+  local render, again
+  local mode = vim.api.nvim_get_mode().mode
 
   local function key_of(item)
     if item == nil then return nil end
@@ -295,7 +333,7 @@ local function list(opts)
     cursor_key = key_of(sel.current) or cursor_key
     if action.close == false then
       action.fn(sel, handle)
-      if not closed and not render_queued and not open then render() end
+      if not closed and not render_queued and not open then again() end
     else
       closed = true
       stop()
@@ -325,7 +363,7 @@ local function list(opts)
       }
     end
     open = true
-    mod.pick_item({
+    open_items(mod, wanted, {
       items = rows,
       prompt = title or "Items",
       query = query,
@@ -348,7 +386,7 @@ local function list(opts)
         if opts.selectable and opts.selectable(values[1]) == false then
           cursor_key = key_of(values[1])
           query = env and env.query or query
-          render()
+          again()
           return
         end
         closed = true
@@ -364,12 +402,30 @@ local function list(opts)
     })
   end
 
+  ---Open when the caller has its handle already. A named engine that fails now ends the call as a dismissal: nobody
+  ---else takes over.
+  again = function()
+    if not wanted then return render() end
+    local ok, err = require("lib.nvim.pick.engines").attempt(mode, function()
+      render()
+      return true
+    end)
+    if ok or closed then return end
+    closed, open, closer = true, false, nil
+    generation = generation + 1
+    stop()
+    require("lib.nvim.notify")
+      .create("[pickers]")
+      .warn(("pick.list: %s did not open the list (%s)"):format(wanted, tostring(err)))
+    if opts.on_cancel then opts.on_cancel() end
+  end
+
   ---Open (or open again) once the current event is over, however often asked.
   local function queue_render()
     if render_queued or closed then return end
     render_queued = true
     vim.schedule(function()
-      if render_queued then render() end
+      if render_queued then again() end
     end)
   end
 
@@ -389,7 +445,7 @@ local function list(opts)
   function handle.done()
     if not closed and streaming then
       streaming = false
-      render()
+      again()
     end
   end
 
@@ -527,6 +583,17 @@ local function builtin(name, opts)
   return true
 end
 
+---Whether `list`/`select` can be answered by the very engine a caller names.
+---@param name string
+---@return boolean|nil  nil: no engine of this plugin, lib.nvim answers for it
+---@return string|nil reason
+local function serves(name)
+  local mod, why = engines.by_name(name)
+  if mod then return true, nil end
+  if why then return false, why end
+  return nil, nil
+end
+
 ---@param what string
 ---@return boolean
 local function available(what)
@@ -549,6 +616,7 @@ M.provider = {
   list = list,
   builtin = builtin,
   available = available,
+  serves = serves,
 }
 
 ---Sign in as the provider of `lib.nvim.pick` (again: the earlier sign-in is replaced).
