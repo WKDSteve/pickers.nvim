@@ -471,10 +471,6 @@ function M._run_waiting(id)
   if run then run() end
 end
 
----Right click handler. The click is mapped in every picker window, the input field too: the
----focus sits there while the user points at the list or the preview, and a mapping is looked up
----in the buffer that has the focus, not in the one under the pointer. So the window that gets
----the menu is the one under the mouse.
 ---Open the menu of `part` of `picker`.
 ---@param picker table
 ---@param part "list"|"preview"
@@ -497,6 +493,10 @@ local function open_menu(picker, part, win, at_mouse)
   return true
 end
 
+---Right click handler. The click is mapped in every picker window, the input field too: the
+---focus sits there while the user points at the list or the preview, and a mapping is looked up
+---in the buffer that has the focus, not in the one under the pointer. So the window that gets
+---the menu is the one under the mouse.
 local function right_click()
   local win = vim.fn.getmousepos().winid
   local picker, part = M.find_picker(win)
