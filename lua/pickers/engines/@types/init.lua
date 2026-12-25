@@ -85,6 +85,7 @@
 ---@field on_cancel fun()?               The list was dismissed without a choice. Called once, never after `on_select` or a key.
 ---@field on_take fun()?                 A choice or a key was accepted and the list closes; `on_select` or `run` follows in a later step. Not every engine tells it for every call.
 ---@field on_open fun(close: fun(), typed?: fun(): string)?  Gets a function that closes this list silently (neither `on_select` nor `on_cancel`), and one that reads the prompt (not on fzf-lua: its prompt is another process).
+---@field still_wanted (fun(): boolean)?  Asked by an engine that opens the list later than it was asked for (fzf-lua, the first time): `false` when the caller has closed or replaced it meanwhile. It is not opened then, and nothing is reported.
 ---@field cursor integer?                Open with the cursor on this row.
 
 ---One key of a `pick_item` call.

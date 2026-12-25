@@ -535,6 +535,11 @@ function M.smart(opts)
   end)
 end
 
+---Closes a list whose terminal mode has not begun yet (see `closer`). The next list may not come before that.
+---@internal
+---@type fun()|nil
+local close_pending
+
 ---What closes the list that has just been created, in the window `win`. fzf-lua has to do it: closed under it, the
 ---list stays the open one for fzf-lua, which then builds the next one into it.
 ---
@@ -553,6 +558,7 @@ local function closer(win)
   local function close()
     if closed then return end
     closed = true
+    close_pending = nil
     if not (ok and list) then return pcall(vim.api.nvim_win_close, win, true) end
     pcall(list.close, list)
     list.closing = true
@@ -563,6 +569,8 @@ local function closer(win)
   end)
   return function()
     if not creating then return close() end
+    if closed then return end
+    close_pending = close
     vim.api.nvim_create_autocmd("TermEnter", {
       once = true,
       desc = "pickers.nvim: close an fzf list nobody waits for any more",
@@ -922,16 +930,19 @@ end
 
 -- fzf-lua asks for `fzf --version` synchronously when a picker opens. When fzf-lua is loaded by this very
 -- picker, the asynchronous lookup (pickers.engines.fzf_version) has only just started, so the open is
--- deferred until it is done instead of blocking the editor on fzf-lua's own call.
+-- deferred until it is done instead of blocking the editor on fzf-lua's own call. By then a list may have been closed
+-- by its caller or replaced: it is not opened any more, because fzf-lua would build the next one into it.
 for _, name in ipairs({ "pick_files", "live_grep", "smart", "pick_item", "pick_dir" }) do
   local open = M[name]
   M[name] = function(opts, ...)
     -- a folder that is really called `$NAME` is searched, previewed and opened as that one
     require("pickers.engines.literal").install("fzf-lua")
+    if close_pending then close_pending() end
     local args, n = { ... }, select("#", ...)
     local ok, fv = pcall(require, "pickers.engines.fzf_version")
     if ok and pcall(require, "fzf-lua") and fv.install() and not fv.ready() then
       fv.when_ready(function()
+        if opts.still_wanted and not opts.still_wanted() then return end
         open(opts, unpack(args, 1, n))
       end)
       return

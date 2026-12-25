@@ -389,6 +389,9 @@ local function list(opts)
       on_take = function()
         if mine == generation then leaving = true end
       end,
+      still_wanted = function()
+        return not closed and mine == generation
+      end,
       on_open = function(close, read)
         -- told once more when the engine brings a list back (`:Telescope resume`): that one is the user's to close
         if opened then return end
