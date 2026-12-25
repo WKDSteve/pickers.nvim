@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a list of `lib.nvim.pick` that its caller had closed could not be brought back.** `:Telescope resume` aborted with "Invalid buffer id" and left the window behind in Insert mode, `:FzfLua resume` closed the list again at once: the engine tells once more that a list opened, and the provider closed it as one that had been replaced meanwhile. The first time counts now. A choice in such a list reports nothing. `TESTS/sheets/pickers-resume-telescope.sheet.lua`, `TESTS/sheets/pickers-resume-fzf-lua.sheet.lua`.
+
 [x] **Fix: after `set_items` the prompt of a `lib.nvim.pick` list on snacks was in Normal mode.** The end of Insert mode of the closed list reached the one that replaced it: what was typed next were commands, and `<C-c>` did not dismiss it. The prompt starts Insert mode again when that end is over. `TESTS/sheets/pickers-reopen-snacks.sheet.lua`.
 
 [x] **Fix: a list of `lib.nvim.pick` on fzf-lua stayed on the screen after `set_items`.** The list was closed by closing its window, and fzf-lua went on taking it for the open one: the next list was built into it, was forgotten when the fzf of the first ended, and a choice was told with its window still there, in terminal mode. fzf-lua closes its list itself now. A list that its caller closes before fzf-lua has opened it (the first one waits for the version of fzf) does not stay either. `TESTS/sheets/pickers-reopen-fzf-lua.sheet.lua`.
