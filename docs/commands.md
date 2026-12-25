@@ -228,7 +228,8 @@ All commands from the original modules are preserved as aliases:
 | `:FileGrepConfig [query]` | `:Pickers config filegrep` |
 
 Each user-defined collection also gets a `:{PascalName}Smart` command
-(alongside `:{PascalName}Files` / `:{PascalName}Grep`) → `:Pickers {name} smart`.
+(alongside `:{PascalName}Files` / `:{PascalName}Grep`) → `:Pickers {name} smart`,
+and `:{PascalName}FileGrep [query]` → `:Pickers {name} filegrep`.
 
 ---
 

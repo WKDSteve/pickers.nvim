@@ -115,6 +115,7 @@ require("pickers").setup({
     config_grep  = "<leader>gc",   -- Grep in nvim config
     cwd_grep     = "<leader>li",   -- Live grep in CWD
     cwd_files    = nil,            -- Find files in CWD (disabled by default)
+    cwd_filegrep = nil,            -- CWD files, filtered by `grep=<pattern>` (disabled by default)
     repos_files  = nil,            -- Pick a repo, then find files (disabled by default)
     repos_grep   = nil,            -- Pick a repo, then live grep  (disabled by default)
     system_files = nil,            -- Systemwide fd search, prompts for query (disabled by default)
@@ -175,8 +176,8 @@ require("pickers").setup({
 
   -- Unified in-picker keys: preview scroll + history navigation (patched
   -- globally into telescope/fzf-lua/snacks), plus the create_file/
-  -- open_background entry actions (merged manually into your own engine
-  -- setup() -- see lua/pickers/entry_actions/README.md). See docs/keymaps.md.
+  -- open_background and other entry actions, patched in too (your own
+  -- bindings win; see lua/pickers/entry_actions/README.md). See docs/keymaps.md.
   keys = {
     enable = true,
     preview_scroll_down  = "<PageDown>",
@@ -346,10 +347,10 @@ Tuning guide:
   own merits. Set it to `0` to disable that boost.
 - **`limit`** caps the merged list after ranking; lower it on huge trees if the
   picker feels heavy.
-- **`timeout`** bounds each per-keystroke `rg` call, and how long a keystroke
+- **`timeout`** bounds each per-keystroke `rg` call, and how long a search
   waits for the file listing of a root to arrive (it is listed once per picker,
-  see `FEATURES/ACTIONS.md`). The engines debounce input, and the call is
-  synchronous, so keep this modest.
+  see `FEATURES/ACTIONS.md`). The editor does not wait for either: the search
+  runs beside it, and a newer keystroke cancels it.
 
 Requirements: `fd` (or `fdfind`) and `rg` on `PATH`. The files half honours
 `find` (hidden/no_ignore/follow/exclude); the grep half always searches
