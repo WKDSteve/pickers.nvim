@@ -43,21 +43,27 @@ function M.current()
   return co and jobs[co] or nil
 end
 
+---False in a callback that runs in the job's coroutine through a C call, where a yield raises: since
+---Neovim 0.13 an autocommand the job triggers is one. LuaJIT only; PUC Lua 5.1 does not have it.
+---@type (fun(): boolean)|nil
+local isyieldable = rawget(coroutine, "isyieldable")
+
 ---@param job Pickers.Smart.Job
 local function check(job)
   if job.cancelled then error(M.CANCELLED, 0) end
 end
 
 ---Wait until `start(done)` calls `done(...)` and return what it was called with. Inside a job the
----job is suspended (the editor goes on) and resumed on the main loop; outside one this waits up to
----`timeout` ms with `vim.wait` and returns nothing when the time ran out. `done` may be called
+---job is suspended (the editor goes on) and resumed on the main loop; outside one, or where the job
+---cannot be suspended (`isyieldable`), this waits up to `timeout` ms with `vim.wait` and returns
+---nothing when the time ran out. `done` may be called
 ---more than once (or from a fast-event callback): only the first call counts.
 ---@param start fun(done: fun(...))
 ---@param timeout integer
 ---@return ...
 function M.await(start, timeout)
   local job = M.current()
-  if not job then
+  if not job or (isyieldable and not isyieldable()) then
     local out
     start(function(...)
       out = out or pack(...)
