@@ -58,7 +58,7 @@ return {
     },
     { input = "gg<CR>", note = "the first one" },
     {
-      wait = [[vim.api.nvim_buf_get_name(0):match("[^/]*$") == "beta.txt"]],
+      wait = [[vim.api.nvim_buf_get_name(0):match("[^/\\]*$") == "beta.txt"]],
       timeout = 5000,
       note = "opens its file",
     },

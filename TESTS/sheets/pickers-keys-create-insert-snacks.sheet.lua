@@ -103,7 +103,7 @@ return {
     { steady = 200, note = "the list has settled" },
     { input = "<M-n>", note = "insert a link" },
     {
-      wait = [[vim.api.nvim_buf_get_name(0):match("[^/]*$") == "notes.md" and vim.api.nvim_get_current_line() == "see [alpha.lua](./src/alpha.lua) here"]],
+      wait = [[vim.api.nvim_buf_get_name(0):match("[^/\\]*$") == "notes.md" and vim.api.nvim_get_current_line() == "see [alpha.lua](./src/alpha.lua) here"]],
       timeout = 5000,
       note = "the link stands where the cursor was",
     },

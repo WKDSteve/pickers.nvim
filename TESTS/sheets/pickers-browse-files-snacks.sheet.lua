@@ -156,7 +156,7 @@ return {
     { wait = [[_G.asks("New file in")]], timeout = 5000, note = "it asks" },
     { input = "delta.txt<CR>", note = "its name" },
     {
-      wait = [[vim.api.nvim_buf_get_name(0):match("[^/]*$") == "delta.txt" and vim.bo.buftype == ""]],
+      wait = [[vim.api.nvim_buf_get_name(0):match("[^/\\]*$") == "delta.txt" and vim.bo.buftype == ""]],
       timeout = 5000,
       note = "it is open for editing",
     },
