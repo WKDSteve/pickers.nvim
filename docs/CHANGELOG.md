@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: on fzf-lua a list of `lib.nvim.pick` that was replaced in the same step took the next one with it.** The first list of an editor waits for the version of fzf; after `set_items`, or `close()` and a new list, both opened then, fzf-lua built the second into the window of the first, and the late close of the first ended it as dismissed. The same after `close()` and a new list with the version known. A list that nobody waits for any more is not opened now (`still_wanted`), and a close that is still to come is done before the next list opens. `TESTS/sheets/pickers-replaced-fzf-lua.sheet.lua`.
+
 [x] **Fix: a list of `lib.nvim.pick` whose engine raised when it opened again never ended.** After `set_items`, an action with `close = false` or the rows of a producer the error went to the screen and the call got no callback, unless it had named its engine. Every such call ends once with `on_cancel` now, and a warning names the cause. `TESTS/sheets/pickers-reopen-fails.sheet.lua`.
 
 [x] **Fix: `files`, `grep` and `smart` of `lib.nvim.pick` on fzf-lua did not end when nothing opened.** Without a usable fzf and from the command-line window fzf-lua shows its error and returns; the call got no callback at all. It is told as a dismissal now, once, as for `list` and `select`. `TESTS/sheets/pickers-find-not-opened.sheet.lua`.
