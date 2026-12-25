@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a choice on snacks left the cursor one character further to the left.** The window behind has the focus before the Insert mode of the prompt ends, and the end of Insert mode moves the cursor there: text inserted by `on_select` or a key went before the wrong character, and a key with `close = false` moved it again each time. It stays where it was, by the means the native engine has for that (`pickers.engines.keep_cursor`). `TESTS/sheets/pickers-after-close-snacks.sheet.lua`.
+
 [x] **Fix: a choice on fzf-lua was told in the mode of its terminal.** The window of fzf was gone, its terminal mode was not: Insert mode that `on_select` or a key started ended again at once. The reports of a call (`on_select`, keys, `on_cancel`, `on_pick`, `on_confirm` of `git_branches`) wait for the end of that mode, half a second at most. A key on an empty list is no dismissal any more. `TESTS/sheets/pickers-after-close-fzf-lua.sheet.lua`.
 
 [x] **Fix: a choice on telescope was told before the list was gone.** `on_select` and the keys of a call ran right after `actions.close`, while telescope had moved the cursor of the window behind by one and Insert mode was still on: text inserted there landed one character too far to the right, inside a character of several bytes, and Insert mode started there ended again. They run in the next step now, as on the other engines, `on_confirm` of `git_branches` as well. New rows that arrive in between (`set_items`, `append`) do not open the list again over the choice (`Pickers.PickItemOpts.on_take`). `TESTS/sheets/pickers-after-close-telescope.sheet.lua`, `TESTS/pick_provider_spec.lua`.
