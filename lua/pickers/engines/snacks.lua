@@ -468,7 +468,10 @@ function M.pick_item(opts)
   -- The extras of `pickers.items`: what was typed before, keys of the call, and
   -- `<CR>` on several marked rows. Callers that pass none of them get exactly
   -- the options above.
-  if opts.query or opts.multi or opts.on_take or (opts.keys and #opts.keys > 0) then
+  -- `select`'s own confirm answers once and does nothing in a list that `Snacks.picker.resume()` brings back, which
+  -- then cannot even be closed with <CR>: a caller that asks for every end (`on_cancel`) gets the one below.
+  local own_confirm = opts.multi or opts.on_take or opts.on_cancel
+  if opts.query or own_confirm or (opts.keys and #opts.keys > 0) then
     snacks_opts = snacks_opts or {}
     if opts.query and opts.query ~= "" then snacks_opts.pattern = opts.query end
 
@@ -517,7 +520,7 @@ function M.pick_item(opts)
           vim.tbl_extend("force", snacks_opts.win[where].keys or {}, bound)
       end
     end
-    if opts.multi or opts.on_take then
+    if own_confirm then
       -- `select`'s own confirm reports the row under the cursor only, and says
       -- nothing before it does. This one reports the marked rows; `select` then sees a close without a choice
       -- and calls back with nil, which is ignored below.
