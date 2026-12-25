@@ -101,6 +101,10 @@ marked rows of a real fzf-lua cannot be driven headless (its list stays empty
 without a UI), so in this spec that path is pinned on the stand-in; the test
 sheet `pickers.items-fzf-lua` drives the real one with a UI attached.
 
+`link_named_rename_spec.lua` covers a rename in the browser while the file is open
+under the name of a link to its folder, as Windows leaves it: unsaved changes, two
+buffers of one file, a rename that fails.
+
 `browse_tree_order_spec.lua` has a file of its own too: it lists
 real folders through the directory browser and through the own tree of
 filetree.nvim and wants zero positions to differ (both read the rule from
