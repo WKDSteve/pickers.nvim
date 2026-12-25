@@ -15,7 +15,7 @@
 ---@field items any[]
 ---@field text (fun(item: any): string)?  What the typed words are matched against (default: `format`'s text, else `item.text`, else the item).
 ---@field format (fun(item: any): (string|{ [1]: string, [2]?: string }[]))?  Chunks `{ text, highlight }` of a row.
----@field key (fun(item: any): any)?  Identity of an item for the cursor and the marks (default: its position in `items`).
+---@field key (fun(item: any): any)?  Identity of an item for the cursor and the marks (default: its position in `items`, and for `cursor_key` the item itself).
 ---@field selectable (fun(item: any): boolean)?  `false` for rows the cursor steps over (headings).
 ---@field multi boolean?  Rows can be marked.
 ---@field marked_keys any[]?  Open with these keys marked.
@@ -23,7 +23,7 @@
 ---@field source string?  The name the queries of this list are remembered under (`history`); none: no history.
 ---@field query string?  What is typed in the prompt when the list opens.
 ---@field cursor integer?  Open with the cursor on this row.
----@field cursor_key any?  Open with the cursor on the item with this key.
+---@field cursor_key any?  Open with the cursor on the item with this key; without `key` on this very item.
 ---@field keys Pickers.Native.Key[]?
 ---@field preview (fun(item: any): Pickers.PreviewSpec|nil)?  The preview of a row; with it the list has a preview window.
 ---@field preview_title (fun(item: any, spec: Pickers.PreviewSpec|nil): string|nil)?

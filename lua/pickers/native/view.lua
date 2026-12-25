@@ -206,7 +206,10 @@ function M.open(spec)
       -- the item the cursor belongs on, among the rows that are kept in order
       local items, idx = session:rows(1, limit)
       for i, item in ipairs(items) do
-        if key_of(item, idx[i]) == want_key then
+        -- without a `key` the item itself, as on the other engines: a caller knows no positions here
+        local key = item
+        if key_fn then key = key_fn(item) end
+        if key == want_key then
           cur, want_key, snap, held = i, nil, false, idx[i]
           break
         end

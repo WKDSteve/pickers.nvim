@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: `cursor_key` without `key` on the native engine.** A list of `lib.nvim.pick` whose items are their own identity opened on the first row: the key was compared with the row number. It is compared with the item now, as on the other engines. `TESTS/native_engine_spec.lua`.
+
 [x] **A call of `lib.nvim.pick` can name its engine.** `list` and `select` with `engine` (a name; lib.nvim resolves an order) open on that very engine, not on the configured one; `serves` in the provider says whether it is there, and why not. No other engine stands in, also not for one that fails while it opens. With a lib.nvim without `pick.serves` the name counts for nothing, as before. `TESTS/pick_provider_spec.lua`, `TESTS/sheets/pickers-engine-*.sheet.lua`.
 
 [x] **Fix: `git_status_filtered` does not block the editor on git.** Both git calls run in the background and the list opens when they have answered; the newer of two calls wins. The list takes the focus, so it stays closed, with a message, once the user is in another window or buffer or in Insert mode. `TESTS/git_status_async_spec.lua`.
