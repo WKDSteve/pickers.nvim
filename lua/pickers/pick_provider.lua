@@ -346,7 +346,7 @@ local function list(opts)
     -- new rows between the choice and its report must not open the list again over it
     if closed or leaving then return end
     drop()
-    local mine = generation
+    local mine, opened = generation, false
     local rows, cursor = {}, nil
     for i, item in ipairs(items) do
       rows[i] = row_of(item, opts)
@@ -376,6 +376,9 @@ local function list(opts)
         if mine == generation then leaving = true end
       end,
       on_open = function(close, read)
+        -- told once more when the engine brings a list back (`:Telescope resume`): that one is the user's to close
+        if opened then return end
+        opened = true
         if mine == generation then
           closer, typed = close, read
         else
