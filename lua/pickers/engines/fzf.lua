@@ -22,6 +22,53 @@ local M = {}
 
 -- ── Double-escape helper ─────────────────────────────────────────────────────
 
+---How long a report waits for the end of terminal mode at most.
+---@internal
+local TERMINAL_WAIT_MS = 500
+
+---`fn`, but not before terminal mode is over. fzf-lua calls its actions with the window of fzf gone and the mode of
+---its terminal still on; the end of that mode takes the Insert mode with it that a caller has started by then.
+---@internal
+---@param fn function|nil
+---@return function|nil
+function M.after_terminal(fn)
+  if not fn then return nil end
+  return function(...)
+    if vim.api.nvim_get_mode().mode ~= "t" then return fn(...) end
+    local args, n, done, autocmd = { ... }, select("#", ...), false, nil
+    local function run()
+      if done then return end
+      done = true
+      pcall(vim.api.nvim_del_autocmd, autocmd)
+      fn(unpack(args, 1, n))
+    end
+    autocmd = vim.api.nvim_create_autocmd("ModeChanged", {
+      pattern = "t:*",
+      once = true,
+      desc = "pickers.nvim: tell the choice of a closed fzf list",
+      callback = vim.schedule_wrap(run),
+    })
+    -- the user is in another terminal by now: told all the same
+    vim.defer_fn(run, TERMINAL_WAIT_MS)
+  end
+end
+
+---A `pick_item` call whose reports wait for the end of terminal mode.
+---@internal
+---@param opts Pickers.PickItemOpts
+---@return Pickers.PickItemOpts
+local function told_after_terminal(opts)
+  local keys = {}
+  for i, key in ipairs(opts.keys or {}) do
+    keys[i] = vim.tbl_extend("force", key, { run = M.after_terminal(key.run) })
+  end
+  return setmetatable({
+    on_select = M.after_terminal(opts.on_select),
+    on_cancel = M.after_terminal(opts.on_cancel),
+    keys = keys,
+  }, { __index = opts })
+end
+
 ---How long fzf gets to abort before its window is closed regardless.
 ---@internal
 local ABORT_WAIT_MS = 500
@@ -233,7 +280,7 @@ local function with_on_pick(opts, call, root)
     if #out == 0 then return end
     outcome.take()
     vim.schedule(function()
-      opts.on_pick(out)
+      M.after_terminal(opts.on_pick)(out)
     end)
   end
   call.winopts = vim.tbl_extend("force", call.winopts or {}, { on_close = outcome.closed })
@@ -439,12 +486,13 @@ end
 ---@return table exec_opts
 local function with_outcome(opts, exec_opts)
   if not (opts.on_cancel or opts.on_open or opts.cursor) then return exec_opts end
-  local outcome = require("pickers.engines.outcome").new(opts.on_cancel)
+  local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
   -- an action that ends the list takes the outcome; the preview toggle (a table) does not end it
   for name, action in pairs(exec_opts.actions or {}) do
     if type(action) == "function" then
       exec_opts.actions[name] = function(selected, o)
-        if selected and selected[1] then outcome.take() end
+        -- a key acts on an empty list, too
+        if name ~= "default" or (selected and selected[1]) then outcome.take() end
         return action(selected, o)
       end
     end
@@ -558,6 +606,7 @@ function M.pick_item(opts)
     notify.error("fzf-lua unavailable")
     return
   end
+  opts = told_after_terminal(opts)
 
   local has_preview = false
   for _, it in ipairs(opts.items) do
