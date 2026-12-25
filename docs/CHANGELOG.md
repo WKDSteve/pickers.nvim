@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: `files`, `grep` and `smart` of `lib.nvim.pick` on fzf-lua did not end when nothing opened.** Without a usable fzf and from the command-line window fzf-lua shows its error and returns; the call got no callback at all. It is told as a dismissal now, once, as for `list` and `select`. `TESTS/sheets/pickers-find-not-opened.sheet.lua`.
+
 [x] **Fix: a second answer in a list of `lib.nvim.pick` that the engine brought back was swallowed.** After `:Telescope resume`, `Snacks.picker.resume()` or `:FzfLua resume` of a list that was answered or dismissed, a choice or a key did nothing and said nothing. The user is told now, once, that the list was answered already (with a lib.nvim that has the sentence). A `select` on snacks could not even be closed with `<CR>` there: the own confirm of `Snacks.picker.select` answers once. And a second `<CR>` right behind the first counts as one choice on fzf-lua, where fzf runs on behind the hidden list. `TESTS/sheets/pickers-resume-telescope.sheet.lua`, `TESTS/sheets/pickers-resume-snacks.sheet.lua`, `TESTS/sheets/pickers-resume-fzf-lua.sheet.lua`.
 
 [x] **Fix: a list of `lib.nvim.pick` that its caller had closed could not be brought back.** `:Telescope resume` aborted with "Invalid buffer id" and left the window behind in Insert mode, `:FzfLua resume` closed the list again at once: the engine tells once more that a list opened, and the provider closed it as one that had been replaced meanwhile. The first time counts now. A choice in such a list reports nothing. `TESTS/sheets/pickers-resume-telescope.sheet.lua`, `TESTS/sheets/pickers-resume-fzf-lua.sheet.lua`.
