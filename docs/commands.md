@@ -9,7 +9,7 @@
 ```
 
 `action` is one of `files`, `grep`, `smart`, or `filegrep`. When an argument is omitted an
-interactive picker appears (`hover_select` or `vim.ui.select`).
+interactive picker appears (`ui.kit.select`, or `vim.ui.select` without ui.nvim).
 
 ### Search-flag escalation
 
@@ -25,8 +25,8 @@ combine with `+`:
 
 They do different things — `hidden` reaches dotfiles, `no_ignore` reaches
 ignored ones, `follow` crosses symlinks — so all-or-nothing meant walking
-`node_modules` just to see a `.env`. An unknown flag is reported and the
-escalation is dropped rather than silently applied in part.
+`node_modules` just to see a `.env`. An unknown flag is reported and ignored;
+the valid flags named beside it still apply.
 
 A trailing `all` after `files` is the **"find all" escape hatch**: it forces
 `hidden`+`no_ignore`+`follow` on for this one search only, regardless of
@@ -191,7 +191,7 @@ Opt-in keymap: `keymaps.cwd_filegrep`. As a declarative mapping:
 | `folder` | Interactively picked directory |
 | `repos` | One git repo selected from `repos_dir` |
 | `system` | Systemwide `fd` search (prompts for query) |
-| `drives` | All mount points / drive letters (session-cached) |
+| `drives` | All mount points / drive letters (cached for 60 s) |
 | `dir` | Depth / alias / explicit-path navigation |
 
 ### dir — nav arg forms
@@ -236,7 +236,7 @@ and `:{PascalName}FileGrep [query]` → `:Pickers {name} filegrep`.
 ## `:PickersRepeat`
 
 Reopens the most recently dispatched `:Pickers` action — same resolved
-scope/root, same action (`files`/`grep`/`smart`) — without re-resolving through any
+scope/root, same action (`files`/`grep`/`smart`/`filegrep`) — without re-resolving through any
 interactive sub-picker (folder/repo/collection subdir) in between. Covers
 every scope, including `dir`. In-memory only, current session; warns if
 nothing has been dispatched yet. See `lua/pickers/last.lua`.

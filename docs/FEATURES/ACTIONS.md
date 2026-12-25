@@ -1,6 +1,6 @@
 # Actions
 
-An action answers *what*. Three of them, each usable with any scope from
+An action answers *what*. Four of them, each usable with any scope from
 [SCOPES.md](SCOPES.md). Omit the action and an action picker appears.
 
 ## Find files
@@ -127,7 +127,7 @@ overrides the configured `find.*` defaults for that one search only.
 
 They are separate because they answer different questions — all-or-nothing
 meant walking `node_modules` just to see a `.env`. An unknown flag is reported
-and the whole escalation dropped, rather than applied in part.
+and ignored; the valid flags named beside it still apply.
 
 - **Module:** [`command/init.lua`](../../lua/pickers/command/init.lua)
 - **Usercmds:** `:Pickers cwd files hidden+follow`, `:Pickers cwd files all`

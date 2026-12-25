@@ -210,8 +210,9 @@ require("pickers").setup({
     reveal_in_manager     = { "<M-x>", "<leader>fm" },
     reveal_in_tree        = { "<M-s>", "<leader>ft" }, -- show the entry in the file tree (closes the picker)
     ocr_image             = { "<M-u>", "<leader>io" }, -- read the text of an image entry (images.nvim OCR; closes the picker)
-    -- fzf-lua only binds the vertical preview scroll and the fixed ctrl-a/
-    -- ctrl-o entry actions -- everything else is fzf-native/fixed.
+    -- fzf-lua only takes the vertical preview scroll from here; its entry
+    -- actions are on fixed keys (ctrl-a, ctrl-o, f1, ctrl-y, alt-*), and the
+    -- rest is fzf-native.
     -- split/vsplit/tab are fzf-native too (fixed ctrl-s/ctrl-v/ctrl-t), and
     -- mouse clicks are handled by the fzf binary itself.
   },
@@ -268,7 +269,7 @@ its own `--history` file:
 | `fzf_scope` | Effect |
 |---|---|
 | `"plugin"` (default) | Separate history files per provider (files/grep/item), set only on pickers.nvim's own fzf-lua calls. Doesn't touch your own `fzf-lua.setup()`. |
-| `"global"` | pickers.nvim doesn't set its own `fzf_opts`; use `require("pickers.history").fzf_opts()` / `.telescope_opts()` yourself in your own `fzf-lua.setup()` / `telescope.setup({defaults={history=...}})` calls. One shared history file, same as `"patch"`. |
+| `"global"` | pickers.nvim doesn't set its own `fzf_opts`; in your own `fzf-lua.setup()` pass `fzf_opts = require("pickers.history").fzf_opts(require("pickers.config").get())` (both functions take the config; `.telescope_opts(cfg)` is the telescope counterpart, which pickers.nvim already applies). One shared history file, same as `"patch"`. |
 | `"patch"` | pickers.nvim calls `fzf-lua`'s `setup()` itself (deferred via `vim.schedule`, merged non-destructively) so your own direct `:FzfLua` usage also gets the shared history file — no config change needed on your end. |
 
 **This `history` config has no effect on snacks.nvim.** Unlike telescope/fzf-lua

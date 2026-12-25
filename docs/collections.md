@@ -56,7 +56,8 @@ subdir-listing filter.
 ## find override
 
 A collection's `find` field (`{ hidden?, no_ignore?, follow?, exclude? }`)
-overrides the global `find` config for that collection's **files** action.
+overrides the global `find` config for that collection's **files** action (and
+the file half of `smart` and `filegrep`).
 It's a partial merge: only the fields you set change, everything else keeps
 the global default. Useful for e.g. a vendored-code collection where you want
 `.gitignore`d files included, without changing that behaviour everywhere

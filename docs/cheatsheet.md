@@ -147,6 +147,6 @@ Each collection in `setup({ collections = { ... } })` gets:
 :checkhealth pickers
 ```
 
-Sections: dependencies · picker engines · CLI tools · configuration · image
-previews · collections · the tools declared in
-[`install.json`](install.json) · the `:Pickers` command tree
+Sections: dependencies · picker engines · `lib.nvim.pick` provider · CLI tools ·
+configuration · image previews · collections · soft dependencies · the tools
+declared in [`install.json`](install.json) · the `:Pickers` command tree

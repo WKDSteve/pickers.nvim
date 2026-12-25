@@ -127,15 +127,15 @@ Two different things that both talk about "git status":
   source (`Snacks.picker.explorer`). telescope's is the separate
   [telescope-file-browser.nvim](https://github.com/nvim-telescope/telescope-file-browser.nvim)
   extension — it must be installed; pickers.nvim loads it on demand and warns
-  if it's missing. fzf-lua has no file-manager/explorer picker at all, so
-  `explorer` is a gap there; if fzf-lua is your active engine, use its file
-  picker's own parent-directory navigation instead. Unlike the flat
+  if it's missing. fzf-lua has no file-manager/explorer picker of its own, so
+  `explorer` runs the plugin's [browse list](FEATURES/BROWSE.md) there. Unlike the flat
   `mod[fn]` builtins, telescope's explorer is dispatched via a custom `run`
   invoker in the registry (extensions aren't `telescope.builtin.*` functions).
 - **`projects`**: snacks-only. If you need this across engines, a pickers.nvim
   [collection](collections.md) rooted at `repos_dir` covers most of the same
   need (browse repos, jump to files/grep) without depending on snacks.
-- **`gh_issue*` / `gh_pr*`**: no core telescope.builtin or fzf-lua equivalent.
+- **`gh_issue*` / `gh_pr*`**: no core telescope.builtin or fzf-lua equivalent,
+  so on those two the plugin lists them itself through the `gh` CLI.
   (A separate `telescope-github.nvim` extension exists if you want GitHub
   pickers on telescope specifically — outside pickers.nvim's scope, since it's
   a third plugin, not part of telescope core.)

@@ -7,7 +7,7 @@ a picker from normal mode, `keys` acts **inside** one that is already open.
 
 The fixed set — `cwd_files`, `cwd_grep`, `config_files`, `config_grep`,
 `folder_files`, `dir_pick`, `explorer`, and the opt-in `repos_*`, `system_*`,
-`*_smart`, `cwd_find_all`. Each is a named config field, so a single key is
+`*_smart`, `cwd_filegrep`, `cwd_find_all`, `focus_list`. Each is a named config field, so a single key is
 remapped or disabled (`nil`) without touching the rest.
 
 Most default to `nil` on purpose. A plugin that claims `<leader>ff` on install
@@ -43,12 +43,14 @@ The part that costs the most and shows the least: preview scrolling, history
 navigation and the entry actions are defined **once** and translated per
 engine, so the same key does the same thing on telescope, fzf-lua and snacks.
 
-Twenty-four actions, covering preview scroll (four directions), history back
+Twenty-eight actions, covering preview scroll (four directions), history back
 and forward, `create_file`, `open_background`, `preview_toggle`, `split`,
 `vsplit`, `tab`, `mouse_confirm`, `cheatsheet`, the path-copy family
 (`copy_absolute`, `copy_dirname`, `copy_env_rooted`, `copy_project_root`,
-`copy_project_relative`, `copy_buffer_relative`, `markdown_link`) and the
-system actions (`open_system`, `reveal_in_manager`), plus `reveal_in_tree`.
+`copy_project_relative`, `copy_buffer_relative`, `markdown_link`,
+`markdown_link_insert`), the system actions (`open_system`,
+`reveal_in_manager`), `reveal_in_tree`, `ocr_image`, and the opt-in
+`tab_next`/`tab_prev`.
 
 **fzf-lua is the capability gap, and it is a real one.** Its builtin previewer
 has no horizontal preview scroll; its history is fzf's own `--history` bound to
@@ -56,8 +58,8 @@ has no horizontal preview scroll; its history is fzf's own `--history` bound to
 `ctrl-a`/`ctrl-o`/`f1` in fzf's own bind syntax, which is not
 translatable from Neovim keymap notation; and mouse clicks are handled by the
 fzf binary itself, outside `keymap.builtin`. None of those are remappable
-there. Unmappable actions are skipped and reported once through `notify.debug`,
-or surfaced in `:checkhealth pickers` where the gap is static.
+there. Unmappable actions are skipped without a notification;
+`:checkhealth pickers` lists the bound ones.
 
 - **Module:** [`keys/`](../../lua/pickers/keys/)
 - **Config:** `keys.*`
