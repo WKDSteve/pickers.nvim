@@ -685,6 +685,86 @@ do
   end
 end
 
+-- ── the places of rows (`location`) ─────────────────────────────────────────
+do
+  engines.probe = function()
+    return engine, "telescope"
+  end
+  local ends = {}
+  local function open(more)
+    calls, ends = {}, {}
+    return provider.provider.list(vim.tbl_extend("force", {
+      items = { "a", "b" },
+      location = function(item)
+        return item == "b" and { file = "/nowhere/b.lua", lnum = 3 } or nil
+      end,
+      on_select = function(item)
+        ends[#ends + 1] = "select " .. item
+      end,
+      on_cancel = function(how)
+        ends[#ends + 1] = "cancel " .. tostring(how)
+      end,
+    }, more or {}))
+  end
+  local name = "lib.nvim.pick.engines.place"
+  local has_places = pcall(require, name)
+
+  -- a lib.nvim without places: the list is the one of before
+  local loaded, preload = package.loaded[name], package.preload[name]
+  package.loaded[name] = nil
+  package.preload[name] = function()
+    error("not in this lib.nvim", 0)
+  end
+  open()
+  check("an old lib.nvim: no places", #calls == 1 and last().opts.places == nil)
+  last().opts.on_select(last().opts.items[2])
+  check("and the choice as before", vim.deep_equal(ends, { "select b" }), vim.inspect(ends))
+  package.loaded[name], package.preload[name] = loaded, preload
+
+  if not has_places then
+    print("  SKIP this lib.nvim has no places of rows")
+  else
+    check("the provider says that it knows places", provider.provider.location == true)
+    local handle = open()
+    local call = last().opts
+    check("the engine gets the places", call.places.known == true)
+    check("by the position of the row", call.places.places.at(1) == nil)
+    check("the file and the line", call.places.places.at(2).lnum == 3)
+    check("the text of a row", call.places.text(2) == "b")
+    local ran = 0
+    local left = call.places.leave("vsplit", function()
+      ends[#ends + 1] = "run"
+      ran = ran + 1
+    end)
+    call.on_cancel()
+    pump()
+    check("a key that opens a place ends the call", left == true and handle.is_closed())
+    check(
+      "once, before the file is opened",
+      vim.deep_equal(ends, { "cancel vsplit", "run" }),
+      vim.inspect(ends)
+    )
+    local again = call.places.leave("vsplit", function()
+      ran = ran + 1
+    end)
+    pump()
+    check("a second one does and opens nothing", again == false and ran == 1 and #ends == 2)
+
+    handle = open()
+    local before = last().opts
+    handle.set_items({ "b" })
+    pump()
+    check("after set_items: the places of the new rows", last().opts.places.places.at(1).lnum == 3)
+    check("the list before is over", before.places.leave("split") == false)
+    handle.close()
+
+    open({ location = false })
+    check("a list without places says so", last().opts.places.known == false)
+    provider.provider.select({ "a" }, { prompt = "P" }, function() end)
+    check("and a select", last().opts.places.known == false)
+  end
+end
+
 engines.probe = real_probe
 vim.notify = real_notify
 print(("\n%d passed, %d failed"):format(passed, failed))

@@ -555,6 +555,25 @@ function M.pick_item(opts)
 
   local outcome = require("pickers.engines.outcome").new(opts.on_cancel, opts.on_take)
 
+  local lib_telescope = opts.places and require("lib.nvim.pick.engines.telescope")
+  ---@param prompt integer|nil
+  ---@return Lib.Pick.TelescopePlaces
+  local function places_for(prompt)
+    return setmetatable({
+      row = function(entry)
+        return entry.index
+      end,
+      close = function()
+        outcome.take()
+        actions.close(prompt)
+      end,
+    }, { __index = opts.places })
+  end
+  local place_previewer = opts.places
+    and opts.places.known
+    and not opts.preview
+    and lib_telescope.place_previewer(places_for())
+
   pickers
     .new({}, {
       prompt_title = opts.prompt,
@@ -571,7 +590,8 @@ function M.pick_item(opts)
         end,
       }),
       sorter = sorter,
-      previewer = modes and modes_previewer(modes, conf)
+      previewer = place_previewer
+        or modes and modes_previewer(modes, conf)
         or (has_preview and (image_previewer() or conf.values.file_previewer({})) or false),
       history = history_opts(),
       attach_mappings = require("pickers.result_count").wrap_attach_mappings(function(prompt, map)
@@ -598,6 +618,7 @@ function M.pick_item(opts)
           actions.close(bufnr)
           if sel then after_close(opts.on_select, sel.value) end
         end)
+        if opts.places then lib_telescope.place_actions(prompt, places_for(prompt)) end
         if map then
           for _, key in ipairs(opts.keys or {}) do
             map({ "i", "n" }, key.key, function(prompt_bufnr)
