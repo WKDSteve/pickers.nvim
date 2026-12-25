@@ -692,9 +692,22 @@ function M.open(spec)
     on_update = request_redraw,
   })
 
+  ---The window behind has the focus before the Insert mode of the prompt ends, and the end of Insert mode moves the
+  ---cursor one character to the left there. Before anything that waits for the close, it goes back.
+  local function keep_origin_cursor()
+    if not api.nvim_win_is_valid(origin) or not api.nvim_get_mode().mode:find("^i") then return end
+    local buf, at = api.nvim_win_get_buf(origin), api.nvim_win_get_cursor(origin)
+    vim.schedule(function()
+      if not api.nvim_win_is_valid(origin) or api.nvim_win_get_buf(origin) ~= buf then return end
+      local now = api.nvim_win_get_cursor(origin)
+      if now[1] == at[1] and now[2] < at[2] then pcall(api.nvim_win_set_cursor, origin, at) end
+    end)
+  end
+
   local function on_closed()
     if closed then return end
     closed = true
+    keep_origin_cursor()
     if prompt then open_views[prompt.winid] = nil end
     if results then open_views[results.winid] = nil end
     if preview_win then open_views[preview_win] = nil end
