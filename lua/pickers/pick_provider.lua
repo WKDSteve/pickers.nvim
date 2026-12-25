@@ -284,7 +284,7 @@ local function preview_of(opts)
   end
 end
 
----@param opts Lib.Pick.ListOpts
+---@param opts Lib.Pick.ProviderListOpts
 ---@return Lib.Pick.Handle|nil
 ---@return string|nil reason
 local function list(opts)
@@ -308,6 +308,10 @@ local function list(opts)
   local title, query, cursor_key = opts.title, opts.query, opts.cursor_key
   local open, closed, generation = false, false, 0
   local leaving = false -- a choice or a key was accepted, the engine tells it in a moment
+  local told = false -- `closed` by an answer or a dismissal, not by the caller
+  local on_select, on_cancel = opts.on_select, opts.on_cancel -- of the round on the screen
+  local back = nil ---@type { mine: integer, close: fun(), read?: fun(): string }|nil  shown again, its round not begun
+  local why_over = nil ---@type string|nil
   local streaming = type(opts.items) == "function"
   local render_queued, stop_stream, closer = false, nil, nil
   local typed = nil ---@type (fun(): string)|nil
@@ -327,6 +331,28 @@ local function list(opts)
       pcall(stop_stream)
       stop_stream = nil
     end
+  end
+
+  ---The engine has brought a list back that was over (`:Telescope resume`). Whether it can be answered again, lib.nvim
+  ---knows: only one with places, and not one that its caller closed. Only once the end before has been told.
+  local function next_round()
+    local shown = back
+    if not (shown and told) then return end
+    back = nil
+    if shown.mine ~= generation or type(opts.resumed) ~= "function" then return end
+    local callbacks, why = opts.resumed()
+    why_over = why
+    if not callbacks then return end
+    on_select, on_cancel = callbacks.on_select, callbacks.on_cancel
+    closed, told, open, leaving = false, false, true, false
+    closer, typed = shown.close, shown.read
+  end
+
+  ---The round ends, by an answer or a dismissal.
+  local function finish()
+    closed, told, open, closer, typed = true, true, false, nil, nil
+    stop()
+    next_round()
   end
 
   ---Close the engine's list without any report.
@@ -379,8 +405,7 @@ local function list(opts)
       action.fn(sel, handle)
       if not closed and not render_queued and not open then again() end
     else
-      closed = true
-      stop()
+      finish()
       action.fn(sel, handle)
     end
   end
@@ -393,7 +418,7 @@ local function list(opts)
   local function ended_before(mine)
     if closed and mine == generation then
       local ok, closing = pcall(require, "lib.nvim.pick.engines.closing")
-      if ok and closing.answered_before then closing.answered_before() end
+      if ok and closing.answered_before then closing.answered_before(why_over) end
     end
     return closed or mine ~= generation
   end
@@ -431,9 +456,9 @@ local function list(opts)
       preview = preview_of(opts),
       places = places_of(opts.location, rows, title or "Items", function(how, run)
         if ended_before(mine) then return false end
-        closed, open, closer = true, false, nil
-        stop()
-        tell_left(opts.on_cancel, how, run)
+        local tell = on_cancel
+        finish()
+        tell_left(tell, how, run)
         return true
       end),
       keys = keys,
@@ -443,9 +468,15 @@ local function list(opts)
       still_wanted = function()
         return not closed and mine == generation
       end,
-      on_open = function(close, read)
-        -- told once more when the engine brings a list back (`:Telescope resume`): that one is the user's to close
-        if opened then return end
+      on_open = function(close, read, brought_back)
+        if opened then
+          -- brought back by the engine: the user's to close, unless a new round begins. The end before is told by then
+          if brought_back then
+            back = { mine = mine, close = close, read = read }
+            vim.schedule(next_round)
+          end
+          return
+        end
         opened = true
         if mine == generation then
           closer, typed = close, read
@@ -464,15 +495,15 @@ local function list(opts)
           again()
           return
         end
-        closed = true
-        stop()
-        if opts.on_select then opts.on_select(values[1], selection(values)) end
+        local answer = on_select
+        finish()
+        if answer then answer(values[1], selection(values)) end
       end,
       on_cancel = function()
         if closed or mine ~= generation then return end
-        closed, open, closer = true, false, nil
-        stop()
-        if opts.on_cancel then opts.on_cancel() end
+        local tell = on_cancel
+        finish()
+        if tell then tell() end
       end,
     })
   end
@@ -497,7 +528,7 @@ local function list(opts)
     require("lib.nvim.notify")
       .create("[pickers]")
       .warn(("pick.list: %s did not open the list (%s)"):format(engine_name, tostring(err)))
-    if opts.on_cancel then opts.on_cancel() end
+    if on_cancel then on_cancel() end
   end
 
   ---Open (or open again) once the current event is over, however often asked.
