@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **The entry actions for a file know the places of a `lib.nvim.pick` list.** Copying a path, showing the file in the file manager and opening it in the background ask lib.nvim where the row is, on telescope, snacks, fzf-lua (while fzf stays open) and the native list; they found no file there. Another computer is not looked at for a copy, and asked about before the other two. In a list without places they say that the row has no file: snacks copied the text of the row as if it were a path. `TESTS/sheets/pickers-location-again-*.sheet.lua`.
+
 [x] **A `lib.nvim.pick` list whose rows are places answers again when it is brought back.** `:PickersResume` or the resume of the engine, then the next hit: each showing has one end of its own. Not after the plugin has closed the list or replaced its rows, nor when the window it was opened from is gone. Needs a lib.nvim that hands `resumed` to its provider; a list without places stays answered. `TESTS/sheets/pickers-location-again-*.sheet.lua`.
 
 [x] **A plugin set to "auto" can follow the engine of pickers.nvim.** The provider of `lib.nvim.pick` names the configured `engine` (`lib.nvim.pick.auto`), in lib.nvim's words; nothing for "auto" and for an engine that is not installed. `TESTS/pick_provider_spec.lua`.

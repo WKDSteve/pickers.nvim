@@ -17,6 +17,8 @@ open_background.lua      Engine-agnostic: notify + lib.nvim.buffer.open_backgrou
 path_copy.lua            Engine-agnostic: notify + setreg("+"/'"') -- absolute/dirname/env_rooted/
                           project_root/project_relative/buffer_relative/markdown_link formats for
                           the selected entries' paths
+place.lua                copy a path, reveal, open in the background on the rows of a `lib.nvim.pick` list with
+                          `location`: asks lib.nvim for the place, never the entry of the engine
 relative.lua             a path as written from a folder or the cwd, also when a link leads to it
 system.lua               Engine-agnostic: notify + lib.nvim.cross.open_default / reveal_in_fm
 tree_reveal.lua          Engine-agnostic: show the entry in the file tree, asked through lib.nvim.explorer

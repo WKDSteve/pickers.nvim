@@ -953,6 +953,76 @@ do
   check("a dismissal belongs to its own showing", cancelled == 1, cancelled)
 end
 
+-- ── the entry actions on places ──────────────────────────────────────────────
+do
+  local place = require("pickers.entry_actions.place")
+  local background = require("pickers.entry_actions.open_background")
+  local real_run, got, closes, yes = background.run, {}, 0, nil
+  background.run = function(path, o)
+    got[#got + 1] = { path, o.win, o.pos }
+    return true
+  end
+  local here = { file = "/x/a.lua", lnum = 3, col = 2 }
+  local far = { file = "//nowhere-host/x/a.lua", host = "nowhere-host" }
+  local ctx = {
+    places = {
+      at = function(row)
+        return ({ here, far })[row]
+      end,
+      reach = function(_, run)
+        yes = function()
+          run(far)
+        end
+      end,
+    },
+    close = function()
+      closes = closes + 1
+    end,
+  }
+  local win = vim.api.nvim_get_current_win()
+  place.background(ctx, 1, win)
+  check(
+    "a file on this computer is opened at its place, the list stays",
+    vim.deep_equal(got, { { "/x/a.lua", win, { 3, 1 } } }) and closes == 0,
+    vim.inspect(got)
+  )
+  if pcall(require, "lib.nvim.pick.engines.closing") then
+    place.background(ctx, 2, win)
+    pump()
+    check("one on another computer is not, before a yes", #got == 1 and closes == 1 and yes)
+    vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(false, true))
+    yes()
+    check("nor shown in a window that has gone on", #got == 2 and got[2][2] == nil)
+  end
+  ctx.places.reach = nil
+  place.background(ctx, 2, win)
+  place.background(ctx, 3, win)
+  check("a lib.nvim that cannot ask, and a row that is nowhere", #got <= 2)
+  background.run = real_run
+
+  local copy = require("pickers.entry_actions.path_copy")
+  local paths = { { foreign = [[\\nowhere-host\share\dir\a.lua]] }, { foreign = "//nowhere-host" } }
+  local real_stat, looked = vim.uv.fs_stat, 0
+  ---@diagnostic disable-next-line: duplicate-set-field
+  vim.uv.fs_stat = function(...)
+    looked = looked + 1
+    return real_stat(...)
+  end
+  local out = {}
+  for _, fmt in ipairs(copy.FORMAT_ORDER) do
+    out[fmt] = copy.build(fmt, paths)
+  end
+  vim.uv.fs_stat = real_stat
+  local both = "//nowhere-host/share/dir/a.lua\n//nowhere-host"
+  check("a path on another computer is copied by its text", vim.deep_equal(out, {
+    absolute = both,
+    env_rooted = both,
+    buffer_relative = both,
+    dirname = "//nowhere-host/share/dir\n//nowhere-host",
+    markdown_link = "[a.lua](//nowhere-host/share/dir/a.lua)\n[nowhere-host](//nowhere-host)",
+  }) and looked == 0, vim.inspect(out))
+end
+
 engines.probe = real_probe
 vim.notify = real_notify
 print(("\n%d passed, %d failed"):format(passed, failed))

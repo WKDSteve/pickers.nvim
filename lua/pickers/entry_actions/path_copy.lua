@@ -203,12 +203,29 @@ M.ACTION_FOR = {
   markdown_link = "markdown_link",
 }
 
+---The text for a path on another computer, by the path alone: what looks at the disk, or for a root above it, is not
+---done there. A format that is not named here gives the path as it is, there is no shorter one from this computer.
+---@type table<string, fun(path: string): string|nil>
+local FOREIGN = {
+  dirname = function(path)
+    return path:gsub("([^/\\])[/\\]+$", "%1"):match("^(.*[^/\\])[/\\]+[^/\\]+$") or path
+  end,
+  markdown_link = function(path)
+    return ("[%s](%s)"):format(M.link_name(path), path)
+  end,
+  project_root = function() end,
+  project_relative = function() end,
+}
+
+---@class Pickers.ForeignPath
+---@field foreign string  A path on another computer, which must not be looked at.
+
 ---Build `fmt`'s text for `paths` without touching any register -- the pure
 ---half of `M.run`, split out so it can be unit-tested without stubbing
 ---`vim.fn.setreg`. One line per entry, blank paths skipped and repeated lines
 ---dropped (ten entries in one repo yield ONE `project_root` line).
 ---@param fmt string
----@param paths string|string[]|nil
+---@param paths string|(string|Pickers.ForeignPath)[]|nil
 ---@param opts { win: integer|nil }|nil
 ---@return string|nil text  nil when `fmt` is unknown or there is no usable path.
 function M.build(fmt, paths, opts)
@@ -219,12 +236,17 @@ function M.build(fmt, paths, opts)
   local ctx = { win = opts and opts.win or nil }
   local lines, seen = {}, {}
   for _, path in ipairs(paths or {}) do
-    if type(path) == "string" and path ~= "" then
-      local line = unify_slashes(builder(fn.fnamemodify(path, ":p"), ctx))
-      if not seen[line] then
-        seen[line] = true
-        lines[#lines + 1] = line
-      end
+    local line
+    if type(path) == "table" then
+      line = path.foreign
+      if FOREIGN[fmt] then line = FOREIGN[fmt](line) end
+    elseif type(path) == "string" and path ~= "" then
+      line = builder(fn.fnamemodify(path, ":p"), ctx)
+    end
+    line = line and unify_slashes(line)
+    if line and not seen[line] then
+      seen[line] = true
+      lines[#lines + 1] = line
     end
   end
 
@@ -237,7 +259,7 @@ end
 ---path first (a picker's selected entry is not guaranteed to already be
 ---absolute, unlike a filetree.nvim node's `path`).
 ---@param fmt string  One of `M.FORMAT_ORDER`.
----@param paths string|string[]|nil  The selected entries, or the current one.
+---@param paths string|(string|Pickers.ForeignPath)[]|nil  The selected entries, or the current one.
 ---@param opts { win: integer|nil }|nil  `win` = the window behind the picker
 ---(the base of `buffer_relative`).
 ---@return boolean ok
@@ -249,7 +271,11 @@ function M.run(fmt, paths, opts)
 
   local text = M.build(fmt, paths, opts)
   if not text then
-    notify.warn("No valid path found")
+    local foreign = type(paths) == "table" and type(paths[1]) == "table"
+    notify.warn(
+      foreign and "The project of a file on another computer is not looked for"
+        or "No valid path found"
+    )
     return false
   end
 

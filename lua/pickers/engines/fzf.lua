@@ -690,6 +690,23 @@ local function with_extras(opts, lines, exec_opts)
         end
       end
     end
+    local close = function() end
+    local winopts = exec_opts.winopts or {}
+    local on_create = winopts.on_create
+    winopts.on_create = function(...)
+      close = closer(vim.api.nvim_get_current_win())
+      if on_create then return on_create(...) end
+    end
+    exec_opts.winopts = winopts
+    local entry_actions = require("pickers.entry_actions.adapters.fzf").place_actions({
+      places = places.places,
+      close = function()
+        close()
+      end,
+    }, rows_of)
+    for key, action in pairs(entry_actions) do
+      if exec_opts.actions[key] == nil then exec_opts.actions[key] = action end
+    end
     if not opts.preview then exec_opts.previewer = lib_fzf.place_previewer(ctx) end
   end
   if opts.multi then

@@ -69,10 +69,27 @@ local function open_with(cmd)
   end
 end
 
+---The places of the rows, for a list that has them.
+---@param ctx Pickers.Native.ActionCtx
+---@return Pickers.EntryPlaces|nil
+local function places_of(ctx)
+  local places = ctx.view.places
+  return places and { places = places, close = ctx.view.close } or nil
+end
+
 ---@param fmt string
 ---@return fun(ctx: Pickers.Native.ActionCtx)
 local function copy_as(fmt)
   return function(ctx)
+    local places = places_of(ctx)
+    if places then
+      return require("pickers.entry_actions.place").copy(
+        places,
+        ctx.view.selection(),
+        fmt,
+        ctx.origin
+      )
+    end
     if #ctx.paths == 0 then
       notify.warn("this row has no file")
       return
@@ -85,6 +102,8 @@ end
 ---@return fun(ctx: Pickers.Native.ActionCtx)
 local function system(action)
   return function(ctx)
+    local places = action == "reveal" and places_of(ctx)
+    if places then return require("pickers.entry_actions.place").reveal(places, ctx.item) end
     local path = need_path(ctx)
     if path then require("pickers.entry_actions.system").run(action, path) end
   end
@@ -130,6 +149,10 @@ local function build()
     require("pickers.cheatsheet").show({ lines = M.lines(ctx.view) })
   end, true)
   add("open_background", function(ctx)
+    local places = places_of(ctx)
+    if places then
+      return require("pickers.entry_actions.place").background(places, ctx.item, ctx.origin)
+    end
     local path = need_path(ctx)
     if not path then return end
     require("pickers.entry_actions.open_background").run(path, {
