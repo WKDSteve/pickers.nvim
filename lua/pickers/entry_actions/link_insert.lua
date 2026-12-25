@@ -25,6 +25,7 @@
 local notify = require("lib.nvim.notify").create("[pickers.entry_actions.link_insert]")
 local feedback = require("lib.nvim.notify").create("[pickers]", { messages = true })
 local unify_slashes = require("lib.nvim.cross.fs.separators.unify_slashes")
+local relative = require("pickers.entry_actions.relative")
 local roots = require("lib.nvim.fs.roots")
 
 local fn = vim.fn
@@ -43,18 +44,6 @@ local function buffer_dir(buf)
   local special = vim.bo[buf].buftype ~= "" or name:match("^%a[%w+.-]*://") ~= nil
   if name == "" or special then return nil end
   return fn.fnamemodify(name, ":p:h")
-end
-
----@internal
----`abs` relative to `base`, a descendant marked with an explicit `./`.
----@param abs string
----@param base string
----@return string
-local function dot_relative(abs, base)
-  local rel = require("lib.nvim.fs.relpath")(abs, base)
-  if rel:match("^%a:/") or rel:sub(1, 1) == "/" then return rel end
-  if rel == "." or rel == ".." or rel:match("^%.%.?/") then return rel end
-  return "./" .. rel
 end
 
 ---@internal
@@ -91,11 +80,11 @@ function M.target(abs, buf, mode)
     local rooted = env_path(abs)
     if rooted then return rooted end
   end
-  if mode == "cwd" then return unify_slashes(fn.fnamemodify(abs, ":.")) end
+  if mode == "cwd" then return unify_slashes(relative.to_cwd(abs)) end
 
   local base = buffer_dir(buf)
-  if not base then return unify_slashes(fn.fnamemodify(abs, ":.")) end
-  return dot_relative(abs, base)
+  if not base then return unify_slashes(relative.to_cwd(abs)) end
+  return relative.dotted(abs, base)
 end
 
 ---One `[name](target)` per path for `buf`.

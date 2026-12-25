@@ -39,6 +39,7 @@ local notify = require("lib.nvim.notify").create("[pickers.entry_actions.path_co
 -- Success feedback: also in `:messages` (see entry_actions.system for the why).
 local feedback = require("lib.nvim.notify").create("[pickers]", { messages = true })
 local unify_slashes = require("lib.nvim.cross.fs.separators.unify_slashes")
+local relative = require("pickers.entry_actions.relative")
 local roots = require("lib.nvim.fs.roots")
 
 local fn = vim.fn
@@ -105,7 +106,7 @@ end
 ---@param abs string
 ---@return string
 local function markdown_link(abs)
-  local rel = unify_slashes(fn.fnamemodify(abs, ":."))
+  local rel = unify_slashes(relative.to_cwd(abs))
   local name = M.link_name(abs)
   return string.format("[%s](%s)", name, rel)
 end
@@ -154,20 +155,6 @@ local function editor_dir(win)
   return fn.getcwd()
 end
 
----@internal
----`abs` relative to `base`, a descendant marked with an explicit `./` (a bare
----`docs/X.md` resolves against the reader's cwd in some renderers).
----@param abs string
----@param base string
----@return string
-local function dot_relative(abs, base)
-  local rel = require("lib.nvim.fs.relpath")(abs, base)
-  -- An absolute result means "no relative form exists" (different drives).
-  if rel:match("^%a:/") or rel:sub(1, 1) == "/" then return rel end
-  if rel == "." or rel == ".." or rel:match("^%.%.?/") then return rel end
-  return "./" .. rel
-end
-
 ---One format builder per supported action. Every builder receives an
 ---already-absolute path plus the run context (`{ win = integer|nil }`) and
 ---returns the text to copy for that ONE entry.
@@ -186,7 +173,7 @@ M.FORMATS = {
     return require("lib.nvim.fs.relpath")(abs, project_root(abs))
   end,
   buffer_relative = function(abs, ctx)
-    return dot_relative(abs, editor_dir(ctx.win))
+    return relative.dotted(abs, editor_dir(ctx.win))
   end,
   markdown_link = markdown_link,
 }
