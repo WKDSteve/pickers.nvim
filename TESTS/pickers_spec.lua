@@ -9897,6 +9897,41 @@ do
     select(2, li.run({ abs }, gone)) == "window changed"
   )
 
+  vim.cmd("split")
+  local closed_win = vim.api.nvim_get_current_win()
+  vim.cmd("close")
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "012345" })
+  check(
+    "link_insert.run: the window was gone when the key was pressed already -> no other one is taken",
+    select(2, li.run({ abs }, li.place(closed_win))) == "window changed"
+      and vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1] == "012345",
+    vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1]
+  )
+
+  -- a caller without a window, and one whose window is no place for text, still get one looked for
+  for name, place_of in pairs({
+    ["no window"] = function()
+      return li.place(nil)
+    end,
+    ["a sidebar"] = function()
+      vim.cmd("topleft vnew")
+      vim.cmd("noautocmd setlocal buftype=nofile bufhidden=wipe filetype=filetree")
+      return li.place(vim.api.nvim_get_current_win())
+    end,
+  }) do
+    vim.api.nvim_set_current_win(edit_win)
+    vim.cmd("only")
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "012345" })
+    vim.api.nvim_win_set_cursor(edit_win, { 1, 0 })
+    local found = place_of()
+    check(
+      ("link_insert.run: %s behind the picker -> the window the user came from"):format(name),
+      li.run({ abs }, found) == true
+        and vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1] == "[a.lua](../src/a.lua)012345",
+      vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1]
+    )
+  end
+
   -- refuses: no paths, a non-editable target
   check("link_insert.run: no paths -> false", li.run({}, { win = edit_win }) == false)
   vim.api.nvim_set_option_value("modifiable", false, { buf = buf })
