@@ -140,7 +140,9 @@ characters, linked to `Special`) and `PickersNativeMark` (linked to
   as not installed
 - **Specs:** `TESTS/native_engine_spec.lua`, `TESTS/native_preview_spec.lua`,
   `TESTS/native_actions_spec.lua`, `TESTS/native_layout_spec.lua`; with a UI
-  attached: `TESTS/sheets/pickers-items-native.sheet.lua`
+  attached: `TESTS/sheets/pickers-items-native.sheet.lua` and
+  `TESTS/sheets/pickers-focus-native.sheet.lua` (the list survives a change
+  of window)
 
 ## Guaranteed versions
 
