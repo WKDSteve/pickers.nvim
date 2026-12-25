@@ -1,10 +1,13 @@
 --- `pickers.git_status_filtered.open` must not wait for git: the list opens from
 --- the callback, and an answer nobody waits for any more does nothing. git is
 --- stood in for by a fake `vim.system` that answers when the case says so, and
---- the cases count calls and order, not time.
+--- the cases count calls and order, not time. The cwd is an empty temp folder:
+--- lib.nvim asks git one question more in a repository with an fsmonitor.
+
+-- luacheck: globals vim
 
 describe("pickers.git_status_filtered.open", function()
-  local real_system, real_notify
+  local real_system, real_notify, real_mode, real_cwd, tmp
   local calls, waits, listed, told
   local engine = {
     pick_item = function(opts)
@@ -47,6 +50,10 @@ describe("pickers.git_status_filtered.open", function()
   before_each(function()
     calls, waits, listed, told = {}, 0, {}, {}
     real_system, real_notify = vim.system, vim.notify
+    real_mode, real_cwd = vim.api.nvim_get_mode, vim.fn.getcwd()
+    tmp = vim.fn.tempname()
+    vim.fn.mkdir(tmp, "p")
+    vim.fn.chdir(tmp)
     vim.system = function(argv, opts, on_exit)
       local call = { argv = argv, opts = opts or {}, on_exit = on_exit }
       calls[#calls + 1] = call
@@ -71,6 +78,10 @@ describe("pickers.git_status_filtered.open", function()
   after_each(function()
     drain()
     vim.system, vim.notify = real_system, real_notify
+    vim.api.nvim_get_mode = real_mode
+    -- left first: Windows does not remove the folder a process is in
+    vim.fn.chdir(real_cwd)
+    vim.fn.delete(tmp, "rf")
   end)
 
   it("returns before git answers and opens the list from the callback", function()
@@ -146,6 +157,28 @@ describe("pickers.git_status_filtered.open", function()
     says_it_moved_on()
     vim.api.nvim_set_current_buf(before)
     vim.api.nvim_buf_delete(buf, { force = true })
+  end)
+
+  it("opens nothing for a user who started typing, and says so", function()
+    open()
+    answer(1, "/repo\n")
+    vim.api.nvim_get_mode = function()
+      return { mode = "i", blocking = false }
+    end
+    answer(2, " M a.lua\0")
+    says_it_moved_on()
+  end)
+
+  it("opens for a user who left Insert mode since", function()
+    vim.api.nvim_get_mode = function()
+      return { mode = "i", blocking = false }
+    end
+    open()
+    vim.api.nvim_get_mode = real_mode
+    answer(1, "/repo\n")
+    answer(2, " M a.lua\0")
+    assert.are.equal(1, #listed)
+    assert.are.equal(0, #told)
   end)
 
   it("opens for a user who came back before the answer", function()
