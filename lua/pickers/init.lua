@@ -54,7 +54,9 @@ function M.setup(opts)
   require("pickers.pick_provider").register()
 
   if cfg.smart.frecency and cfg.smart.frecency.enabled then
-    require("pickers.smart.frecency").patch(cfg)
+    local frecency =
+      require("pickers.needs_lib").load_or_say("pickers.smart.frecency", "smart.frecency")
+    if frecency then frecency.patch(cfg) end
   end
 
   -- One-time (persisted across restarts) popup on the first setup() after

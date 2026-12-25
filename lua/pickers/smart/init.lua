@@ -82,7 +82,9 @@ function M.query(query, opts)
       end
     end
     local cfg = require("pickers.config").get()
-    frecency = require("pickers.smart.frecency").lookup(cfg, abspaths, roots)
+    local visits =
+      require("pickers.needs_lib").load_or_say("pickers.smart.frecency", "smart.frecency")
+    frecency = visits and visits.lookup(cfg, abspaths, roots)
   end
 
   local ranked = require("pickers.smart.score").rank(
