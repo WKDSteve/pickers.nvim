@@ -301,10 +301,10 @@ M.REGISTRY = {
     fzf = { fn = "treesitter" },
   },
   resume = {
-    desc = "Resume the last picker (fzf-lua has no resume concept)",
+    desc = "Resume the last picker with its query",
     snacks = { fn = "resume" },
     telescope = { fn = "resume" },
-    fzf = false,
+    fzf = { fn = "resume" },
   },
   undo = {
     desc = "Undo tree (telescope has no undo-tree picker)",

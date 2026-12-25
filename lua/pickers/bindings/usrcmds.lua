@@ -29,8 +29,7 @@
 --- engine's own native resume/history-of-open-pickers feature -- a thin
 --- wrapper over pickers.builtins.run("resume"). Distinct from :PickersRepeat
 --- (which replays pickers.nvim's own last resolved scope/action, not the
---- engine's session history). fzf-lua has no resume concept, so this is a
---- documented no-op notify.warn there -- see docs/builtins.md.
+--- engine's session history).
 
 local util = require("pickers.bindings.util")
 local usercmd, complete_none = util.usercmd, util.complete_none
