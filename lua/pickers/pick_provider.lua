@@ -256,7 +256,7 @@ local function list(opts)
   end
   table.sort(names)
   local wanted = named_engine(opts)
-  local mod = engine(wanted)
+  local mod, engine_name = engine(wanted)
   -- an engine with a list of its own redraws it in place (native)
   if type(mod.list) == "function" then return mod.list(opts) end
 
@@ -423,11 +423,16 @@ local function list(opts)
     })
   end
 
-  ---Open when the caller has its handle already. A named engine that fails now ends the call as a dismissal: nobody
-  ---else takes over.
+  ---Open when the caller has its handle already. An engine that fails now ends the call as a dismissal: nobody else
+  ---takes over.
   again = function()
-    if not wanted then return render() end
-    local ok, err = require("lib.nvim.pick.engines").attempt(mode, function()
+    -- takes the windows of a list that opened by half with it; a lib.nvim without named engines has none of it
+    local has_engines, lib_engines = pcall(require, "lib.nvim.pick.engines")
+    local attempt = has_engines and lib_engines.attempt
+      or function(_, open_now)
+        return pcall(open_now)
+      end
+    local ok, err = attempt(mode, function()
       render()
       return true
     end)
@@ -437,7 +442,7 @@ local function list(opts)
     stop()
     require("lib.nvim.notify")
       .create("[pickers]")
-      .warn(("pick.list: %s did not open the list (%s)"):format(wanted, tostring(err)))
+      .warn(("pick.list: %s did not open the list (%s)"):format(engine_name, tostring(err)))
     if opts.on_cancel then opts.on_cancel() end
   end
 
