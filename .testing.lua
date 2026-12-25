@@ -56,8 +56,9 @@ return {
     "MDVIEW_NVIM_DIR",
   },
   -- A test sheet is one case that starts a child editor and a real picker (fzf is a process of its own); under load
-  -- that takes longer than the default 10 s.
-  timeouts = { case_ms = 60000, file_ms = 300000 },
+  -- that takes longer than the default 10 s. All sheets are one spec file (TESTS/sheets_spec.lua): its limit is for
+  -- their sum, and the sheet that runs when it is reached is the one reported.
+  timeouts = { case_ms = 60000, file_ms = 600000 },
   ci = {
     -- the sheet pickers-ocr-image reads an images.nvim checkout below $REPOS_DIR (a reported skip without one)
     reads = { "images.nvim" },
