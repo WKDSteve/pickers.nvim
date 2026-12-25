@@ -67,6 +67,18 @@ function _G.later(ms)
   return true
 end
 
+---Whether the fzf of the current window has drawn its counter (`2/2`, `0/0`). The window and terminal mode are there
+---long before the program is, and a key sent in between is lost (Windows, seen with all processors in use).
+---@return boolean
+function _G.fzf_ready()
+  if vim.bo.filetype ~= "fzf" or vim.fn.mode() ~= "t" then return false end
+  vim.cmd("redraw")
+  for _, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    if line:find("%f[%d]%d+/%d+") then return true end
+  end
+  return false
+end
+
 ---The screen as text, one row per line: a picker is floats, a terminal (fzf) or both, and only the screen is
 ---the same question on all three.
 ---@return string
