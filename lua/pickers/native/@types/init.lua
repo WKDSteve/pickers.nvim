@@ -51,6 +51,7 @@
 ---@field rows fun(): any[]
 ---@field text fun(item: any): string
 ---@field origin fun(): integer|nil
+---@field opened_from integer  The window of `origin`, also when it is closed by now.
 ---@field keys fun(): Pickers.Native.Key[]
 ---@field layout fun(): string
 ---@field set_layout fun(name: string): boolean

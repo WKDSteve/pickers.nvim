@@ -26,7 +26,7 @@ local M = {}
 ---@field path string|nil  Its file, absolute.
 ---@field line integer|nil  The line of the item in that file.
 ---@field paths string[]  The files of the marked rows, else of the row under the cursor.
----@field origin integer|nil  The window behind the list.
+---@field origin integer  The window the list was opened from; it can be closed by now.
 ---@field close fun()  Close the list as an action that was taken (no cancel is reported).
 
 ---One action of a list.
@@ -220,7 +220,7 @@ function M.context(view, close)
     path = path,
     line = line,
     paths = paths,
-    origin = view.origin(),
+    origin = view.opened_from,
     close = function()
       if close then
         close(view)

@@ -171,7 +171,7 @@ that still makes sense on a picker result row (a plain path string, not a
 | `copy_project_relative` | `<M-e>` · `]R` | path relative to that root |
 | `copy_buffer_relative` | `<M-j>` · `]b` | path relative to the buffer behind the picker, `./`-marked |
 | `markdown_link` | `<M-l>` · `ML`, `MM` | `[name](relative/path)` |
-| `markdown_link_insert` | `<M-n>` · `MI` | inserts the links into the window behind the picker (nothing, with a message, when that window shows another buffer by then) |
+| `markdown_link_insert` | `<M-n>` · `MI` | inserts the links into the window behind the picker (nothing, with a message, when that window is closed or shows another buffer by then) |
 | `open_system` | `<M-o>` · `<leader>sm` | opens with the OS default application |
 | `reveal_in_manager` | `<M-x>` · `<leader>fm` | shows the entry in the system file manager |
 | `reveal_in_tree` | `<M-s>` · `<leader>ft` | shows the entry in the file tree (closes the picker) |
