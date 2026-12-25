@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **A plugin set to "auto" can follow the engine of pickers.nvim.** The provider of `lib.nvim.pick` names the configured `engine` (`lib.nvim.pick.auto`), in lib.nvim's words; nothing for "auto" and for an engine that is not installed. `TESTS/pick_provider_spec.lua`.
+
 [x] **The rows of a `lib.nvim.pick` list can be places in files (`location`).** Such a list has a preview of the file at that line, and the engine's own keys for a split, a tab and the quickfix list open the place or list it, on telescope, snacks and fzf-lua; the native list has the preview and `keys.split`/`vsplit`/`tab`. The call ends with `on_cancel(how)` then. A file on another computer is not looked at, and asked about before it is opened. In a list without places, and in a `select`, the split and quickfix keys of telescope and the quickfix keys of snacks say that there is no file: telescope opened an empty buffer named like the row, and both filled the quickfix list with entries without a file. Needs a lib.nvim with `lib.nvim.pick.engines.place`. `TESTS/sheets/pickers-location-*.sheet.lua`.
 
 [x] **Fix: a preview of its own on telescope raised on Neovim 0.11.** A list with `preview` (`pickers.items`, `lib.nvim.pick`) showed "E976: Using a Blob as a String" for every row: the name of the preview buffer held a NUL, and telescope asks `vim.filetype.match` about it. `TESTS/sheets/pickers-items-telescope.sheet.lua`, in a size with a preview.

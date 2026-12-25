@@ -685,6 +685,90 @@ do
   end
 end
 
+-- ── the engine a consumer set to "auto" follows ─────────────────────────────
+do
+  local config = require("pickers.config")
+  local lib_engines = require("lib.nvim.pick.engines")
+  local real_missing, real_serves, real_auto = lib_engines.missing, pick.serves, pick.auto
+  local absent = {}
+  lib_engines.missing = function(name)
+    return absent[name] and (name .. " is not installed") or nil
+  end
+  local real_modules = {}
+  for _, own in ipairs({ "telescope", "fzf", "snacks", "native" }) do
+    local path = "pickers.engines." .. own
+    real_modules[path] = package.loaded[path]
+    package.loaded[path] = {
+      available = function()
+        return not absent[own]
+      end,
+    }
+  end
+  -- the answer must not ask lib.nvim for an order of its own: that one asks here again
+  pick.serves = function()
+    error("must not be asked", 0)
+  end
+  pick.auto = pick.serves
+
+  local function chosen(set)
+    config.reset()
+    if set then config.apply({ engine = set }) end
+    local engine_of = provider.provider.engine
+    if type(engine_of) ~= "function" then return "no engine()" end
+    local ok, name = pcall(engine_of)
+    if not ok then return "raised: " .. tostring(name) end
+    return tostring(name)
+  end
+
+  for set, name in pairs({
+    telescope = "telescope",
+    fzf = "fzf-lua",
+    snacks = "snacks",
+    native = "native",
+  }) do
+    check(("engine(): %s is %s"):format(set, name), chosen(set) == name, chosen(set))
+  end
+  check('engine(): nil for "auto"', chosen(nil) == "nil", chosen(nil))
+  check("engine(): nil for one it does not have", chosen("nope") == "nil", chosen("nope"))
+  absent = { telescope = true, ["fzf-lua"] = true, snacks = true, native = true }
+  for _, set in ipairs({ "telescope", "fzf", "snacks", "native" }) do
+    check(
+      ("engine(): nil for %s that is not installed"):format(set),
+      chosen(set) == "nil",
+      chosen(set)
+    )
+  end
+  absent = {}
+  pick.serves, pick.auto = real_serves, real_auto
+
+  if type(pick.auto) ~= "function" then
+    print("  SKIP this lib.nvim has no pick.auto: the order of a consumer")
+  else
+    config.reset()
+    config.apply({ engine = "snacks" })
+    local order = pick.auto({ "telescope", "fzf-lua" })
+    check(
+      "pick.auto puts the configured engine first",
+      table.concat(order, " ") == "snacks telescope fzf-lua",
+      table.concat(order, " ")
+    )
+    config.reset()
+    order = pick.auto({ "telescope", "fzf-lua" })
+    check('and leaves the order for "auto"', table.concat(order, " ") == "telescope fzf-lua")
+  end
+
+  config.reset()
+  lib_engines.missing = real_missing
+  for path, mod in pairs(real_modules) do
+    package.loaded[path] = mod
+  end
+  for _, own in ipairs({ "telescope", "fzf", "snacks", "native" }) do
+    if not real_modules["pickers.engines." .. own] then
+      package.loaded["pickers.engines." .. own] = nil
+    end
+  end
+end
+
 -- ── the places of rows (`location`) ─────────────────────────────────────────
 do
   engines.probe = function()

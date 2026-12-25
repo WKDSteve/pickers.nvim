@@ -49,6 +49,13 @@ it ends in `> ` there. What was typed is remembered only with `history.enabled`,
 
 This needs a lib.nvim with `pick.serves`. With an older one the name is ignored and the configured engine answers.
 
+## A plugin set to "auto"
+
+A plugin whose own engine option is `"auto"` can follow the `engine` you set here (`lib.nvim.pick.auto`): pickers.nvim
+names it, as `telescope`, `fzf-lua`, `snacks` or `native`. With `engine = "auto"`, and with one that is not installed,
+it names nothing and the plugin keeps its own order. An engine set in the plugin itself goes first. This needs a
+lib.nvim with `pick.auto` and a plugin that asks; with older ones everything stays as it is.
+
 ## What the engines cannot do
 
 * A list is not redrawn in place: `set_items`, `append`, `set_title`, `refresh` and an action with `close = false`
