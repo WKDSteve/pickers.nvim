@@ -85,6 +85,30 @@ describe("an entry below a linked folder", function()
     end
   end)
 
+  -- Windows leaves the link in the name of a buffer and in the cwd: then the base has the link, not the entry.
+  it("is written short from a folder that is reached through a link", function()
+    if no_links() then return end
+    local relative = require("pickers.entry_actions.relative")
+    for entry, want in pairs(WANT) do
+      for _, root in ipairs({ real, link }) do
+        assert.equals(want, relative.dotted(root .. entry, link .. "/p"), root .. entry)
+      end
+    end
+    vim.cmd.cd(vim.fn.fnameescape(link .. "/p"))
+    local getcwd = vim.fn.getcwd
+    vim.fn.getcwd = function()
+      return link .. "/p"
+    end
+    local ok, err = pcall(function()
+      for _, root in ipairs({ real, link }) do
+        assert.equals("sub/c.md", relative.to_cwd(root .. "/p/sub/c.md"), root)
+        assert.equals(root .. "/other/x.md", relative.to_cwd(root .. "/other/x.md"), root)
+      end
+    end)
+    vim.fn.getcwd = getcwd
+    assert.is_true(ok, err)
+  end)
+
   it("is not looked at on disk below the buffer's folder, nor on another computer", function()
     local looked, realpath = {}, vim.uv.fs_realpath
     vim.uv.fs_realpath = function(path, ...)
@@ -95,6 +119,7 @@ describe("an entry below a linked folder", function()
       local relative = require("pickers.entry_actions.relative")
       assert.equals("./b.md", relative.dotted(real .. "/p/b.md", real .. "/p"))
       relative.dotted("//pickers-spec.invalid/share/b.md", real .. "/p")
+      relative.dotted("//pickers-spec.invalid/share/b.md", "//pickers-spec.invalid/share/p")
     end)
     vim.uv.fs_realpath = realpath
     assert.is_true(ok, err)
