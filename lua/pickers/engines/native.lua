@@ -84,6 +84,14 @@ local function item_text(item)
   return tostring(item)
 end
 
+---What the typed words are matched against.
+---@param item any
+---@return string
+local function item_ordinal(item)
+  if type(item) == "table" and item.ordinal then return tostring(item.ordinal) end
+  return item_text(item)
+end
+
 ---The name of a file for the title of its preview.
 ---@param spec Pickers.PreviewSpec|nil
 ---@return string|nil
@@ -173,7 +181,8 @@ function M.pick_item(opts)
   local why
   view, why = require("pickers.native.view").open({
     items = opts.items,
-    text = item_text,
+    text = item_ordinal,
+    format = item_text,
     preview = preview,
     preview_title = function(_, spec)
       if modes and not modes.callback then return modes:label() end

@@ -246,6 +246,64 @@ function _G.provider_setup(name)
   assert(require("pickers.pick_provider").register(), "lib.nvim.pick is not there")
 end
 
+---A list whose rows show one text and are matched against another (`format` and `text`). `_G.chosen` is what
+---`on_select` got: the shown texts of the rows, in their order.
+---@param cursor_key? string  the row the cursor opens on, by its shown text
+function _G.two_texts(cursor_key)
+  _G.chosen = nil
+  local rows = {
+    { shown = "ring", words = "rundes gruen" },
+    { shown = "gruen shown only", words = "other" },
+    { shown = "square", words = "eckiges gruen" },
+    { shown = "alpha beta", words = "alpha beta gamma" },
+  }
+  require("lib.nvim.pick").list({
+    title = "Two texts",
+    items = rows,
+    cursor_key = cursor_key,
+    key = function(row)
+      return row.shown
+    end,
+    format = function(row)
+      return { { row.shown } }
+    end,
+    text = function(row)
+      return row.words
+    end,
+    on_select = function(_, sel)
+      local got = {}
+      for i, row in ipairs(sel.items) do
+        -- the very table that was handed over, not a copy of it
+        got[i] = vim.tbl_contains(rows, function(own)
+          return own == row
+        end, { predicate = true }) and row.shown or "a copy"
+      end
+      _G.chosen = table.concat(got, ", ")
+    end,
+  })
+end
+
+---What the list marks as matched, joined, from the extmarks of all windows ("" when nothing is). Telescope may draw
+---a row twice and mark it twice: a place counts once.
+---@return string
+function _G.match_marks()
+  local groups = { TelescopeMatching = true, SnacksPickerMatch = true, PickersNativeMatch = true }
+  local out = {}
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local buf, seen = vim.api.nvim_win_get_buf(win), {}
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
+      local row, col, d = mark[2], mark[3], mark[4]
+      local place = ("%d:%d:%s"):format(row, col, d.end_col)
+      if groups[d.hl_group] and d.end_col and not seen[place] then
+        seen[place] = true
+        local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
+        out[#out + 1] = line:sub(col + 1, d.end_col)
+      end
+    end
+  end
+  return table.concat(out)
+end
+
 function _G.open_list(name)
   if name == "snacks" then require("snacks").setup({ picker = { enabled = true } }) end
   _G.opened = 0

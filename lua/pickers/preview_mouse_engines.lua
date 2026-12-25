@@ -44,7 +44,9 @@ M.telescope = {}
 function M.telescope.item(entry)
   if type(entry) ~= "table" then return nil end
   local file = absolute(entry.path or entry.filename, entry.cwd)
-  local text = entry.ordinal
+  local row = entry.value
+  -- a row matched against another text than the shown one (`Pickers.Item.ordinal`)
+  local text = type(row) == "table" and row.ordinal and row.text or entry.ordinal
   if type(text) ~= "string" then text = tostring(entry.value or "") end
   local item = { text = text, file = file }
   if type(entry.lnum) == "number" then

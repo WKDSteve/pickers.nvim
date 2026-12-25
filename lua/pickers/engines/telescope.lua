@@ -459,6 +459,34 @@ local function modes_previewer(state, conf)
   })
 end
 
+---The sorter of a list whose rows are matched against another text than the shown one (`Pickers.Item.ordinal`).
+---Telescope marks the match in the shown text without asking whether it is there: fzy then marks a whole row that
+---happens to be as long as the query. A row whose shown text does not match gets no marks.
+---@param sorter table
+---@return table
+local function marks_only_matches(sorter)
+  if type(sorter.highlighter) ~= "function" then return sorter end
+  return setmetatable({
+    highlighter = function(self, prompt, display)
+      local ok, score = pcall(
+        sorter.scoring_function,
+        self,
+        prompt,
+        display,
+        { ordinal = display, display = display, index = 1 },
+        function(got)
+          return got
+        end,
+        function()
+          return -1
+        end
+      )
+      if ok and score == -1 then return {} end
+      return sorter.highlighter(self, prompt, display)
+    end,
+  }, { __index = sorter })
+end
+
 ---@param opts Pickers.PickItemOpts
 function M.pick_item(opts)
   local ok, _, pickers, finders, conf, actions, action_state
@@ -499,6 +527,13 @@ function M.pick_item(opts)
       break
     end
   end
+  local sorter = conf.values.generic_sorter({})
+  for _, it in ipairs(opts.items) do
+    if type(it) == "table" and it.ordinal then
+      sorter = marks_only_matches(sorter)
+      break
+    end
+  end
   -- Items with `previews` get switchable previews instead of the file-only one.
   local modes = require("pickers.preview_modes").new(opts)
 
@@ -514,12 +549,12 @@ function M.pick_item(opts)
         results = opts.items,
         entry_maker = function(it)
           if type(it) == "table" then
-            return { value = it, display = it.text, ordinal = it.text, path = it.file }
+            return { value = it, display = it.text, ordinal = it.ordinal or it.text, path = it.file }
           end
           return { value = it, display = it, ordinal = it }
         end,
       }),
-      sorter = conf.values.generic_sorter({}),
+      sorter = sorter,
       previewer = modes and modes_previewer(modes, conf)
         or (has_preview and (image_previewer() or conf.values.file_previewer({})) or false),
       history = history_opts(),

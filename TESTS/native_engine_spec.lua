@@ -406,6 +406,32 @@ do
   vim.cmd("stopinsert")
 end
 
+-- a row that shows one text and is matched against another (`Pickers.Item.ordinal`)
+do
+  local rows =
+    { { text = "circle", ordinal = "gruen" }, { text = "gruen shown", ordinal = "other" } }
+  local got
+  native.pick_item({
+    items = rows,
+    prompt = "Two texts",
+    query = "gruen",
+    on_select = function(item)
+      got = item
+    end,
+  })
+  local view = View.current()
+  view.settle()
+  same("the row found by its ordinal is drawn with its text", lines_of(view), { "circle" })
+  check(
+    "the right-click menu names it by the shown text",
+    require("pickers.preview_mouse_engines").native.item(view, rows[1]).text == "circle"
+  )
+  view.confirm()
+  settle()
+  check("and it is handed over", got == rows[1])
+  vim.cmd("stopinsert")
+end
+
 -- ── the list handle of lib.nvim.pick ────────────────────────────────────────
 print("native engine: the list of lib.nvim.pick")
 do

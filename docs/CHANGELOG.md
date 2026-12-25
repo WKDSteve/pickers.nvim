@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a list of `lib.nvim.pick` with `format` and `text` is searched by `text`.** The rows were matched against the text they show, and `text` was dropped: search terms that are not on the screen found nothing. A row has two texts now (`Pickers.Item.ordinal` beside `text`) on telescope, snacks and native; the copy keys and the right-click menu name it by the shown one, and telescope marks no match in a row that does not show it. fzf matches only what it shows, so there `format` alone counts. `TESTS/sheets/pickers-two-texts-*.sheet.lua`.
+
 [x] **Fix: `../../link/dir/b.md` for the file next to the open one.** With a search root that is reached through a link, the entry kept the name of the link while Neovim had resolved the folder of the buffer and the cwd: the path relative to the buffer climbed out and back in, and a link relative to the cwd was written in full. The folders of such an entry are resolved, too (`pickers.entry_actions.relative`). `TESTS/linked_folder_spec.lua`.
 
 [x] **Fix (Windows): the folder picker with `fd` from npm ran a part of a folder name.** npm installs `fd` as `fd.cmd`, so its line goes through cmd.exe, and what follows a `&` in the path of the folder was a command. Snacks and telescope refuse such a folder now, as smart and filegrep refuse such a prompt (`search.shim_refusal`), also when the lookup names the shell script npm puts beside the `.cmd`. An `fd.exe` gets every folder as before. `TESTS/pick_dir_shim_spec.lua`.

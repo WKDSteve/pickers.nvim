@@ -505,6 +505,20 @@ function M.pick_item(opts)
     end
   end
 
+  for _, item in ipairs(opts.items) do
+    if type(item) == "table" and item.ordinal then
+      snacks_opts = snacks_opts or {}
+      -- `select` matches the text it shows; the position in front of it is its own and stays
+      snacks_opts.transform = function(it)
+        local ordinal = type(it.item) == "table" and it.item.ordinal
+        if ordinal then
+          it.shown_text, it.text = it.text, it.idx .. " " .. ordinal
+        end
+      end
+      break
+    end
+  end
+
   local picker = Picker.select(opts.items, {
     prompt = opts.prompt,
     format_item = function(item)

@@ -530,6 +530,32 @@ check(
   copied
 )
 
+-- a row that is matched against another text than the shown one is listed by what it shows
+do
+  local own_items, own_close = picker.items, picker.close
+  picker.items = function()
+    return { { text = "1 matched", shown_text = "1 shown" } }
+  end
+  picker.close = function() end
+  local menu = pmouse.menu_items(picker, "list", list_win)
+  run(find_item(menu, "Open all entries in a new buffer"))
+  vim.wait(500, function()
+    return vim.bo.buftype == "nofile"
+  end)
+  local line = vim.api.nvim_buf_get_lines(0, 0, 1, false)[1]
+  check("all entries in a buffer: the shown text", line == "1 shown", line)
+  run(find_item(menu, "Send all entries to quickfix"))
+  vim.wait(500, function()
+    return #vim.fn.getqflist() == 1
+  end)
+  local sent = (vim.fn.getqflist()[1] or {}).text
+  check("all entries to quickfix: the shown text", sent == "1 shown", sent)
+  vim.cmd("cclose")
+  vim.fn.setqflist({}, "r")
+  vim.api.nvim_set_current_win(main_win)
+  picker.items, picker.close = own_items, own_close
+end
+
 -- ── the menu shows above the picker ─────────────────────────────────────────
 -- the picker's floats get a zindex above the theme's menu level, as snacks' do (52-55); the menu
 -- opened from one of them lies above it by itself (lib.nvim.ui.kit.menu), nothing to raise here

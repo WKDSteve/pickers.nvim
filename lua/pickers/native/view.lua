@@ -480,11 +480,11 @@ function M.open(spec)
     return (session:rows(1, (session:count())))
   end
 
-  ---The text of a row the typed words are matched against.
+  ---The text a row shows.
   ---@param item any
   ---@return string
   function view.text(item)
-    return match_text(item)
+    return (line_of(item))
   end
 
   ---The window the list was opened from.
