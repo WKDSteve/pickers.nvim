@@ -16,7 +16,7 @@ Every keymap, user command, and autocommand `pickers.nvim` registers. Kept in sy
 
 ## 1. Keymaps (`keymaps`)
 
-> **Note:** Registered when `keymaps.enable = true`. You can disable an individual keymap by setting its configuration key to `nil` in your setup, or disable all of them via `keymaps = { enable = false }`.
+> **Note:** Registered when `keymaps.enable = true`. You can disable an individual keymap by setting its configuration key to `false` in your setup, or disable all of them via `keymaps = { enable = false }`.
 
 | Default Key (`default`) | Config Key (`config`) | Triggers Command (`maps_to`) | Description |
 | --- | --- | --- | --- |
@@ -33,6 +33,7 @@ Every keymap, user command, and autocommand `pickers.nvim` registers. Kept in sy
 | *None* (`nil`) | `"cwd_smart"` | `:Pickers cwd smart` | Combined grep + find in CWD, merged & ranked *(disabled by default)* |
 | *None* (`nil`) | `"config_smart"` | `:Pickers config smart` | Combined grep + find in nvim config *(disabled by default)* |
 | *None* (`nil`) | `"folder_smart"` | `:Pickers folder smart` | Pick a folder, then combined grep + find *(disabled by default)* |
+| *None* (`nil`) | `"cwd_filegrep"` | `:Pickers cwd filegrep` | Files picker with a `grep=<pattern>` content filter *(disabled by default)* |
 | *None* (`nil`) | `"cwd_find_all"` | `:Pickers cwd files all` | "Find all" escape hatch: forces hidden+no_ignore+follow for one search *(disabled by default)* |
 
 ---
@@ -64,7 +65,7 @@ Every keymap, user command, and autocommand `pickers.nvim` registers. Kept in sy
 
 ## 3. Collection-Generated Commands (`collection_commands`)
 
-For every user-configured entry in the `collections` table, three compatibility commands are dynamically generated from the **PascalCase** version of the collection's name (e.g., `notes_lua` generates the commands below).
+For every user-configured entry in the `collections` table, four compatibility commands are dynamically generated from the **PascalCase** version of the collection's name (e.g., `notes_lua` generates the commands below).
 
 Additionally, optional `keys.files` / `keys.grep` / `keys.smart` / `keys.filegrep` keymaps are bound if they are explicitly configured.
 
@@ -81,7 +82,7 @@ Additionally, optional `keys.files` / `keys.grep` / `keys.smart` / `keys.filegre
 
 ## 4. Autocommands (`autocmds`)
 
-All of these live in the augroup `"pickers.nvim"` when lib.nvim is present; without it they fall back to the raw API and carry no group.
+They are created through lib.nvim; the `VimEnter` fallback lives in the augroup `"pickers.nvim"`.
 
 | Event | Pattern | Source File | Description |
 | --- | --- | --- | --- |
@@ -111,34 +112,34 @@ All of these live in the augroup `"pickers.nvim"` when lib.nvim is present; with
 
 | Action (`config`) | Default | telescope | fzf-lua | snacks |
 | --- | --- | --- | --- | --- |
-| `preview_scroll_down` | `<PageDown>` | patched | patched | export only¹ |
-| `preview_scroll_up` | `<PageUp>` | patched | patched | export only¹ |
-| `preview_scroll_left` | `<C-Left>` | patched | — (fzf gap) | export only¹ |
-| `preview_scroll_right` | `<C-Right>` | patched | — (fzf gap) | export only¹ |
-| `history_back` | `<C-p>` | patched | — (fzf-native, fixed) | export only¹ |
-| `history_forward` | `<C-n>` | patched | — (fzf-native, fixed) | export only¹ |
-| `create_file` | `<C-a>` | patched | fixed (`ctrl-a`) | export only¹ |
-| `open_background` | `<S-CR>`, `<C-o>` | patched | fixed (`ctrl-o`) | export only¹ |
+| `preview_scroll_down` | `<PageDown>` | patched | patched | patched¹ |
+| `preview_scroll_up` | `<PageUp>` | patched | patched | patched¹ |
+| `preview_scroll_left` | `<C-Left>` | patched | — (fzf gap) | patched¹ |
+| `preview_scroll_right` | `<C-Right>` | patched | — (fzf gap) | patched¹ |
+| `history_back` | `<C-p>` | patched | — (fzf-native, fixed) | patched¹ |
+| `history_forward` | `<C-n>` | patched | — (fzf-native, fixed) | patched¹ |
+| `create_file` | `<C-a>` | patched | fixed (`ctrl-a`) | patched¹ |
+| `open_background` | `<S-CR>`, `<C-o>` | patched | fixed (`ctrl-o`) | patched¹ |
 | `preview_toggle` | *(off, opt-in)* | patched | native `<F4>`, not ours | native `<A-p>`, not ours |
-| `split` | `<C-s>` | patched | native `ctrl-s`, not ours | export only¹ |
-| `vsplit` | `<C-v>` | patched | native `ctrl-v`, not ours | export only¹ |
-| `tab` | `<C-t>` | patched | native `ctrl-t`, not ours | export only¹ |
-| `mouse_confirm` | `<2-LeftMouse>` | patched (telescope's only gap) | native (fzf's own mouse handling) | export only¹ (native default too) |
-| `cheatsheet` | `<C-/>`, `<M-?>` | patched | fixed (`f1`) | export only¹ |
-| `copy_absolute` | `<C-y>` · chords `[a`, `[f` | patched | fixed (`ctrl-y`) | export only¹ |
-| `copy_dirname` | `<M-y>` · chord `]a` | patched | fixed (`alt-y`) | export only¹ |
-| `copy_env_rooted` | `<M-v>` · chord `[e` | patched | fixed (`alt-v`) | export only¹ |
-| `copy_project_root` | `<M-t>` · chord `[R` | patched | fixed (`alt-t`) | export only¹ |
-| `copy_project_relative` | `<M-e>` · chord `]R` | patched | fixed (`alt-e`) | export only¹ |
-| `copy_buffer_relative` | `<M-j>` · chord `]b` | patched | fixed (`alt-j`) | export only¹ |
-| `markdown_link` | `<M-l>` · chords `ML`, `MM` | patched | fixed (`alt-l`) | export only¹ |
-| `markdown_link_insert` | `<M-n>` · chord `MI` | patched | fixed (`alt-n`) | export only¹ |
-| `open_system` | `<M-o>` · chord `<leader>sm` | patched | fixed (`alt-o`) | export only¹ |
-| `reveal_in_manager` | `<M-x>` · chord `<leader>fm` | patched | fixed (`alt-x`) | export only¹ |
-| `reveal_in_tree` | `<M-s>` · chord `<leader>ft` | patched | fixed (`alt-s`) | export only¹ |
-| `ocr_image` | `<M-u>` · chord `<leader>io` | patched | fixed (`alt-u`) | export only¹ |
-| `tab_next` | *(off, opt-in)* | patched (a pickers.tabs function) | — (fzf gap: no Lua in `keymap.builtin`) | export only¹ + `keys.snacks_actions()` |
-| `tab_prev` | *(off, opt-in)* | patched (a pickers.tabs function) | — (fzf gap) | export only¹ + `keys.snacks_actions()` |
+| `split` | `<C-s>` | patched | native `ctrl-s`, not ours | patched¹ |
+| `vsplit` | `<C-v>` | patched | native `ctrl-v`, not ours | patched¹ |
+| `tab` | `<C-t>` | patched | native `ctrl-t`, not ours | patched¹ |
+| `mouse_confirm` | `<2-LeftMouse>` | patched (telescope's only gap) | native (fzf's own mouse handling) | patched¹ (native default too) |
+| `cheatsheet` | `<C-/>`, `<M-?>` | patched | fixed (`f1`) | patched¹ |
+| `copy_absolute` | `<C-y>` · chords `[a`, `[f` | patched | fixed (`ctrl-y`) | patched¹ |
+| `copy_dirname` | `<M-y>` · chord `]a` | patched | fixed (`alt-y`) | patched¹ |
+| `copy_env_rooted` | `<M-v>` · chord `[e` | patched | fixed (`alt-v`) | patched¹ |
+| `copy_project_root` | `<M-t>` · chord `[R` | patched | fixed (`alt-t`) | patched¹ |
+| `copy_project_relative` | `<M-e>` · chord `]R` | patched | fixed (`alt-e`) | patched¹ |
+| `copy_buffer_relative` | `<M-j>` · chord `]b` | patched | fixed (`alt-j`) | patched¹ |
+| `markdown_link` | `<M-l>` · chords `ML`, `MM` | patched | fixed (`alt-l`) | patched¹ |
+| `markdown_link_insert` | `<M-n>` · chord `MI` | patched | fixed (`alt-n`) | patched¹ |
+| `open_system` | `<M-o>` · chord `<leader>sm` | patched | fixed (`alt-o`) | patched¹ |
+| `reveal_in_manager` | `<M-x>` · chord `<leader>fm` | patched | fixed (`alt-x`) | patched¹ |
+| `reveal_in_tree` | `<M-s>` · chord `<leader>ft` | patched | fixed (`alt-s`) | patched¹ |
+| `ocr_image` | `<M-u>` · chord `<leader>io` | patched | fixed (`alt-u`) | patched¹ |
+| `tab_next` | *(off, opt-in)* | patched (a pickers.tabs function) | — (fzf gap: no Lua in `keymap.builtin`) | patched¹ + `keys.snacks_actions()` |
+| `tab_prev` | *(off, opt-in)* | patched (a pickers.tabs function) | — (fzf gap) | patched¹ + `keys.snacks_actions()` |
 
 The path-copy/system rows carry a **direct key** (Ctrl/Alt, bound in insert *and* normal mode — the prompt is always in insert mode) and filetree.nvim's **chords** (`[a`, `ML`, `<leader>sm`, …), which bind in normal mode only so they never swallow typed characters. Copies act on the `<Tab>`-selected entries, else the current one. `reveal_in_tree` closes the picker and shows the entry in the file tree; it needs a tree that can reveal a path (filetree.nvim, asked through `lib.nvim.explorer`) and says so when there is none. See [docs/keymaps.md](keymaps.md#in-picker-keys-preview-scroll--history--entry-actions).
 

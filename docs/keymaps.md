@@ -159,6 +159,7 @@ snacks. See `lua/pickers/keys/`.
 | `reveal_in_manager` | `<M-x>` · `<leader>fm` | ✓ | fixed (`alt-x`) | ✓ |
 | `reveal_in_tree` | `<M-s>` · `<leader>ft` | ✓ | fixed (`alt-s`) | ✓ |
 | `ocr_image` | `<M-u>` · `<leader>io` | ✓ | fixed (`alt-u`) | ✓ |
+| `tab_next`, `tab_prev` | _(off, opt-in)_ | ✓ | — | ✓ |
 
 For the path/system actions the first lhs is a **direct key** (Ctrl/Alt — works
 in the prompt, insert *and* normal mode); everything after the `·` is a
@@ -192,12 +193,12 @@ wiring, no pickers.nvim-side logic. They default to `<C-s>`/`<C-v>`/`<C-t>`
 engines; fzf-lua's keys are fixed/unremappable and simply left unpatched
 there (not a capability gap — fzf already ships them).
 
-**`create_file`/`open_background` are not patched globally** like the other
-actions — they run pickers.nvim-specific logic (`lua/pickers/entry_actions/`),
-not a built-in engine action, so you still merge them into your own engine
-`setup()` manually. See `lua/pickers/entry_actions/README.md` for the adapters
-(`get_mappings()` on telescope; `get_actions()` on fzf-lua; `get_actions()` +
-`get_keys()` + `get_input_keys()` on snacks).
+**`create_file`/`open_background` run pickers.nvim-specific logic**
+(`lua/pickers/entry_actions/`), not a built-in engine action. They are patched
+into each engine like the other keys (see "Installation across engines" below);
+to merge them by hand instead, see `lua/pickers/entry_actions/README.md` for the
+adapters (`get_mappings()` on telescope; `get_actions()` on fzf-lua;
+`get_actions()` + `get_keys()` + `get_input_keys()` on snacks).
 
 **`open_background` only preloads by default** — `bufadd`+`bufload`, no
 window, no focus change, matching the old per-engine behaviour exactly.
