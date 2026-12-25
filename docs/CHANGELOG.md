@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix (Windows): the folder picker with `fd` from npm ran a part of a folder name.** npm installs `fd` as `fd.cmd`, so its line goes through cmd.exe, and what follows a `&` in the path of the folder was a command. Snacks and telescope refuse such a folder now, as smart and filegrep refuse such a prompt (`search.shim_refusal`), also when the lookup names the shell script npm puts beside the `.cmd`. An `fd.exe` gets every folder as before. `TESTS/pick_dir_shim_spec.lua`.
+
 [x] **Fix (Windows): the quickfix preview went to another computer by itself.** Moving through a list with an entry like `//server/share/x`, which can come from the output of a program, connected to that server. Such an entry is not read any more: the float names the computer, `<CR>` opens the file as before. The computers of the working directory and of the buffer one came from are not asked about. `TESTS/quickfix_foreign_host_spec.lua`.
 
 [x] **`<Tab>` after `:{PascalName}Files`, `Grep` and `Smart` of a collection** typed a tab character. They take no argument, so it offers nothing, as after `:FindConfig` and the like. `TESTS/pickers_spec.lua`.
