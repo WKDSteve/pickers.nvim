@@ -12,6 +12,10 @@ return {
       lua = [[(pcall(require, "lib.nvim.pick.core"))]],
       reason = "this lib.nvim has no lib.nvim.pick.core, which the native engine needs",
     },
+    {
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua").lib_reaches()]],
+      reason = "this lib.nvim has no `places.reach`: no list with `location` is brought back to answer again, and no file on another computer is asked about",
+    },
   },
   steps = {
     {

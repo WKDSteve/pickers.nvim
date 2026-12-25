@@ -12,6 +12,10 @@ return {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua").add_deps("snacks.nvim")]],
       reason = "snacks is not to be found",
     },
+    {
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua").lib_reaches()]],
+      reason = "this lib.nvim has no `places.reach`: no list with `location` is brought back to answer again, and no file on another computer is asked about",
+    },
   },
   steps = {
     {

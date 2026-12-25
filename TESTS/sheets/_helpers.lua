@@ -26,6 +26,14 @@ function M.add_deps(...)
   return true
 end
 
+---Whether this lib.nvim brings a list with `location` back and asks about its files (`places.reach`, the later of
+---the two). For `requires` of the sheets pickers.location-again-<engine>: asked of the library, not of a version.
+---@return boolean
+function M.lib_reaches()
+  local ok, place = pcall(require, "lib.nvim.pick.engines.place")
+  return ok and place.none().reach ~= nil
+end
+
 vim.o.swapfile = false
 vim.opt.shortmess:append("I")
 
