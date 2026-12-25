@@ -17,7 +17,7 @@ then run the action inside it.
 | `folder` | pick a folder interactively, then search in it |
 | `repos` | pick a repository under `repos_dir`, then search in it |
 | `system` | a systemwide `fd` search, prompting for the query |
-| `drives` | every mounted drive, discovered once per session and cached |
+| `drives` | every mounted drive, discovered on use and cached for 60 s |
 | `dir` | a directory reached by navigation — see below |
 
 - **Module:** [`sources/`](../../lua/pickers/sources/) — one file per scope
@@ -40,7 +40,7 @@ rather than a fixed root:
 A count on the `dir` keymap is read as the depth, so `3<leader>dp` is three
 levels up without typing the number as an argument.
 
-- **Module:** [`sources/folder.lua`](../../lua/pickers/sources/folder.lua),
+- **Module:** [`actions/dir.lua`](../../lua/pickers/actions/dir.lua),
   [`ui/dir_nav_picker.lua`](../../lua/pickers/ui/dir_nav_picker.lua)
 - **Config:** `depth_aliases` — named starting points (`cwd`, `home`, …), each
   a function, so an alias can resolve at call time rather than at setup

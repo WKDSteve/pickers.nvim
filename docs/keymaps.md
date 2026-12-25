@@ -24,7 +24,7 @@ They mirror the keymaps from the original individual modules exactly:
 | _(disabled)_ `focus_list` | `require("pickers").focus()` — back into the prompt of an open list of the native engine | — |
 
 `cwd_files`, `repos_files`, `repos_grep`, `system_files`, `cwd_smart`,
-`config_smart`, `folder_smart`, `cwd_filegrep`, and `cwd_find_all` are opt-in (`nil` by
+`config_smart`, `folder_smart`, `cwd_filegrep`, `cwd_find_all` and `focus_list` are opt-in (`nil` by
 default) — set a `keymaps.<name>` value to enable one:
 ```lua
 require("pickers").setup({
@@ -172,8 +172,8 @@ natively, its entry-action bindings are fixed to `ctrl-a`/`ctrl-o`/
 `f1` (fzf's own bind syntax, not translatable from Neovim keymap
 syntax), and mouse clicks are handled by the fzf binary itself, outside
 `keymap.builtin` — none of these are remappable there. Unmappable
-actions are skipped and reported once via `notify.debug` (or surfaced in
-`:checkhealth pickers` for the static, always-true gaps).
+actions are skipped without a notification; `:checkhealth pickers` lists the
+bound ones.
 
 **`mouse_confirm`** double-clicks a result open, same as `<CR>`. Telescope has
 no default mouse mapping at all — this is the actual gap it closes there
@@ -342,8 +342,10 @@ require("pickers").setup({ keys = { enable = false } })
 `keymap.builtin` / `Snacks.config.picker`), so every picker they open —
 pickers.nvim's own and native builtins alike — inherits the keys and the entry
 actions (`create_file`, `open_background`, cheatsheet, path copy). Each engine is
-patched once it is loaded, and a key or action you already bound is never
-overwritten. pickers.nvim does not own `Snacks.setup()`, but snacks reads
+patched once it is loaded, and a key or action you already bound is not
+overwritten. The one exception is fzf-lua's `keymap.builtin` preview scroll:
+there the value from `keys.preview_scroll_*` wins over your own, so change it
+in `keys`. pickers.nvim does not own `Snacks.setup()`, but snacks reads
 `Snacks.config.picker` each time a picker opens, so patching it works before or
 after your own setup.
 

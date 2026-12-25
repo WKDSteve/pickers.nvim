@@ -14,7 +14,11 @@
 | --- | --- |
 | `<leader>dp` | `:Pickers dir` — a count is the depth, so `2<leader>dp` goes two up |
 | `<leader>.` | `:Pickers builtin explorer` |
+| `<leader>fb` | `:Pickers folder files` |
+| `<leader>fc` | `:Pickers config files` |
+| `<leader>gc` | `:Pickers config grep` |
+| `<leader>li` | `:Pickers cwd grep` |
 
-Every scope takes `files`, `grep` or `smart`, and every one of them completes
+Every scope takes `files`, `grep`, `smart` or `filegrep`, and every one of them completes
 with `<Tab>`. The full set of keys is [keymaps.md](keymaps.md); the
 full command grammar is [commands.md](commands.md).

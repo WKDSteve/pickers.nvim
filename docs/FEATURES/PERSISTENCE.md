@@ -14,8 +14,9 @@ and this feature does not pretend otherwise:
 - **fzf-lua** takes a `--history <path>` per invocation, so each provider
   (files / grep / item) can have its own file. `fzf_scope` chooses between
   `"plugin"` (separate files, only on pickers.nvim's own calls), `"global"`
-  (pickers.nvim sets nothing; you wire `history.fzf_opts()` into your own
-  `fzf-lua.setup()`), and `"patch"` (pickers.nvim merges into fzf-lua's setup
+  (pickers.nvim sets nothing for fzf-lua; you wire
+  `require("pickers.history").fzf_opts(require("pickers.config").get())` into
+  your own `fzf-lua.setup()`), and `"patch"` (pickers.nvim merges into fzf-lua's setup
   itself, so your own `:FzfLua` usage shares the file too).
 - **telescope** has no scope knob at all. Its history is a process-wide
   singleton created on first use and reused by every telescope picker, not just
@@ -76,8 +77,8 @@ Two different questions, two commands:
 
 ## Discovered drives
 
-The `drives` scope enumerates mounted drives once per session and caches the
-result, rather than probing on every call. Documented as a cache rather than
-hidden: a drive mounted mid-session needs a restart to appear.
+The `drives` scope caches the list of mounted drives for 60 seconds, rather
+than probing on every call: a drive mounted mid-session appears once that time
+has passed.
 
 - **Module:** [`sources/drives.lua`](../../lua/pickers/sources/drives.lua)

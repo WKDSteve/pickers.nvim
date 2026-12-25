@@ -54,16 +54,16 @@ making you commit up front to "this is a find" or "this is a grep":
   running `files` then `grep` separately, since neither one alone would show
   you that it's a double hit.
 
-Cost you pay for that convenience: two subprocess calls per keystroke instead
-of one (bounded by `smart.timeout`, default 3000ms each), and a `limit`
-(default 2000) on the merged list — lower it on huge trees if typing starts
-to feel laggy. On fzf-lua specifically, `smart` needs fzf ≥ 0.45 (Lua-function
+Cost you pay for that convenience: the filenames are listed once when the
+picker opens (`fd` runs again only for a query that needs a regex), then `rg`
+runs per query (bounded by `smart.timeout`, default 3000ms), and a `limit`
+(default 2000) applies to the merged list — lower it on huge trees if typing
+starts to feel laggy. On fzf-lua specifically, `smart` needs fzf ≥ 0.45 (Lua-function
 live mode); fall back to telescope/snacks on older fzf rather than fighting it.
 
 **Reach for plain `files`/`grep` instead of `smart` when:** you already know
 which half you want (e.g. you're grepping a symbol you know isn't a
-filename) — `smart`'s dual subprocess cost buys you nothing there, and a
-lone `grep`/`files` picker is one process instead of two.
+filename) — `smart` buys you nothing there over a plain `grep`/`files` picker.
 
 `smart.dedup_grep_rows = true` is worth turning on the moment a file with
 many matching lines starts pushing everything else off-screen in the merged
@@ -104,16 +104,15 @@ what they can ultimately get you to (a file), but solve different tasks:
   the way. snacks gives you a real native tree picker; telescope gets you
   there via the separate `telescope-file-browser.nvim` extension (loaded on
   demand — install it, or you'll get a warning instead of a picker); fzf-lua
-  has no explorer at all — use its file picker's own parent-dir navigation
-  as the substitute.
+  has no explorer of its own, so you get the plugin's
+  [browse list](FEATURES/BROWSE.md), one directory at a time.
 - **files/find**: you know roughly what the filename looks like, or can
   fuzzy-type toward it — you want fuzzy match speed, not tree structure.
 
-The explorer is engine-availability-dependent in a way files/grep never are
-(files/grep work identically on all three engines). If you're on fzf-lua as
-your primary engine, don't wire a keymap expecting the explorer to work —
-either accept the gap or use `mappings` (see §6) to pin just that one entry
-to telescope or snacks while everything else stays on fzf-lua.
+The explorer depends on the engine in a way files/grep never do (files/grep
+work the same on all three engines). If you're on fzf-lua and want a tree,
+use `mappings` (see §6) to pin just that one entry to telescope or snacks
+while everything else stays on fzf-lua.
 
 ## 5. The builtin registry: three engines, one name each
 
@@ -135,9 +134,9 @@ Three gotchas worth internalizing before you reach for it reflexively:
 - **Discovery is tab-completion, not memorization.** `:Pickers builtin <Tab>`
   cycles the full registry. Given the number of entries, across categories you
   don't use daily (GitHub issues/PRs, LSP declarations, lazy.nvim specs), tab-complete
-  first, don't guess a name and get a "not found."
+  first; a name that is not registered only opens a choice of all builtins.
 - **Empty cells are real, not bugs.** `git_diff`/`lsp_declarations` have no
-  telescope picker; `gh_issue`/`gh_pr`/`projects`/`git_log_line`/
+  telescope picker; `projects`/`git_log_line`/
   `notifications`/`icons`/`lazy_specs` are snacks-only; `resume` doesn't
   exist on fzf-lua; `undo` doesn't exist on telescope. `:Pickers builtin`
   warns you which engines *do* support a name when you hit a gap on your
