@@ -48,6 +48,9 @@ end
 ---`select`: no preview, a smaller window.
 local LAYOUTS = { default = true, vertical = true, select = true }
 
+---The list the cursor was in last (see `M.last`).
+local last_view ---@type Pickers.Native.View|nil
+
 ---The list whose prompt or rows the cursor is in.
 ---@return Pickers.Native.View|nil
 function M.current()
@@ -59,6 +62,16 @@ end
 ---@return Pickers.Native.View|nil
 function M.of(win)
   return open_views[win]
+end
+
+---The open list the cursor was in last, also when it is in another window now; nil when none is open.
+---@return Pickers.Native.View|nil
+function M.last()
+  if last_view and not last_view.is_closed() then return last_view end
+  last_view = nil
+  for _, view in pairs(open_views) do
+    if not view.is_closed() then return view end
+  end
 end
 
 ---Whether what a list needs from lib.nvim is there.
@@ -599,6 +612,15 @@ function M.open(spec)
     return { prompt = prompt.winid, list = results.winid, preview = preview_win }
   end
 
+  ---Put the cursor back into the prompt of the list, from wherever it is.
+  ---@return boolean ok  false: the list is closed.
+  function view.focus()
+    if closed or not prompt or not api.nvim_win_is_valid(prompt.winid) then return false end
+    if api.nvim_get_current_win() ~= prompt.winid then api.nvim_set_current_win(prompt.winid) end
+    vim.cmd("startinsert!")
+    return true
+  end
+
   -- ── keys ───────────────────────────────────────────────────────────────────
   -- by one spelling of a key: `<c-n>` of a configuration replaces `<C-n>`, it is not bound beside it
   ---@type table<string, fun()>
@@ -726,6 +748,7 @@ function M.open(spec)
     if closed then return end
     closed = true
     keep_origin_cursor()
+    if last_view == view then last_view = nil end
     if prompt then open_views[prompt.winid] = nil end
     if results then open_views[results.winid] = nil end
     if preview_win then open_views[preview_win] = nil end
@@ -776,6 +799,7 @@ function M.open(spec)
     if not picker then return false end
     prompt, results = picker.slots.prompt, picker.slots.results
     open_views[prompt.winid], open_views[results.winid] = view, view
+    last_view = view
 
     api.nvim_set_option_value("filetype", "pickers_input", { buf = prompt.bufnr })
     api.nvim_set_option_value("filetype", "pickers_list", { buf = results.bufnr })
@@ -853,8 +877,17 @@ function M.open(spec)
     -- A click into the rows or the preview takes the focus there with the prompt's Insert mode still on, and
     -- the maps of those windows (double click, a selection to copy) are Normal mode maps. kit.picker puts
     -- Insert mode back when the focus returns to the prompt.
+    autocmd.create("WinEnter", function()
+      last_view = view
+    end, {
+      group = group,
+      buffer = prompt.bufnr,
+      record = false,
+      desc = "pickers.native: the list the cursor was in last",
+    })
     for _, buf in ipairs({ results.bufnr, slot and slot.bufnr or nil }) do
       autocmd.create("WinEnter", function()
+        last_view = view
         if api.nvim_get_mode().mode:find("^i") then vim.cmd("stopinsert") end
       end, {
         group = group,

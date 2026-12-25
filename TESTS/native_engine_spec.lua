@@ -827,6 +827,26 @@ do
   check("but the list has them", #lines_of(view) == 4, #lines_of(view))
   check("and is still open", not handle.is_closed())
 
+  -- back into the list without the mouse
+  local pickers = require("pickers")
+  check("the engine's current() is nil outside the list", native.current() == nil)
+  check("pickers.current() is the list the cursor was in last", pickers.current() == view)
+  native.pick_item({ items = { "x", "y" }, on_select = function() end })
+  local other = View.current()
+  check("a list opened later is the current one", pickers.current() == other and other ~= view)
+  api.nvim_set_current_win(view.windows().list)
+  api.nvim_set_current_win(editor)
+  check("the rows count as being in the list", pickers.current() == view)
+  check(
+    "focus() puts the cursor into its prompt",
+    pickers.focus() and api.nvim_get_current_win() == wins.prompt
+  )
+  other.close()
+  settle()
+  api.nvim_set_current_win(editor)
+  vim.cmd("stopinsert")
+  check("a closed list is not the current one", pickers.current() == view)
+
   -- the list was closed while the source was still answering
   handle.close()
   settle()
@@ -842,6 +862,8 @@ do
   check("leaves the focus where it is", api.nvim_get_current_win() == editor)
   check("and chooses nothing", selected == 0, selected)
   check("the close was said once", cancelled <= 1, cancelled)
+  check("with no list open there is no current one", require("pickers").current() == nil)
+  check("and focus() says so", require("pickers").focus() == false)
   vim.cmd("stopinsert")
 end
 

@@ -169,6 +169,8 @@ Only with `engine = "native"` (off by default). Bound in the prompt of the list,
 
 The in-picker actions of the table above (`keys.*`: `split`, `vsplit`, `tab`, `open_background`, `create_file`, the `copy_*` family, `markdown_link`, `markdown_link_insert`, `open_system`, `reveal_in_manager`, `reveal_in_tree`, `ocr_image`, `cheatsheet`, `preview_scroll_left`/`_right`) are bound in the native list too, each on its key presses (`<C-y>`), never on a chord (`[a`). Not bound there: `history_back`/`history_forward`, `preview_toggle`, `tab_next`/`tab_prev`. A key of `native.keys` or of the call wins over them.
 
+A list that lost the focus (a click outside, `<C-w>w`) stays open. `require("pickers").focus()` puts the cursor back into its prompt; no key is bound to it by default.
+
 | Mouse in the native list | Does |
 | --- | --- |
 | `<LeftMouse>` on a row | Put the cursor on the row (the focus stays in the prompt) |

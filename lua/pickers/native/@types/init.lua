@@ -59,6 +59,7 @@
 ---@field is_closed fun(): boolean
 ---@field close fun()
 ---@field windows fun(): { prompt: integer, list: integer, preview: integer|nil }
+---@field focus fun(): boolean  Put the cursor back into the prompt.
 
 ---`native` of the configuration.
 ---@class Pickers.NativeConfig

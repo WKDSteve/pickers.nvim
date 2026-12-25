@@ -117,7 +117,14 @@ The windows have the filetypes `pickers_input`, `pickers_list` and
 `pickers_preview`, stay open
 when the focus leaves them, follow the size of the editor, and several lists
 can be open at once. `require("pickers.engines.native").current()` is the list the
-cursor is in. The highlight groups are `PickersNativeMatch` (the matched
+cursor is in. `require("pickers").current()` is that list, else the open one
+the cursor was in last, and `require("pickers").focus()` puts the cursor back
+into its prompt from any window (false when no list is open). No key is bound
+to it; bind one yourself, for example
+`vim.keymap.set("n", "<leader>sp", function() require("pickers").focus() end)`.
+Rows that arrive while the cursor is elsewhere do not take the focus back, and
+a source that answers after the list was closed changes nothing. The highlight
+groups are `PickersNativeMatch` (the matched
 characters, linked to `Special`) and `PickersNativeMark` (linked to
 `DiagnosticOk`).
 
