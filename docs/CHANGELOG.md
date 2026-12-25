@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a choice on fzf-lua was told in the mode of its terminal.** The window of fzf was gone, its terminal mode was not: Insert mode that `on_select` or a key started ended again at once. The reports of a call (`on_select`, keys, `on_cancel`, `on_pick`, `on_confirm` of `git_branches`) wait for the end of that mode, half a second at most. A key on an empty list is no dismissal any more. `TESTS/sheets/pickers-after-close-fzf-lua.sheet.lua`.
+
 [x] **Fix: a choice on telescope was told before the list was gone.** `on_select` and the keys of a call ran right after `actions.close`, while telescope had moved the cursor of the window behind by one and Insert mode was still on: text inserted there landed one character too far to the right, inside a character of several bytes, and Insert mode started there ended again. They run in the next step now, as on the other engines, `on_confirm` of `git_branches` as well. New rows that arrive in between (`set_items`, `append`) do not open the list again over the choice (`Pickers.PickItemOpts.on_take`). `TESTS/sheets/pickers-after-close-telescope.sheet.lua`, `TESTS/pick_provider_spec.lua`.
 
 [x] **Fix: `cursor_key` without `key` on the native engine.** A list of `lib.nvim.pick` whose items are their own identity opened on the first row: the key was compared with the row number. It is compared with the item now, as on the other engines. `TESTS/native_engine_spec.lua`.
