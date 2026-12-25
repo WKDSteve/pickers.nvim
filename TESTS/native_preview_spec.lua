@@ -294,8 +294,30 @@ do
   same("the row asked for last is shown", shown(view), { "typed" })
   vim.wait(300)
   same("and the late read does not replace it", shown(view), { "typed" })
+  check(
+    "the preview window keeps its buffer (winfixbuf)",
+    api.nvim_get_option_value("winfixbuf", { win = view.windows().preview }) == true
+  )
+
+  -- the read of the first row is on its way again, and the list is closed before it comes back
+  press(view, "<Up>")
+  view.refresh_preview()
+  local preview_buf = api.nvim_win_get_buf(view.windows().preview)
+  local editor_lines = api.nvim_buf_get_lines(0, 0, -1, false)
+  local wins_open = #api.nvim_list_wins()
+  local errors_before = vim.v.errmsg
   view.close()
+  local wins_closed = #api.nvim_list_wins()
+  vim.wait(300)
   settle()
+  check("the list closed with a read on its way", view.is_closed() and wins_closed < wins_open)
+  check("the read that comes back then opens no window", #api.nvim_list_wins() == wins_closed)
+  check("raises nothing", vim.v.errmsg == errors_before, vim.v.errmsg)
+  check(
+    "and writes into no buffer",
+    not api.nvim_buf_is_valid(preview_buf)
+      and vim.deep_equal(api.nvim_buf_get_lines(0, 0, -1, false), editor_lines)
+  )
   vim.cmd("stopinsert")
 end
 
