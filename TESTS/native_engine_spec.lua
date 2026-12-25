@@ -776,6 +776,75 @@ do
   vim.cmd("stopinsert")
 end
 
+-- ── the windows, and answers that come late ─────────────────────────────────
+print("native engine: its windows and late answers")
+do
+  local provider = require("pickers.pick_provider").provider
+  local editor = api.nvim_get_current_win()
+  local selected, cancelled = 0, 0
+  local handle = provider.list({
+    items = { { id = "a", title = "alpha" }, { id = "b", title = "beta" } },
+    key = function(item)
+      return item.id
+    end,
+    text = function(item)
+      return item.title
+    end,
+    on_select = function()
+      selected = selected + 1
+    end,
+    on_cancel = function()
+      cancelled = cancelled + 1
+    end,
+  })
+  local view = View.current()
+  view.settle()
+  local wins = view.windows()
+  for _, name in ipairs({ "prompt", "list" }) do
+    check(
+      "the " .. name .. " window keeps its buffer (winfixbuf)",
+      api.nvim_get_option_value("winfixbuf", { win = wins[name] }) == true
+    )
+  end
+  local held = pcall(api.nvim_win_set_buf, wins.list, api.nvim_create_buf(false, true))
+  check("another buffer is refused in the rows", not held)
+
+  -- the reader went on to another window while the source is still answering
+  api.nvim_set_current_win(editor)
+  vim.cmd("stopinsert")
+  settle()
+  handle.set_items({
+    { id = "c", title = "gamma" },
+    { id = "d", title = "delta" },
+    { id = "b", title = "beta" },
+  })
+  handle.append({ { id = "e", title = "epsilon" } })
+  handle.done()
+  view.settle()
+  settle()
+  check("rows that come late do not take the focus back", api.nvim_get_current_win() == editor)
+  check("nor put Insert mode on", api.nvim_get_mode().mode == "n", api.nvim_get_mode().mode)
+  check("but the list has them", #lines_of(view) == 4, #lines_of(view))
+  check("and is still open", not handle.is_closed())
+
+  -- the list was closed while the source was still answering
+  handle.close()
+  settle()
+  local open_wins = #api.nvim_list_wins()
+  local quiet = pcall(function()
+    handle.set_items({ { id = "z", title = "too late" } })
+    handle.append({ { id = "y", title = "later still" } })
+    handle.done()
+  end)
+  settle()
+  check("an answer after the close raises nothing", quiet)
+  check("opens no window", #api.nvim_list_wins() == open_wins, #api.nvim_list_wins())
+  check("leaves the focus where it is", api.nvim_get_current_win() == editor)
+  check("and chooses nothing", selected == 0, selected)
+  check("the close was said once", cancelled <= 1, cancelled)
+  vim.cmd("stopinsert")
+end
+
 vim.notify = real_notify
 
 -- ── Summary ─────────────────────────────────────────────────────────────────
