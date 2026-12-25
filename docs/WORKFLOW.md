@@ -32,9 +32,8 @@ Four ways to start a search, in the order you'll actually reach for them:
   `:PickersResume` hands straight to the engine's own resume picker and knows
   nothing about scopes at all.
 
-`:PickersResume` is a thin wrapper over `:Pickers builtin resume`, which is
-fzf-lua's one real gap in the [builtin registry](builtins.md#notes-on-specific-gaps) —
-on fzf-lua it's a `notify.warn` no-op, not silently broken.
+`:PickersResume` is a thin wrapper over `:Pickers builtin resume` (see the
+[builtin registry](builtins.md)) and works on telescope, snacks and fzf-lua.
 
 ## 2. `files`/`grep` vs `smart`: pick the action, not just the scope
 
@@ -138,8 +137,8 @@ Three gotchas worth internalizing before you reach for it reflexively:
   first, don't guess a name and get a "not found."
 - **Empty cells are real, not bugs.** `git_diff`/`lsp_declarations` have no
   telescope picker; `gh_issue`/`gh_pr`/`projects`/`git_log_line`/
-  `notifications`/`icons`/`lazy_specs` are snacks-only; `resume` isn't
-  offered on fzf-lua (use `:FzfLua resume`); `undo` doesn't exist on telescope. `:Pickers builtin`
+  `notifications`/`icons`/`lazy_specs` are snacks-only; `undo` doesn't
+  exist on telescope. `:Pickers builtin`
   warns you which engines *do* support a name when you hit a gap on your
   current one — read the warning rather than assuming you mistyped. Full
   matrix: [builtins.md](builtins.md).
