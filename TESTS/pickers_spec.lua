@@ -6179,6 +6179,10 @@ do
       got = item
     end,
   })
+  -- told in the step after the close
+  vim.wait(1000, function()
+    return got ~= nil
+  end, 1)
   check("pick_item/telescope: plain strings — on_select gets the string back", got == "alpha")
   check("pick_item/telescope: plain strings — no previewer attached", captured.previewer == false)
 
@@ -6191,6 +6195,9 @@ do
       got_item = item
     end,
   })
+  vim.wait(1000, function()
+    return got_item ~= nil
+  end, 1)
   check(
     "pick_item/telescope: file-carrying items — previewer attached",
     captured.previewer == "file_previewer"

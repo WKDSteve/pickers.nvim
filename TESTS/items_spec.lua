@@ -400,6 +400,17 @@ do
   package.loaded["pickers.engines.telescope"] = nil
   local tel = require("pickers.engines.telescope")
 
+  -- the caller is told in the step after the close
+  local function next_step()
+    local done = false
+    vim.schedule(function()
+      done = true
+    end)
+    vim.wait(1000, function()
+      return done
+    end, 1)
+  end
+
   local ran, picked = {}, {}
   local keys = recording_keys(ran)
   local run = keys[1].run
@@ -426,6 +437,8 @@ do
   multi = { { value = rows[3], index = 3 }, { value = rows[1], index = 1 } }
   current, line = { value = rows[2], index = 2 }, "tw"
   mapped["<M-s>"].fn(7)
+  check("telescope: a key does not run in the step that closes", #ran == 0 and #order == 1)
+  next_step()
   check(
     "telescope: a key gets the marked rows in list order and the query, after the close",
     #ran == 1
@@ -438,17 +451,21 @@ do
   )
   multi = {}
   mapped["<M-s>"].fn(7)
+  next_step()
   check(
     "telescope: without marks the row under the cursor",
     #ran[2].items == 1 and ran[2].items[1] == rows[2]
   )
   current = nil
   mapped["<M-s>"].fn(7)
+  next_step()
   check("telescope: an empty list is an empty selection", #ran[3].items == 0)
   check("telescope: the query is this picker's, not the last one's", ran[3].query == "tw")
 
   multi, current = { { value = rows[2], index = 2 }, { value = rows[3], index = 3 } }, nil
   default_action(7)
+  check("telescope: nor is a choice told in it", #picked == 0)
+  next_step()
   check(
     "telescope: <CR> with multi reports every marked row",
     #picked == 1 and picked[1].item == rows[2] and #picked[1].env.items == 2
@@ -465,6 +482,7 @@ do
     end,
   })
   default_action(7)
+  next_step()
   check(
     "telescope: without the extras <CR> reports the one row, no prompt text, no key",
     plain.item == rows[1] and plain.env == nil and captured.default_text == nil
@@ -480,6 +498,7 @@ do
   })
   multi, current = { { value = rows[3], index = 3 } }, { value = rows[1], index = 1 }
   mapped["<M-s>"].fn(7)
+  next_step()
   check(
     "telescope: without multi a key acts on the row under the cursor, whatever is marked",
     #ran[1].items == 1 and ran[1].items[1] == rows[1]
