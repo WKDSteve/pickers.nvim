@@ -96,7 +96,7 @@ function M.open(spec)
 
   ---@type Pickers.Native.View
   ---@diagnostic disable-next-line: missing-fields
-  local view = {}
+  local view = { opened_from = origin }
   local closed = false
   ---@type table<any, true>
   local marks = {}

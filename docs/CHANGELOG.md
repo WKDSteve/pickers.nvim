@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: `<M-n>` after the window behind was closed put its link into another split.** When that window was gone before the key was pressed, there was no buffer to remember, and a window was looked for as if none had been named; snacks looks for another one itself, and the native engine named none. Nothing is inserted now and a message says so. A list without a window behind it, or one opened from a sidebar, still gets the window the user came from. `TESTS/sheets/pickers-link-insert-window-gone.sheet.lua`, `TESTS/pickers_spec.lua`.
+
 [x] **Fix: on fzf-lua without its `hide` profile `<M-n>` did not know the window behind the list.** fzf-lua hides its list by default and keeps its context of it; with `no_hide`, another profile or fzf-tmux it closes the list and clears that context before the key acts. The link went into whatever buffer the window showed by then, `copy_buffer_relative` took the alternate file or the cwd as its base, and `keys.open_background_show` showed nothing. The window comes from the options of the run now. `TESTS/sheets/pickers-link-insert-late.sheet.lua`, `TESTS/audit_spec.lua`.
 
 [x] **`<M-n>` / `MI` write their link into the buffer they were pressed over, or not at all.** The link is written after the list is closed. When the window behind is gone by then or shows another buffer, nothing is inserted and a message says so; the link went into that other buffer or window before. `TESTS/sheets/pickers-link-insert-late.sheet.lua`, `TESTS/pickers_spec.lua`.

@@ -132,7 +132,7 @@ end
 
 ---Insert `paths` as links. Call AFTER the picker is closed.
 ---@param paths string[]
----@param opts? { win?: integer|nil, buf?: integer|nil }  From `place`: the window behind the picker and its buffer. With `buf`, nothing is inserted when that window is gone or shows another buffer by now.
+---@param opts? { win?: integer|nil, buf?: integer|nil }  From `place`: the window behind the picker and its buffer. Nothing is inserted when that window is gone or shows another buffer by now. Without `win` a window is looked for.
 ---@return boolean ok
 ---@return string|nil err  why nothing was inserted
 function M.run(paths, opts)
@@ -148,7 +148,9 @@ function M.run(paths, opts)
     return false, "lib.nvim too old"
   end
 
-  if opts.buf and M.place(opts.win).buf ~= opts.buf then
+  local shown = M.place(opts.win).buf
+  -- gone when the key was pressed already: `place` had no buffer to remember
+  if (opts.win and not shown) or (opts.buf and shown ~= opts.buf) then
     notify.warn("The window behind the picker is gone or shows another buffer: no link inserted")
     return false, "window changed"
   end

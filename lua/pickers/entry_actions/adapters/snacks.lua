@@ -35,6 +35,17 @@ local ocr_image = require("pickers.entry_actions.ocr_image")
 local M = {}
 
 ---@internal
+---The window behind the picker, also when it is closed by now. `picker.main` is the same window as long as that is
+---open; for a closed one snacks looks for another, and a split nobody asked for would take its place.
+---@param picker any
+---@return integer|nil
+local function origin_win(picker)
+  if not picker then return nil end
+  local main = rawget(picker, "_main")
+  return type(main) == "table" and main.win or picker.main
+end
+
+---@internal
 ---Open the keymap cheatsheet. Does NOT close the picker -- a snacks picker
 ---is a plain Neovim float same as the cheatsheet panel, so it opens on top
 ---and hands focus back on close (same reasoning as open_background).
@@ -75,7 +86,7 @@ local function do_copy(fmt)
       local path = extract(it)
       if path then paths[#paths + 1] = path end
     end
-    path_copy.run(fmt, paths, { win = picker and picker.main or nil })
+    path_copy.run(fmt, paths, { win = origin_win(picker) })
   end
 end
 
@@ -97,7 +108,7 @@ local function do_link_insert(picker, item)
     if path then paths[#paths + 1] = path end
   end
   ---@diagnostic disable-next-line: undefined-field
-  local win = picker and picker.main or nil
+  local win = origin_win(picker)
   -- Closing from insert mode leaves the cursor of the window behind one column to the left (snacks makes that window
   -- the current one before the `stopinsert` of the prompt takes effect), and the link went in there.
   local place = link_insert.place(win)
@@ -174,7 +185,7 @@ local function do_open_background(picker, item)
   ---@diagnostic disable-next-line: undefined-field
   local pos = item and item.pos
   ---@diagnostic disable-next-line: undefined-field
-  open_background.run(path, { win = picker and picker.main, pos = pos })
+  open_background.run(path, { win = origin_win(picker), pos = pos })
   -- Do NOT close picker - that's the point of background open
 end
 
