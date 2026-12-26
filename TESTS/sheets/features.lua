@@ -8,6 +8,8 @@
 -- `perf` (testing.nvim docs/PERF.md) says why `testing perf` measures a functionality through no sheet of its own:
 -- here those that start no process of their own (their code has no spawn site).
 return {
+  -- No sheet of its own: the sheets of `pickers.items` run the same walk on each engine, and those of
+  -- `pickers.provider` open each of them by name.
   {
     id = "pickers.engines",
     title = "One set of pickers on telescope, fzf-lua or snacks, whichever is installed",
@@ -36,6 +38,8 @@ return {
     title = "A list of the caller's own rows: keys of the call, several marked rows, a preview per row, the list again after an action",
     docs = "docs/FEATURES/ITEMS.md",
   },
+  -- No sheet: a building block without a key or command of pickers.nvim; a plugin that uses it (replacer.nvim) puts
+  -- it in front of its user.
   {
     id = "pickers.refine",
     title = "Narrow a result list by a stack of filter clauses, each one removable",

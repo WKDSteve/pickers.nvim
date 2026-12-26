@@ -297,7 +297,7 @@ to `lib.nvim.explorer`, where a tree plugin signs in (filetree.nvim does, for
 the backend it runs). The action is offered only while such a tree is loaded:
 without one the cheatsheet leaves the row out and the key answers with one line
 and keeps the picker open (fzf-lua, which has closed already, resumes). An
-entry that is not a file or directory on disk is refused the same way.
+entry that is not a file or directory on disk is refused the same way. `:checkhealth pickers` says whether a tree has signed in.
 
 **Why direct keys *and* chords.** A picker prompt is always in insert mode,
 where `[`, `a`, `M`, `L` are just characters of the query — filetree.nvim's
