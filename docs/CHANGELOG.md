@@ -11,6 +11,8 @@ a changelog.
 ---
 
 [x] **Fix: on fzf-lua the preview scroll keys no longer take over keys you bound there.** `<PageDown>`/`<PageUp>` were written over what `keymap.builtin` of your own `setup()` had on them (another action, `false`), and a key set in pickers.nvim could lose against your spelling of it (`<pagedown>`). Now: a key set in `keys.preview_scroll_*`, else yours in fzf-lua, else the default. The cheatsheet lists the keys that scroll the preview there, and no sideways ones. `TESTS/fzf_scroll_keys_spec.lua`, `TESTS/sheets/pickers-keys-scroll-fzf-lua.sheet.lua`.
+[x] **OCR takes the place of the row in a `lib.nvim.pick` list.** snacks used the text of the row, the native list the item's `file`. What is no image by its name is refused before anything else; another computer is asked about first, once, and after a yes nothing is read when the window behind the list is no longer as it was.
+
 [x] **Reveal in the file tree takes the place of the row in a `lib.nvim.pick` list.** snacks used the text of the row, the native list the item's `file`. A row without a place says so; another computer is asked about first, and after a yes nothing happens when the window behind the list is no longer as it was.
 
 [x] **Create a file from a `lib.nvim.pick` list takes the folder of the row's file.** snacks used the text of the row (mostly the working directory), the native list the item's `file`. A row without a place says so; nothing that exists is overwritten, no missing folder is made, another computer is asked about first, and the new file opens only in the window that was behind the list, while it shows what it did.

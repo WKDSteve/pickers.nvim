@@ -258,6 +258,15 @@ function M.tree(ctx, row, win)
   view_with(ctx, row, win, require("pickers.entry_actions.tree_reveal"), notify.warn)
 end
 
+---Read the text of the image in `row` (see `pickers.entry_actions.ocr_image`). Whether it is an image is judged by its
+---name; images.nvim gets the path as one that was agreed to and does not ask again.
+---@param ctx Pickers.EntryPlaces
+---@param row integer|nil
+---@param win integer|nil  the window behind the list
+function M.ocr(ctx, row, win)
+  view_with(ctx, row, win, require("pickers.entry_actions.ocr_image"), notify.warn)
+end
+
 ---Show the file of `row` in the file manager.
 ---@param ctx Pickers.EntryPlaces
 ---@param row integer|nil
