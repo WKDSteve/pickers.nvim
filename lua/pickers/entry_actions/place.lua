@@ -228,12 +228,11 @@ end
 ---@param row integer|nil
 ---@param win integer|nil  the window behind the list
 ---@param mod { refusal: fun(path: string): string|nil, target: fun(path: string): string|nil, run: fun(abs: string) }
----@param say fun(message: string)
-local function view_with(ctx, row, win, mod, say)
+local function view_with(ctx, row, win, mod)
   local loc = ctx.places.at(row)
   if not loc then return nowhere() end
   local why = mod.refusal(loc.file) -- by the name alone
-  if why then return say(why) end
+  if why then return notify.warn(why) end
 
   if not loc.host then
     local abs = mod.target(loc.file)
@@ -264,7 +263,7 @@ end
 ---@param row integer|nil
 ---@param win integer|nil  the window behind the list
 function M.tree(ctx, row, win)
-  view_with(ctx, row, win, require("pickers.entry_actions.tree_reveal"), notify.warn)
+  view_with(ctx, row, win, require("pickers.entry_actions.tree_reveal"))
 end
 
 ---Read the text of the image in `row` (see `pickers.entry_actions.ocr_image`). Whether it is an image is judged by its
@@ -273,7 +272,7 @@ end
 ---@param row integer|nil
 ---@param win integer|nil  the window behind the list
 function M.ocr(ctx, row, win)
-  view_with(ctx, row, win, require("pickers.entry_actions.ocr_image"), notify.warn)
+  view_with(ctx, row, win, require("pickers.entry_actions.ocr_image"))
 end
 
 ---Close the list and insert Markdown links to the files of `rows` into the window behind it, while that shows what it
