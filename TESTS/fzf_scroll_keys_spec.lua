@@ -226,8 +226,8 @@ package.loaded["fzf-lua.config"] = {
     end,
   },
 }
-local ok_fn, rows = pcall(adapter.cheatsheet_keys, keys.resolve())
-check("a keymap function that reads its options does not raise", ok_fn, tostring(rows))
+local ok_fn, answered = pcall(adapter.cheatsheet_keys, keys.resolve())
+check("a keymap function that reads its options does not raise", ok_fn, tostring(answered))
 package.loaded["fzf-lua.config"] = nil
 package.loaded["fzf-lua.defaults"] = nil
 config.reset()
