@@ -408,6 +408,13 @@ In-picker keys (preview scroll + history + entry actions)~
   `keymap.builtin`) — every picker they open, pickers.nvim's own and native
   builtins alike, inherits the keys.  snacks is patched too, via
   `Snacks.config.picker` (read live on every picker open).
+
+  On fzf-lua the preview scroll keys leave yours alone: a key set in
+  `keys.preview_scroll_down` / `_up` scrolls the preview, else what you bound
+  on it in fzf-lua's `setup()` stays (`keymap.builtin`, `false` included,
+  `keymap.fzf`, `actions`), else the default of pickers.nvim is added.
+  `<C-d>`, `<c-d>` and fzf's `ctrl-d` are the same key.  The cheatsheet (`f1`)
+  lists the keys that scroll the preview.
   `create_file`/`open_background`/`cheatsheet`/the path-copy and system
   actions (the in-picker entry actions) are installed the same way by pickers.entry_actions.patch; a key or
   action you already bound always wins.  keys.snacks_win() and the adapters'

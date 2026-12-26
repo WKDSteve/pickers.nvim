@@ -61,6 +61,10 @@ fzf binary itself, outside `keymap.builtin`. None of those are remappable
 there. Unmappable actions are skipped without a notification;
 `:checkhealth pickers` lists the bound ones.
 
+The preview scroll keys stay yours on fzf-lua: a key set in
+`keys.preview_scroll_*` wins, else what you bound on it in fzf-lua, else the
+default ([how](../keymaps.md#installation-across-engines)).
+
 - **Module:** [`keys/`](../../lua/pickers/keys/)
 - **Config:** `keys.*`
 - **Reference:** the per-engine table in

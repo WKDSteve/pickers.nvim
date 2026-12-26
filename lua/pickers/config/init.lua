@@ -264,6 +264,14 @@ function M.get()
   return store.get()
 end
 
+---Whether `M.apply()` was given `section.name`, whatever the value.
+---@param section string
+---@param name string
+---@return boolean
+function M.is_set(section, name)
+  return type(applied[section]) == "table" and applied[section][name] ~= nil
+end
+
 ---Discard everything `M.apply()` was given, so the next `M.get()`/`M.apply()` call starts from `DEFAULTS` again.
 ---`pickers.setup()` calls this before `M.apply(opts)`, so a second real `setup()` call in the same Lua state
 ---replaces the first cleanly instead of composing on top of whatever it left behind (LUA-87). `M.apply()` on its

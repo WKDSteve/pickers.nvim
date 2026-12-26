@@ -29,6 +29,7 @@ they name.
 
 | Sheet | Checks |
 | --- | --- |
+| `pickers.keys-scroll-fzf-lua` | the preview scroll keys next to what the user bound in the real fzf-lua, typed in `:FzfLua files`: a key with another meaning, `false` and a key of `keymap.fzf` stay, a key set in pickers.nvim wins, the default is added where the key is free, fzf-lua's own keys stay, and the cheatsheet names the keys in force (without a UI: `TESTS/fzf_scroll_keys_spec.lua`) |
 | `pickers.items-telescope` | `pickers.items` on the real telescope: the list shows, `al` narrows it, `<Tab>` marks two rows, `<M-s>` gets both and the list comes back with `al` typed, `<CR>` hands both over |
 | `pickers.items-fzf-lua` | the same on the real fzf-lua, with fzf running in the child's terminal (the hand test is in `abnahme-runde-pickers-nvim-im-echten-editor`) |
 | `pickers.items-snacks` | the same on the real snacks picker |

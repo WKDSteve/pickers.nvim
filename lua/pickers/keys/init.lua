@@ -23,6 +23,9 @@
 ---   fzf-lua   → `fzf-lua.setup({ keymap = { builtin = ... } })`       (patch)
 ---   snacks    → `Snacks.picker` `win` keys  (via entry_actions.patch)  (patch)
 ---
+--- On fzf-lua what the user bound on a key stays, unless the key was set in `cfg.keys`
+--- (`pickers.keys.adapters.fzf`).
+---
 --- Snacks is the exception for THIS module: pickers.nvim does not own
 --- `Snacks.setup()`, so `keys.patch()` leaves it alone; its keys are installed by
 --- `pickers.entry_actions.patch` (into `Snacks.config.picker`). `keys.snacks_win()`
@@ -265,11 +268,12 @@ local function to_lhs_list(v)
   return {}
 end
 
---- Resolve the active config into `action -> { lhs = string[], modes = string[] }`.
+--- Resolve the active config into `action -> { lhs = string[], modes = string[] }`; `explicit` says the key was set
+--- by the user (in `setup()`, or a value other than the default), which wins over what the engine has on it.
 --- Returns an empty table when the whole feature is disabled (`keys.enable=false`),
 --- keeping every adapter fully inert.
 ---@param cfg Pickers.Config|nil
----@return table<string, { lhs: string[], modes: string[], chord_modes: string[]|nil }>
+---@return table<string, { lhs: string[], modes: string[], chord_modes: string[]|nil, explicit: boolean }>
 function M.resolve(cfg)
   cfg = cfg or require("pickers.config").get()
   local kc = cfg.keys or {}
@@ -280,7 +284,14 @@ function M.resolve(cfg)
     local spec = M.ACTIONS[name]
     local raw = kc[name]
     if raw == nil then raw = spec.default end
-    out[name] = { lhs = to_lhs_list(raw), modes = spec.modes, chord_modes = spec.chord_modes }
+    local explicit = require("pickers.config").is_set("keys", name)
+      or not vim.deep_equal(raw, spec.default)
+    out[name] = {
+      lhs = to_lhs_list(raw),
+      modes = spec.modes,
+      chord_modes = spec.chord_modes,
+      explicit = explicit,
+    }
   end
   return out
 end

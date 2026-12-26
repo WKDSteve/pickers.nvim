@@ -123,8 +123,8 @@ Autocommands that live only as long as one picker or menu (tab groups tagging th
 
 | Action (`config`) | Default | telescope | fzf-lua | snacks |
 | --- | --- | --- | --- | --- |
-| `preview_scroll_down` | `<PageDown>` | patched | patched | patched¹ |
-| `preview_scroll_up` | `<PageUp>` | patched | patched | patched¹ |
+| `preview_scroll_down` | `<PageDown>` | patched | patched² | patched¹ |
+| `preview_scroll_up` | `<PageUp>` | patched | patched² | patched¹ |
 | `preview_scroll_left` | `<C-Left>` | patched | — (fzf gap) | patched¹ |
 | `preview_scroll_right` | `<C-Right>` | patched | — (fzf gap) | patched¹ |
 | `history_back` | `<C-p>` | patched | — (fzf-native, fixed) | patched¹ |
@@ -155,6 +155,8 @@ Autocommands that live only as long as one picker or menu (tab groups tagging th
 The path-copy/system rows carry a **direct key** (Ctrl/Alt, bound in insert *and* normal mode — the prompt is always in insert mode) and filetree.nvim's **chords** (`[a`, `ML`, `<leader>sm`, …), which bind in normal mode only so they never swallow typed characters. Copies act on the `<Tab>`-selected entries, else the current one. `reveal_in_tree` closes the picker and shows the entry in the file tree; it needs a tree that can reveal a path (filetree.nvim, asked through `lib.nvim.explorer`) and says so when there is none. See [docs/keymaps.md](keymaps.md#in-picker-keys-preview-scroll--history--entry-actions).
 
 ¹ snacks: pickers.nvim doesn't own `Snacks.setup()`, but snacks reads `Snacks.config.picker` each time a picker opens — so the keys are patched into that table once snacks is loaded (`pickers.entry_actions.patch`), a key you already bound winning. `keys.snacks_win()` stays exported for merging by hand.
+
+² A key you bound in fzf-lua keeps what you gave it, unless you set it in `keys.preview_scroll_*` ([how](keymaps.md#installation-across-engines)).
 
 **Preview switch in `pick_item` lists.** When the items carry `previews`, `<M-c>` (`<a-c>` in snacks, `alt-c` in fzf-lua) cycles the preview mode; `preview_toggle_key` moves it per call. It is not `<M-t>`, so `copy_project_root` keeps working in those lists. All three engines put the spec's `line` in view, for `file` and `lines` specs alike. telescope and snacks centre it in their preview window. fzf-lua's preview is fzf's own text window, so there the text starts a little above the line instead (the line sits in the middle of the window, and the mode line on top says `(from line N)` when lines above were left out); fzf's scroll offset is not used, so resizing, fullscreen or `:FzfLua resume` cannot move the preview away from the current mode.
 

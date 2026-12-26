@@ -115,9 +115,10 @@ local OFFERED = {
 
 ---Build the display lines: grouped rows, one per action that is actually
 ---bound right now, widest-lhs-aligned across all groups.
----@param overrides table<string, string>|nil Engine-fixed lhs display text
+---@param overrides table<string, string|false>|nil Engine-fixed lhs display text
 ---(fzf-lua bind syntax) that wins over `keys.resolve()`'s Neovim-notation lhs
----for that action, keyed by action name.
+---for that action, keyed by action name; `false` leaves the action out (no key
+---does it on that engine).
 ---@return string[]
 function M.lines(overrides)
   overrides = overrides or {}
@@ -130,7 +131,7 @@ function M.lines(overrides)
   for _, action in ipairs(keys.ORDER) do
     local offered = OFFERED[action] == nil or OFFERED[action]()
     local lhs_display = offered and overrides[action] or nil
-    if offered and not lhs_display then
+    if offered and not lhs_display and overrides[action] ~= false then
       local spec = resolved[action]
       if spec and #spec.lhs > 0 then lhs_display = table.concat(spec.lhs, " / ") end
     end
@@ -212,7 +213,7 @@ end
 ---is not installed -- same soft-dependency posture as
 ---`pickers.ui.action_picker`/`dir_nav_picker`, minus the fallback ever being
 ---a plain `vim.notify` dump.
----@param opts { overrides?: table<string, string>, lines?: string[], on_close?: fun() }|nil  `lines`: the panel of an engine that lists its own keys (native).
+---@param opts { overrides?: table<string, string|false>, lines?: string[], on_close?: fun() }|nil  `lines`: the panel of an engine that lists its own keys (native).
 function M.show(opts)
   opts = opts or {}
   local lines = opts.lines or M.lines(opts.overrides)
