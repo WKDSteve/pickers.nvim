@@ -68,7 +68,9 @@ local history = vim.fs.normalize(vim.fn.tempname())
 local function pickers_setup(opts, again)
   if not again then
     for name in pairs(package.loaded) do
-      if name:match("^pickers") and name ~= "pickers.engines.fzf_version" then package.loaded[name] = nil end
+      if name:match("^pickers") and name ~= "pickers.engines.fzf_version" then
+        package.loaded[name] = nil
+      end
     end
   end
   opts = vim.tbl_deep_extend("keep", opts or {}, { history = { dir = history } })
@@ -113,7 +115,11 @@ end
 -- ── no setup() of the user's ────────────────────────────────────────────────
 -- first, while fzf-lua has not been set up in this process
 pickers_setup()
-check("no setup(): no profile is loaded", held("winopts") == nil and held("defaults") == nil, config.setup_opts)
+check(
+  "no setup(): no profile is loaded",
+  held("winopts") == nil and held("defaults") == nil,
+  config.setup_opts
+)
 check("no setup(): <M-Esc> is fzf-lua's own", config.globals.keymap.builtin["<m-esc>"] == "hide")
 check("no setup(): the border is fzf-lua's own", config.globals.winopts.border == "rounded")
 local builtin = config.globals.keymap.builtin
@@ -122,7 +128,10 @@ check(
   builtin["<pagedown>"] == DOWN and builtin["<s-down>"] == DOWN and builtin["<f4>"] ~= nil,
   builtin
 )
-check("no setup(): the entry actions are there", type((held("actions.files") or {})["alt-y"]) == "function")
+check(
+  "no setup(): the entry actions are there",
+  type((held("actions.files") or {})["alt-y"]) == "function"
+)
 check("no setup(): enter still opens", config.globals.actions.files["enter"] ~= nil)
 
 -- ── settings of the user's ──────────────────────────────────────────────────
@@ -150,7 +159,10 @@ end
 local before = user_setup()
 pickers_setup()
 check("a table: every setting stays", #lost(before) == 0, lost(before))
-check("a table: the entry actions arrive", type((held("actions.files") or {})["alt-y"]) == "function")
+check(
+  "a table: the entry actions arrive",
+  type((held("actions.files") or {})["alt-y"]) == "function"
+)
 check("a table: the scroll key arrives", held("keymap.builtin.<PageDown>") == DOWN)
 
 -- pickers.nvim has no key to add, so nothing shields `keymap` with a copy of it
@@ -210,14 +222,19 @@ local FEATURES = {
 }
 
 fzf.setup(vim.tbl_extend("force", {}, own))
-before = copy()
 pickers_setup()
 check("functions, nothing to lay over them: the user's own stay", held("winopts") == own.winopts)
 check("functions: fzf_opts too", held("fzf_opts") == own.fzf_opts)
 
 local function functions_hold(label)
   local winopts, fzf_opts, keymap = held("winopts"), held("fzf_opts"), held("keymap")
-  if not (type(winopts) == "function" and type(fzf_opts) == "function" and type(keymap) == "function") then
+  if
+    not (
+      type(winopts) == "function"
+      and type(fzf_opts) == "function"
+      and type(keymap) == "function"
+    )
+  then
     check(label .. ": still functions", false, config.setup_opts)
     return
   end
