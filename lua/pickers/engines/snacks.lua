@@ -488,11 +488,13 @@ function M.pick_item(opts)
     end
     local close = on_screen.close
     on_screen.close = function(self, ...)
-      if not self.closed then
-        require("pickers.engines.keep_cursor")()
-        if opts.on_cancel then outcome.closed() end
-      end
-      return close(self, ...)
+      if self.closed then return close(self, ...) end
+      require("pickers.engines.keep_cursor")()
+      local result = close(self, ...)
+      -- after `close`, which takes the windows down in a scheduled step: `on_cancel` is scheduled too, and a list it
+      -- opens must not meet the old one
+      if opts.on_cancel then outcome.closed() end
+      return result
     end
   end
 

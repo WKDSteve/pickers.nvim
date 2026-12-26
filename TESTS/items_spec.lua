@@ -654,6 +654,35 @@ do
 
   vim.schedule = real_schedule
   -- luacheck: pop
+
+  -- snacks takes its windows down in a scheduled step of `close`: a caller that opens
+  -- the next list in `on_cancel` must come after that step, not before it
+  local shown = {
+    close = function(self)
+      self.closed = true
+      vim.schedule(function()
+        self.down = true
+      end)
+    end,
+  }
+  package.loaded["snacks.picker"].select = function()
+    return shown
+  end
+  local down_when_told
+  sn.pick_item({
+    items = rows,
+    prompt = "S",
+    on_select = function() end,
+    on_cancel = function()
+      down_when_told = shown.down == true
+    end,
+  })
+  shown:close()
+  vim.wait(1000, function()
+    return down_when_told ~= nil
+  end)
+  check("snacks: on_cancel is told once the list is taken down", down_when_told == true)
+
   package.loaded["snacks.picker"] = prev_snacks
   package.loaded["pickers.engines.snacks"] = nil
 end
