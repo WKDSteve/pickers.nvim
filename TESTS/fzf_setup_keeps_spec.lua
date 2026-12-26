@@ -1,7 +1,7 @@
 -- Test code: a nil here (a require, a captured option) must crash and name it.
 ---@diagnostic disable: need-check-nil
 -- pickers.nvim -- what the user set in `fzf-lua.setup()` is still there after `pickers.setup()`
--- (pickers.engines.fzf_setup). Runs the REAL fzf-lua: its `setup()` is what this is about. No picker is
+-- (pickers.engines.fzf_setup), and without a `setup()` of theirs fzf-lua still gets its profile `default`. Runs the REAL fzf-lua: its `setup()` is what this is about. No picker is
 -- opened and no program is started (the version lookup is a stand-in).
 --
 -- Run:
@@ -113,26 +113,60 @@ local function copy()
 end
 
 -- ── no setup() of the user's ────────────────────────────────────────────────
--- first, while fzf-lua has not been set up in this process
+-- first, while fzf-lua has not been set up in this process: the profile `default` comes with the call
+check("fzf-lua starts without options", next(config.setup_opts) == nil, config.setup_opts)
+
+---What the profile `default` brings, as fzf-lua resolves it.
+local function default_look(label)
+  local g = config.globals
+  check(
+    label .. ": the border of the profile",
+    type(g.winopts.border) == "function",
+    g.winopts.border
+  )
+  check(
+    label .. ": the picker name in the title",
+    g.files.winopts.title == " Files ",
+    g.files.winopts
+  )
+  check(label .. ": <Esc> hides", type(held("defaults.enrich")) == "function", held("defaults"))
+  local builtin = g.keymap.builtin
+  check(
+    label .. ": <M-Esc> aborts, pickers.nvim's key and fzf-lua's are there",
+    builtin["<m-esc>"] == "abort"
+      and builtin["<pagedown>"] == DOWN
+      and builtin["<s-down>"] == DOWN
+      and builtin["<f4>"] ~= nil,
+    builtin
+  )
+  check(
+    label .. ": the entry actions are there, enter still opens",
+    type((held("actions.files") or {})["alt-y"]) == "function" and g.actions.files["enter"] ~= nil,
+    held("actions")
+  )
+end
+
 pickers_setup()
-check(
-  "no setup(): no profile is loaded",
-  held("winopts") == nil and held("defaults") == nil,
-  config.setup_opts
+default_look("no setup()")
+local first = copy()
+pickers_setup({ display = { cycle = true } }, true)
+default_look("no setup(), a second pickers.setup()")
+check("a second pickers.setup(): what the first one brought stays", #lost(first) == 0, lost(first))
+pickers_setup()
+default_look("no setup(), the modules loaded anew")
+check("and nothing of it is lost there either", #lost(first) == 0, lost(first))
+
+-- ── setup() of the user's with an empty table ───────────────────────────────
+-- their `setup()` stores the profile's values itself, then changes of theirs come on top
+fzf.setup({})
+check("setup({}) leaves options behind", next(config.setup_opts) ~= nil, config.setup_opts)
+fzf.setup(
+  { winopts = { border = "double" }, keymap = { builtin = { true, ["<M-Esc>"] = "hide" } } },
+  true
 )
-check("no setup(): <M-Esc> is fzf-lua's own", config.globals.keymap.builtin["<m-esc>"] == "hide")
-check("no setup(): the border is fzf-lua's own", config.globals.winopts.border == "rounded")
-local builtin = config.globals.keymap.builtin
-check(
-  "no setup(): pickers.nvim's key is there, fzf-lua's keys too",
-  builtin["<pagedown>"] == DOWN and builtin["<s-down>"] == DOWN and builtin["<f4>"] ~= nil,
-  builtin
-)
-check(
-  "no setup(): the entry actions are there",
-  type((held("actions.files") or {})["alt-y"]) == "function"
-)
-check("no setup(): enter still opens", config.globals.actions.files["enter"] ~= nil)
+local mine = copy()
+pickers_setup({ keys = { preview_scroll_down = false, preview_scroll_up = false } })
+check("setup({}) first: every setting stays", #lost(mine) == 0, lost(mine))
 
 -- ── settings of the user's ──────────────────────────────────────────────────
 local enter = function() end
