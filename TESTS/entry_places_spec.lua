@@ -85,6 +85,8 @@ end
 
 local dir = vim.fs.normalize(vim.fn.tempname())
 vim.fn.mkdir(dir .. "/sub", "p")
+-- the name the list reports: a temp folder behind a symlink (macOS: /tmp) is resolved there
+dir = vim.fs.normalize(assert(vim.uv.fs_realpath(dir)))
 for _, name in ipairs({ "a.lua", "tool.jar", "sub/b.lua" }) do
   vim.fn.writefile({ "-- " .. name }, dir .. "/" .. name)
 end
