@@ -463,7 +463,49 @@ local function run(name, part)
     over("dismissed", { "cancel nil", 1 })
     table.remove(ROWS)
     _G.eq(read, {})
-    if engine.none then without_places({ "<M-o>", "<C-a>", "<M-s>", "<M-u>" }) end
+    -- a Markdown link into the file behind the list, not into anything else
+    local function note()
+      return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    end
+    ---@param row integer
+    ---@param want string
+    local function links(row, want)
+      settled("the list before is gone", no_picker)
+      vim.cmd.edit({ args = { dir .. "/note.md" }, bang = true })
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "" })
+      vim.bo.modified = false
+      local buf = vim.api.nvim_get_current_buf()
+      ends, looked, asked = {}, {}, 0
+      require("lib.nvim.pick").list({
+        title = "Places",
+        items = ROWS,
+        cursor_key = ROWS[row].name,
+        key = function(item)
+          return item.name
+        end,
+        format = function(item)
+          return item.name
+        end,
+        location = function(item)
+          return item.place
+        end,
+        on_cancel = function(how)
+          ends[#ends + 1] = "cancel " .. tostring(how)
+        end,
+      })
+      settled("open", engine.open)
+      vim.api.nvim_input("<M-n>")
+      wait("<M-n>: the link", function()
+        return vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == want
+      end)
+      vim.api.nvim_input("<Esc>")
+      settled("out of insert", no_picker)
+      _G.eq({ note(), ends, asked, looked }, { { want }, { "cancel nil" }, 0, {} })
+      vim.bo.modified = false
+    end
+    links(1, "[a.lua](./a.lua)")
+    links(3, "[a.lua](//nowhere-host/share/a.lua)")
+    if engine.none then without_places({ "<M-o>", "<C-a>", "<M-s>", "<M-u>", "<M-n>" }) end
   end
 
   ---The engine brings a list back that is over.

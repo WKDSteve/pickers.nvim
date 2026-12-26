@@ -11,6 +11,8 @@ a changelog.
 ---
 
 [x] **Fix: on fzf-lua the preview scroll keys no longer take over keys you bound there.** `<PageDown>`/`<PageUp>` were written over what `keymap.builtin` of your own `setup()` had on them (another action, `false`), and a key set in pickers.nvim could lose against your spelling of it (`<pagedown>`). Now: a key set in `keys.preview_scroll_*`, else yours in fzf-lua, else the default. The cheatsheet lists the keys that scroll the preview there, and no sideways ones. `TESTS/fzf_scroll_keys_spec.lua`, `TESTS/sheets/pickers-keys-scroll-fzf-lua.sheet.lua`.
+[x] **Insert a Markdown link takes the places of the rows in a `lib.nvim.pick` list.** snacks linked the text of the row, the native list the item's `file`. The link is written only into the window and buffer that were behind the list when it came up, else the list stays and says so. A file on another computer is linked by its full path, without a look at it.
+
 [x] **OCR takes the place of the row in a `lib.nvim.pick` list.** snacks used the text of the row, the native list the item's `file`. What is no image by its name is refused before anything else; another computer is asked about first, once, and after a yes nothing is read when the window behind the list is no longer as it was.
 
 [x] **Reveal in the file tree takes the place of the row in a `lib.nvim.pick` list.** snacks used the text of the row, the native list the item's `file`. A row without a place says so; another computer is asked about first, and after a yes nothing happens when the window behind the list is no longer as it was.

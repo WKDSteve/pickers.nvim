@@ -351,5 +351,60 @@ ocr_there = false
 ask_for("ocr", 9)
 check("ocr: none there, so no question", #asked == 0 and closes == 0 and noted("OCR needs") and #looked == 0)
 
+-- ── insert a Markdown link ───────────────────────────────────────────────────
+local link_insert = require("pickers.entry_actions.link_insert")
+local note_file = dir .. "/note.md"
+local function link(rows, win, change)
+  reset()
+  vim.api.nvim_set_current_win(main)
+  vim.cmd("edit! " .. vim.fn.fnameescape(note_file))
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "" })
+  local ctx = behind_list()
+  if change then change() end
+  place.link(ctx, rows, win)
+  pump()
+  vim.cmd("stopinsert")
+  return vim.api.nvim_buf_get_lines(vim.fn.bufnr(note_file), 0, -1, false)
+end
+if pcall(require, "lib.nvim.markdown.link_cursor") then
+  local lines = link({ 1, 2, 6 }, main)
+  check(
+    "link: the files of the rows, relative to the buffer, one without a place left out",
+    vim.deep_equal(lines, { "[a.lua](./a.lua)", "[b.lua](./sub/b.lua)" }) and closes == 1,
+    vim.inspect(lines)
+  )
+  lines = link({ 2 }, main)
+  check("link: a row without a place", noted("no file") and closes == 0 and lines[1] == "")
+  lines = link({ 4 }, main)
+  check(
+    "link: another computer by its full path, without a look and without a question",
+    lines[1] == "[a.lua](//nowhere-host/share/a.lua)" and #asked == 0 and #looked == 0,
+    vim.inspect({ lines, looked })
+  )
+  local other
+  lines = link({ 1 }, main, function()
+    go_on()
+    other = vim.api.nvim_get_current_buf()
+  end)
+  check(
+    "link: the window shows something else: nothing written, said, the list stays",
+    noted("no link inserted")
+      and closes == 0
+      and lines[1] == ""
+      and vim.api.nvim_buf_get_lines(other, 0, -1, false)[1] == ""
+  )
+  lines = link({ 1 }, nil)
+  check("link: no window behind the list", noted("no link inserted") and closes == 0 and lines[1] == "")
+  check(
+    "link: a path on another computer is built from its text",
+    vim.deep_equal(
+      link_insert.build({ { foreign = [[\\nowhere-host\share\a b.lua]] } }, vim.api.nvim_get_current_buf()),
+      { "[a b.lua](//nowhere-host/share/a b.lua)" }
+    ) and #looked == 0
+  )
+else
+  print("  n/a  this lib.nvim cannot insert links")
+end
+
 print(("\n%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

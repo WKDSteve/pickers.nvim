@@ -82,17 +82,26 @@ local function nowhere()
   notify.warn("this row has no file")
 end
 
+---The files of `rows` by their names; one on another computer as `{ foreign = ... }`, which is not looked at.
+---@param ctx Pickers.EntryPlaces
+---@param rows integer[]
+---@return (string|Pickers.ForeignPath)[]
+local function paths_of(ctx, rows)
+  local paths = {}
+  for _, row in ipairs(rows) do
+    local loc = ctx.places.at(row)
+    if loc then paths[#paths + 1] = loc.host and { foreign = loc.file } or loc.file end
+  end
+  return paths
+end
+
 ---Copy the paths of `rows`.
 ---@param ctx Pickers.EntryPlaces
 ---@param rows integer[]
 ---@param fmt string  see `pickers.entry_actions.path_copy`
 ---@param win integer|nil  the window behind the list
 function M.copy(ctx, rows, fmt, win)
-  local paths = {}
-  for _, row in ipairs(rows) do
-    local loc = ctx.places.at(row)
-    if loc then paths[#paths + 1] = loc.host and { foreign = loc.file } or loc.file end
-  end
+  local paths = paths_of(ctx, rows)
   if #paths == 0 then return nowhere() end
   require("pickers.entry_actions.path_copy").run(fmt, paths, { win = win })
 end
@@ -265,6 +274,27 @@ end
 ---@param win integer|nil  the window behind the list
 function M.ocr(ctx, row, win)
   view_with(ctx, row, win, require("pickers.entry_actions.ocr_image"), notify.warn)
+end
+
+---Close the list and insert Markdown links to the files of `rows` into the window behind it, while that shows what it
+---did when the list came up; else the list stays and says why. Only names are written: nothing on another computer is
+---looked at, so nothing is asked, and such a link holds the full path (as `markdown_link` of `path_copy` does).
+---@param ctx Pickers.EntryPlaces
+---@param rows integer[]
+---@param win integer|nil  the window behind the list
+---@param before_insert? fun()  Called between the closing of the list and the insertion.
+function M.link(ctx, rows, win, before_insert)
+  local paths = paths_of(ctx, rows)
+  if #paths == 0 then return nowhere() end
+  local target = behind(ctx, win)
+  if not unchanged(target) then
+    notify.warn(GONE .. ": no link inserted")
+    return
+  end
+  after_close(ctx, function()
+    if before_insert then before_insert() end
+    require("pickers.entry_actions.link_insert").run(paths, target)
+  end)
 end
 
 ---Show the file of `row` in the file manager.

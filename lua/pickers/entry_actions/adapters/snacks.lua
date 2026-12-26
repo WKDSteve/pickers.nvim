@@ -71,6 +71,35 @@ local function do_create_file(picker, item)
 end
 
 ---@internal
+---The rows of a list of places that `items` are (the position `select` gave each entry), in the order of the list.
+---@param items table[]
+---@return integer[]
+local function rows_of(items)
+  local rows = vim.tbl_map(function(it)
+    return it.idx
+  end, items)
+  table.sort(rows)
+  return rows
+end
+
+---@internal
+---Closing from insert mode leaves the cursor of the window behind one column to the left (snacks makes that window
+---the current one before the `stopinsert` of the prompt takes effect), and a link would go in there. Ask before the
+---list closes; the returned function puts the cursor back, when the window still shows the same buffer.
+---@param win integer|nil
+---@return fun()
+local function keep_column(win)
+  local shown = win and vim.api.nvim_win_is_valid(win)
+  local buf = shown and vim.api.nvim_win_get_buf(win)
+  local cursor = shown and vim.api.nvim_win_get_cursor(win)
+  return function()
+    if cursor and vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
+      pcall(vim.api.nvim_win_set_cursor, win, cursor)
+    end
+  end
+end
+
+---@internal
 ---Path-copy entry action (see pickers.entry_actions.path_copy) on the
 ---multi-selection when there is one, else the current item -- what
 ---`picker:selected({ fallback = true })` already answers. Does NOT close the
@@ -86,12 +115,7 @@ local function do_copy(fmt)
 
     local ctx = entry_place.get(picker)
     if ctx then
-      -- the position `select` gave the entry
-      local rows = vim.tbl_map(function(it)
-        return it.idx
-      end, items)
-      table.sort(rows)
-      return entry_place.copy(ctx, rows, fmt, origin_win(picker))
+      return entry_place.copy(ctx, rows_of(items), fmt, origin_win(picker))
     end
 
     local paths = {}
@@ -115,6 +139,13 @@ local function do_link_insert(picker, item)
   local items = picker and picker:selected({ fallback = true }) or {}
   if #items == 0 and item then items = { item } end
 
+  local ctx = entry_place.get(picker)
+  if ctx then
+    local win = origin_win(picker)
+    local restore = keep_column(win)
+    return entry_place.link(ctx, rows_of(items), win, restore)
+  end
+
   local paths = {}
   for _, it in ipairs(items) do
     local path = extract(it)
@@ -122,10 +153,8 @@ local function do_link_insert(picker, item)
   end
   ---@diagnostic disable-next-line: undefined-field
   local win = origin_win(picker)
-  -- Closing from insert mode leaves the cursor of the window behind one column to the left (snacks makes that window
-  -- the current one before the `stopinsert` of the prompt takes effect), and the link went in there.
   local place = link_insert.place(win)
-  local cursor = win and vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_cursor(win) or nil
+  local restore = keep_column(win)
 
   if picker then
     ---@diagnostic disable-next-line: undefined-field
@@ -133,9 +162,7 @@ local function do_link_insert(picker, item)
   end
   -- After the close: the picker's windows are gone and focus is back.
   vim.schedule(function()
-    if cursor and link_insert.place(win).buf == place.buf then
-      pcall(vim.api.nvim_win_set_cursor, win, cursor)
-    end
+    restore()
     link_insert.run(paths, place)
   end)
 end
