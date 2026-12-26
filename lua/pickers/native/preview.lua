@@ -129,7 +129,7 @@ function M.new(win, opts)
   local buf = api.nvim_win_get_buf(win)
   local generation = 0
   local shown_once = false
-  local timer ---@type uv.uv_timer_t|nil
+  local pending ---@type table|nil  # `lib.nvim.debounce` handle, made with the first row that waits
   local waiting ---@type { spec: Pickers.PreviewSpec|nil, title: string|nil }|nil
   local picture = false
   local closed = false
@@ -265,12 +265,8 @@ function M.new(win, opts)
     show_file(spec, ticket)
   end
 
-  local function stop_timer()
-    if timer then
-      timer:stop()
-      if not timer:is_closing() then timer:close() end
-      timer = nil
-    end
+  local function drop_pending()
+    if pending then pending.cancel() end
   end
 
   ---Show the preview `spec`. The first one, and one asked for with `now`, is shown at once; any other once
@@ -281,27 +277,18 @@ function M.new(win, opts)
   function preview.show(spec, title, now)
     if closed then return end
     if now or not shown_once or cfg.debounce_ms <= 0 then
-      stop_timer()
+      drop_pending()
       waiting = nil
       return render(spec, title)
     end
     waiting = { spec = spec, title = title }
-    stop_timer() -- the wait starts again with every row
-    timer = uv.new_timer()
-    if not timer then
-      waiting = nil
-      return render(spec, title)
-    end
-    timer:start(
-      cfg.debounce_ms,
-      0,
-      vim.schedule_wrap(function()
-        stop_timer()
+    pending = pending
+      or require("lib.nvim.debounce").new(function()
         local last = waiting
         waiting = nil
         if last then render(last.spec, last.title) end
-      end)
-    )
+      end, cfg.debounce_ms)
+    pending.call() -- the wait starts again with every row
   end
 
   ---Whether a preview is still waiting for its debounce.
@@ -326,7 +313,7 @@ function M.new(win, opts)
 
   function preview.close()
     if closed then return end
-    stop_timer()
+    drop_pending()
     waiting = nil
     generation = generation + 1
     drop_picture()

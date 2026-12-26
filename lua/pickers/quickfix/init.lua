@@ -538,25 +538,19 @@ function M.attach(qfbuf)
   vim.api.nvim_buf_set_var(qfbuf, "pickers_quickfix_attached", true)
 
   local group = vim.api.nvim_create_augroup(GROUP .. "." .. qfbuf, { clear = true })
-  local timer = nil
-  local function schedule()
-    if timer then
-      timer:stop()
-      timer:close()
-      timer = nil
-    end
-    local delay = c.preview.delay_ms or 40
-    if delay <= 0 then
-      M.preview()
-      return
-    end
-    timer = vim.uv.new_timer()
-    timer:start(delay, 0, function()
-      vim.schedule(function()
+  local delay = c.preview.delay_ms or 40
+  local pending = delay > 0
+      and require("lib.nvim.debounce").new(function()
         local win = vim.api.nvim_get_current_win()
         if vim.api.nvim_win_get_buf(win) == qfbuf then M.preview(win) end
-      end)
-    end)
+      end, delay)
+    or nil
+  local function schedule()
+    if pending then
+      pending.call()
+    else
+      M.preview()
+    end
   end
   vim.api.nvim_create_autocmd({ "CursorMoved", "BufEnter", "WinEnter" }, {
     group = group,
@@ -576,15 +570,7 @@ function M.attach(qfbuf)
     group = group,
     buffer = qfbuf,
     callback = function()
-      -- The debounce timer is a libuv handle, not a Lua value -- it stays
-      -- alive at the event-loop level until explicitly closed, so the
-      -- last pending/fired one for this buffer must be stopped here too,
-      -- not just left for garbage collection.
-      if timer then
-        timer:stop()
-        timer:close()
-        timer = nil
-      end
+      if pending then pending.cancel() end
       originals[qfbuf] = nil
       handles[qfbuf] = nil
       local pb = preview_bufs[qfbuf]
