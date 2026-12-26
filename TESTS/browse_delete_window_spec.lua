@@ -9,7 +9,8 @@ local browse = require("pickers.browse")
 
 local DIALOG, FILEOPS = "lib.nvim.ui.dialog", "fileops.ops.file"
 
-local root, notify, dialog, fileops
+local root, notify, dialog, fileops, identity, is_same
+local trash = require("lib.nvim.fs.trash")
 local said ---@type string[]
 
 ---Choose "delete" and the entry `name`, run `meanwhile` while the question is open, then say yes.
@@ -44,6 +45,7 @@ end
 describe("browse: delete and what happens while the question is open", function()
   before_each(function()
     notify, said = vim.notify, {}
+    identity, is_same = trash.identity, trash.is_same
     dialog, fileops = package.loaded[DIALOG], package.loaded[FILEOPS]
     package.loaded[FILEOPS] = true -- no table: the browser takes its own delete
     vim.notify = function(msg)
@@ -57,6 +59,7 @@ describe("browse: delete and what happens while the question is open", function(
 
   after_each(function()
     vim.notify = notify
+    trash.identity, trash.is_same = identity, is_same
     package.loaded[DIALOG], package.loaded[FILEOPS] = dialog, fileops
     vim.fn.delete(root, "rf")
   end)
@@ -73,6 +76,47 @@ describe("browse: delete and what happens while the question is open", function(
     end)
     assert.are.same({ "something new and longer" }, vim.fn.readfile(root .. "/a.txt"))
     assert.is_truthy(table.concat(said, "\n"):find("not what the question was about", 1, true))
+  end)
+
+  ---A folder `d` with one file, last written an hour ago: what is added now changes its time on any file system.
+  local function old_folder()
+    vim.fn.mkdir(root .. "/d", "p")
+    vim.fn.writefile({ "first" }, root .. "/d/first.txt")
+    assert(uv.fs_utime(root .. "/d", os.time() - 3600, os.time() - 3600))
+  end
+
+  it("deletes a folder nothing happened to", function()
+    old_folder()
+    delete_after("d", function() end)
+    assert.is_nil(uv.fs_lstat(root .. "/d"))
+  end)
+
+  it("keeps a folder something was put into meanwhile, and says why", function()
+    old_folder()
+    -- as a lib.nvim does that takes a folder with the same file number for the same
+    trash.is_same = function()
+      return true
+    end
+    delete_after("d", function(path)
+      vim.fn.writefile({ "new" }, path .. "/new.txt")
+    end)
+    assert.are.same({ "new" }, vim.fn.readfile(root .. "/d/new.txt"))
+    assert.are.same({ "first" }, vim.fn.readfile(root .. "/d/first.txt"))
+    assert.is_truthy(table.concat(said, "\n"):find("changed since the question", 1, true))
+  end)
+
+  it("keeps a folder whose modification time cannot be read", function()
+    old_folder()
+    trash.is_same = function()
+      return true
+    end
+    trash.identity = function(path)
+      local id = identity(path)
+      if id then id.mtime = nil end
+      return id
+    end
+    delete_after("d", function() end)
+    assert.are.same({ "first" }, vim.fn.readfile(root .. "/d/first.txt"))
   end)
 
   it("keeps a folder that took the place of the file, with what is in it", function()
