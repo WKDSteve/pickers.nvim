@@ -268,5 +268,44 @@ place.create(behind_list(), 4, nil)
 pump()
 check("no window behind the list: no question", #asked == 0 and closes == 0 and #looked == 0)
 
+-- ── show in the file tree ────────────────────────────────────────────────────
+local revealed, tree_there = {}, true
+package.loaded["lib.nvim.explorer"] = {
+  can_reveal = function()
+    return tree_there
+  end,
+  reveal = function(path)
+    revealed[#revealed + 1] = vim.fs.normalize(path)
+    return true
+  end,
+}
+local function ask_for(fn, row, win)
+  reset()
+  revealed = {}
+  vim.api.nvim_set_current_win(main)
+  place[fn](behind_list(), row, win or main)
+  pump()
+end
+
+ask_for("tree", 1)
+check(
+  "tree: the file of the row, after the list is closed",
+  vim.deep_equal(revealed, { dir .. "/a.lua" }) and closes == 1 and #asked == 0,
+  vim.inspect(revealed)
+)
+ask_for("tree", 2)
+check("tree: a row without a place", noted("no file") and #revealed == 0 and closes == 0)
+ask_for("tree", 4)
+check("tree: another computer is asked about first", #asked == 1 and #revealed == 0 and #looked == 0)
+asked[1].answer(false)
+check("tree: a no looks at nothing", #looked == 0 and #revealed == 0)
+ask_for("tree", 4)
+go_on()
+asked[1].answer(true)
+check("tree: a yes after the window has gone on does nothing", #revealed == 0 and noted("nothing was done"))
+tree_there = false
+ask_for("tree", 4)
+check("tree: none there, so no question", #asked == 0 and closes == 0 and noted("No file tree") and #looked == 0)
+
 print(("\n%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

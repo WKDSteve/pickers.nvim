@@ -38,15 +38,6 @@ local function selected_entry(prompt_bufnr)
 end
 
 ---@internal
----Open the keymap cheatsheet. Unlike create_file/open_background, this does
----NOT close the picker -- telescope's floating window and the cheatsheet's
----are both plain Neovim floats, so the panel simply opens on top and hands
----focus back on close.
-local function do_cheatsheet()
-  require("pickers.cheatsheet").show()
-end
-
----@internal
 ---The row under the cursor of a list of places, and the window behind the list.
 ---@param prompt_bufnr integer
 ---@return integer|nil row
@@ -54,6 +45,15 @@ end
 local function current_row(prompt_bufnr)
   local picker = require("telescope.actions.state").get_current_picker(prompt_bufnr)
   return (selected_entry(prompt_bufnr) or {}).index, picker and picker.original_win_id
+end
+
+---@internal
+---Open the keymap cheatsheet. Unlike create_file/open_background, this does
+---NOT close the picker -- telescope's floating window and the cheatsheet's
+---are both plain Neovim floats, so the panel simply opens on top and hands
+---focus back on close.
+local function do_cheatsheet()
+  require("pickers.cheatsheet").show()
 end
 
 ---@internal
@@ -177,6 +177,8 @@ end
 ---action can run: a refusal (no tree, no path) leaves it open.
 ---@param prompt_bufnr integer
 local function do_tree_reveal(prompt_bufnr)
+  local ctx = entry_place.get(prompt_bufnr)
+  if ctx then return entry_place.tree(ctx, current_row(prompt_bufnr)) end
   local abs = tree_reveal.target(extract(selected_entry(prompt_bufnr)))
   if not abs then return end
   require("telescope.actions").close(prompt_bufnr)

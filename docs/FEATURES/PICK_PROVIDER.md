@@ -41,8 +41,10 @@ The entry actions that copy a path (`keys.copy_*`, `keys.markdown_link`), show t
 leave the list open. fzf-lua has them only in a list with places, on the keys of its `actions.files`. The name of a
 file on another computer is copied without a look at it; the project it is in is not looked for. To reveal or to open
 such a file the user is asked, and the list is closed for the question, as if it had been dismissed. In a list without
-places these keys say that the row has no file; only the native list still takes the `file` of an item there. The other entry actions (insert a link, reveal in the tree, OCR)
-do not know places.
+places these keys say that the row has no file; only the native list still takes the `file` of an item there. The other entry actions (insert a link, OCR) do not know places.
+
+Reveal in the file tree (`keys.reveal_in_tree`) shows the file of the row and closes the list. For one on another
+computer the user is asked first.
 
 Create a file or folder (`keys.create_file`) asks for a name in the folder of the row's file, or in the folder the row
 is; nothing that is there is overwritten, and no missing folder is made. The new file opens in the window behind the

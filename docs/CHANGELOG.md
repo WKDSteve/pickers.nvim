@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Reveal in the file tree takes the place of the row in a `lib.nvim.pick` list.** snacks used the text of the row, the native list the item's `file`. A row without a place says so; another computer is asked about first, and after a yes nothing happens when the window behind the list is no longer as it was.
+
 [x] **Create a file from a `lib.nvim.pick` list takes the folder of the row's file.** snacks used the text of the row (mostly the working directory), the native list the item's `file`. A row without a place says so; nothing that exists is overwritten, no missing folder is made, another computer is asked about first, and the new file opens only in the window that was behind the list, while it shows what it did.
 
 [x] **Open with the default program takes the place of the row in a `lib.nvim.pick` list.** snacks took the text of the row for a path, the native list the item's `file`. A program is started only after a yes; on another computer the computer is asked about first, then, for a program, the program. fzf-lua has the key there now, too. `TESTS/entry_places_spec.lua`.
