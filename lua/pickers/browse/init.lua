@@ -295,8 +295,31 @@ local function run_action(entry, opts)
     end)
   elseif entry.action == "delete" then
     pick_entry(dir, "Delete which?", opts.engine_mod, function(e)
+      -- What the question is about: a checkout or a sync can put something else there while it is open, and the
+      -- delete goes by name (a folder with all that is in it).
+      local trash, reason = require("pickers.needs_lib").load("lib.nvim.fs.trash")
+      if not (trash and trash.identity) then
+        notify.error(
+          "delete: not deleted: "
+            .. (reason or "needs a newer lib.nvim (lib.nvim.fs.trash.identity)")
+        )
+        reopen()
+        return
+      end
+      local seen = trash.identity(e.path)
+      if not seen then
+        notify.error("delete: it is not there any more: " .. e.path)
+        reopen()
+        return
+      end
       local function answered(accepted)
-        if accepted then
+        if accepted and not trash.is_same(e.path, seen) then
+          notify.error(
+            "delete: not deleted: "
+              .. e.path
+              .. " is not what the question was about any more (replaced, written to or gone)"
+          )
+        elseif accepted then
           local ok, err = M.delete(e.path)
           if not ok then notify.error("delete: " .. tostring(err)) end
         end
