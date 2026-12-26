@@ -58,6 +58,8 @@ end
 ---@param picker any
 ---@param item any
 local function do_create_file(picker, item)
+  local ctx = entry_place.get(picker)
+  if ctx then return entry_place.create(ctx, item and item.idx, origin_win(picker)) end
   local path = extract(item)
   if not path then
     notify.warn("No valid path found")

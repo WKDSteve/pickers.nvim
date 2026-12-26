@@ -74,7 +74,7 @@ end
 ---@return Pickers.EntryPlaces|nil
 local function places_of(ctx)
   local places = ctx.view.places
-  return places and { places = places, close = ctx.view.close } or nil
+  return places and { places = places, close = ctx.view.close, before = ctx.view.before } or nil
 end
 
 ---@param fmt string
@@ -168,6 +168,10 @@ local function build()
   add("vsplit", open_with("vsplit"))
   add("tab", open_with("tabedit"))
   add("create_file", function(ctx)
+    local places = places_of(ctx)
+    if places then
+      return require("pickers.entry_actions.place").create(places, ctx.item, ctx.origin)
+    end
     local path = need_path(ctx)
     if not path then return end
     ctx.close()

@@ -363,6 +363,7 @@ function M.list(opts)
 
   if places then
     view.places = places
+    view.before = require("pickers.entry_actions.place").seen()
     view.open_place = function(cmd)
       places.open(view.current(), cmd, function(how, run)
         if ended then return false end

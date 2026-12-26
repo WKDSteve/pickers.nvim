@@ -17,6 +17,38 @@ local M = {}
 ---@class Pickers.EntryPlaces
 ---@field places Lib.Pick.Places
 ---@field close fun()  Close the list as the user would.
+---@field before? table<integer, integer>  The buffer of each window behind the list when it came up (`M.seen`).
+
+---What the windows behind a list show: asked when it comes up, for an action that writes into one of them later.
+---@return table<integer, integer> buffers  by window; no floating window is in it
+function M.seen()
+  local out = {}
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_get_config(win).relative == "" then
+      out[win] = vim.api.nvim_win_get_buf(win)
+    end
+  end
+  return out
+end
+
+---The window behind the list with what it showed then, nil when that was never known.
+---@param ctx Pickers.EntryPlaces
+---@param win integer|nil
+---@return { win: integer, buf: integer }|nil
+local function behind(ctx, win)
+  local buf = win and ctx.before and ctx.before[win]
+  return buf and { win = win, buf = buf } or nil
+end
+
+---@param target { win: integer, buf: integer }|nil
+---@return boolean  the window is there and shows what it did
+local function unchanged(target)
+  return target ~= nil
+    and vim.api.nvim_win_is_valid(target.win)
+    and vim.api.nvim_win_get_buf(target.win) == target.buf
+end
+
+local GONE = "the window behind the list is gone or shows another file"
 
 ---@type table<integer, Pickers.EntryPlaces>
 local by_prompt = {}
@@ -28,6 +60,7 @@ local FIELD = "pickers_entry_places"
 ---@param picker integer|table  what the engine hands its actions: the prompt buffer (telescope), the list (snacks)
 ---@param ctx Pickers.EntryPlaces
 function M.set(picker, ctx)
+  ctx.before = ctx.before or M.seen()
   if type(picker) == "table" then
     picker[FIELD] = ctx
     return
@@ -125,6 +158,58 @@ function M.launch(ctx, row)
     return after_close(ctx, ask_then_open)
   end
   open()
+end
+
+---Ask for a name and create it beside the file of `row` (in it, when that is a folder). Nothing that is there is
+---overwritten. The list closes. A new file is opened in the window behind it, while that still shows what it did.
+---@param ctx Pickers.EntryPlaces
+---@param row integer|nil
+---@param win integer|nil  the window behind the list
+function M.create(ctx, row, win)
+  local loc = ctx.places.at(row)
+  if not loc then return nowhere() end
+  local target = behind(ctx, win)
+
+  ---@param file string
+  ---@return boolean  its folder is there; no folder is made for a place
+  local function has_folder(file)
+    if vim.fn.isdirectory(file) == 1 or vim.fn.isdirectory(vim.fn.fnamemodify(file, ":h")) == 1 then
+      return true
+    end
+    notify.warn("the folder of this file is not there, nothing was created: " .. vim.fn.strtrans(file))
+    return false
+  end
+
+  local function prompt()
+    require("pickers.entry_actions.create_file").run(loc.file, {
+      open = function(path)
+        if not unchanged(target) then
+          notify.warn(GONE .. ", created and not opened: " .. vim.fn.strtrans(path))
+          return
+        end
+        ---@cast target -nil
+        vim.api.nvim_set_current_win(target.win)
+        require("pickers.engines.literal").edit(path)
+      end,
+    })
+  end
+
+  if not loc.host then
+    if has_folder(loc.file) then after_close(ctx, prompt) end
+    return
+  end
+  -- the answer comes later, and the new file goes into that window: no question without one
+  if not unchanged(target) then
+    notify.warn(GONE .. ": nothing was done")
+    return
+  end
+  reach(ctx, row, function()
+    if not unchanged(target) then
+      notify.warn(GONE .. ": nothing was done")
+      return
+    end
+    if has_folder(loc.file) then prompt() end
+  end)
 end
 
 ---Show the file of `row` in the file manager.
