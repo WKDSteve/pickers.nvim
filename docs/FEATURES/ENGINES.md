@@ -236,8 +236,16 @@ does not force any engine to load just to configure it.
   `Snacks.config.picker`). Each contribution folds the host's own values in, so
   the host's key or action still wins over ours. A contribution that throws is
   reported and skipped; the others still land.
+- **On fzf-lua only our part is added.** `engines/fzf_setup.lua` keeps fzf-lua
+  from loading its `default` profile with that call, which would rank above your
+  settings: your border, titles, `<M-Esc>`, your own profile and settings given
+  as functions stay. Where pickers.nvim has to set something inside a function
+  of yours (`winopts`, `fzf_opts`), yours still runs and ours lies on top.
+  Without a `fzf-lua.setup()` of your own, fzf-lua looks and behaves as it does
+  without one.
 
 - **Modules:** [`engines/patcher.lua`](../../lua/pickers/engines/patcher.lua),
+  [`engines/fzf_setup.lua`](../../lua/pickers/engines/fzf_setup.lua),
   [`engines/when_loaded.lua`](../../lua/pickers/engines/when_loaded.lua)
 
 ## External tool dependencies, declared
