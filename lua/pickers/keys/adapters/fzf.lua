@@ -217,7 +217,12 @@ end
 ---@return table<string, string[]>  fzf action -> keys
 local function scrolling_keys(setup_opts)
   local user = setup_opts.keymap
-  if type(user) == "function" then user = user() end
+  if type(user) == "function" then
+    -- only the rows of the cheatsheet are read from it: with no options of a picker at hand, and one that cannot do
+    -- without them leaves fzf-lua's own keys standing
+    local ok, value = pcall(user, {})
+    user = ok and value or nil
+  end
   local mine = type(user) == "table" and type(user.builtin) == "table" and user.builtin or nil
 
   local ok, defaults = pcall(require, "fzf-lua.defaults")

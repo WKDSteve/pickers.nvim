@@ -218,6 +218,17 @@ check(
 )
 package.loaded["fzf-lua.config"] = nil
 check("without fzf-lua the rows are left alone", next(adapter.cheatsheet_keys({})) == nil)
+-- a `keymap` function of the user's may read the options fzf-lua calls it with
+package.loaded["fzf-lua.config"] = {
+  setup_opts = {
+    keymap = function(o)
+      return { builtin = { true, ["<c-d>"] = o.scroll or DOWN } }
+    end,
+  },
+}
+local ok_fn, rows = pcall(adapter.cheatsheet_keys, keys.resolve())
+check("a keymap function that reads its options does not raise", ok_fn, tostring(rows))
+package.loaded["fzf-lua.config"] = nil
 package.loaded["fzf-lua.defaults"] = nil
 config.reset()
 
