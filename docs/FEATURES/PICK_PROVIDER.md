@@ -41,8 +41,12 @@ The entry actions that copy a path (`keys.copy_*`, `keys.markdown_link`), show t
 leave the list open. fzf-lua has them only in a list with places, on the keys of its `actions.files`. The name of a
 file on another computer is copied without a look at it; the project it is in is not looked for. To reveal or to open
 such a file the user is asked, and the list is closed for the question, as if it had been dismissed. In a list without
-places these keys say that the row has no file; only the native list still takes the `file` of an item there. The other entry actions (create, insert a link, open with the default
-program, reveal in the tree, OCR) do not know places.
+places these keys say that the row has no file; only the native list still takes the `file` of an item there. The other entry actions (create, insert a link, reveal in the tree, OCR)
+do not know places.
+
+Open with the default program (`keys.open_system`) takes the place as well. A file that the system would run is started
+only after a yes (`lib.nvim.fs.open.ask_program`), and the list closes for that question. A file on another computer is
+asked about first; a program there is asked about twice, once for the computer and then for the program.
 
 `:PickersResume`, and the engine's own `:Telescope resume`, `Snacks.picker.resume()` and `:FzfLua resume`, bring such a
 list back to take the next hit from it. Every showing has one end. It stays over when the plugin has closed it, when

@@ -121,6 +121,10 @@ marked rows of a real fzf-lua cannot be driven headless (its list stays empty
 without a UI), so in this spec that path is pinned on the stand-in; the test
 sheet `pickers.items-fzf-lua` drives the real one with a UI attached.
 
+`entry_places_spec.lua` covers the entry actions for a file on the rows of a
+`lib.nvim.pick` list with `location`: what each looks at, asks and does; n/a with
+a lib.nvim without `places.reach`.
+
 `link_named_rename_spec.lua` covers a rename in the browser while the file is open
 under the name of a link to its folder, as Windows leaves it: unsaved changes, two
 buffers of one file, a rename that fails.

@@ -131,13 +131,16 @@ end
 
 ---@internal
 ---System entry action (see pickers.entry_actions.system) on the CURRENT entry
----only; the picker stays open.
+---only; the picker stays open (in a list of places it closes for a question).
 ---@param action "open"|"reveal"
 ---@return fun(prompt_bufnr: integer)
 local function do_system(action)
   return function(prompt_bufnr)
-    local ctx = action == "reveal" and entry_place.get(prompt_bufnr)
-    if ctx then return entry_place.reveal(ctx, (selected_entry(prompt_bufnr) or {}).index) end
+    local ctx = entry_place.get(prompt_bufnr)
+    if ctx then
+      local run = action == "reveal" and entry_place.reveal or entry_place.launch
+      return run(ctx, (selected_entry(prompt_bufnr) or {}).index)
+    end
     system.run(action, extract(selected_entry(prompt_bufnr)))
   end
 end
