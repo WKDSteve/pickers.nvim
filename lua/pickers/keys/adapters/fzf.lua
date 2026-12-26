@@ -183,9 +183,9 @@ local function fill(keymap, resolved, setup_opts)
   end
 
   if changed then
-    -- A table of the user's without `true` replaces fzf-lua's defaults. The `setup()` call of the patch loads the
-    -- default profile, which would add the `true`.
-    if given and builtin[1] == nil then builtin[1] = false end
+    -- A table of ours alone would replace fzf-lua's defaults. One of the user's stays as they wrote it: with
+    -- `true` it inherits them, without it replaces them.
+    if not given then builtin[1] = true end
     keymap.builtin = builtin
   end
   return changed
@@ -315,21 +315,17 @@ function M.contribute(resolved)
   end
 end
 
---- Install the builtin keys globally via `fzf-lua.setup(..., true)` on their
---- own (the patcher installs every feature together in one call instead). The
---- second arg keeps fzf-lua's existing defaults (it otherwise resets from
---- scratch). No-op when fzf-lua is not installed.
+--- Install the builtin keys globally on their own (the patcher installs every
+--- feature together in one call instead), with `pickers.engines.fzf_setup`, which
+--- keeps what fzf-lua already holds. No-op when fzf-lua is not installed.
 ---@param resolved table<string, { lhs: string[], modes: string[], explicit: boolean|nil }>
 function M.patch(resolved)
-  local ok, fzf = pcall(require, "fzf-lua")
-  if not ok then return end
+  if not pcall(require, "fzf-lua") then return end
   local ok_config, config = pcall(require, "fzf-lua.config")
 
   local part = M.contribute(resolved)({ setup_opts = ok_config and config.setup_opts or {} })
   if not part then return end
-  pcall(function()
-    fzf.setup(part, true)
-  end)
+  pcall(require("pickers.engines.fzf_setup").apply, part)
 end
 
 return M

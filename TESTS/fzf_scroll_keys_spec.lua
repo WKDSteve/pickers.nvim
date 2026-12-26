@@ -64,8 +64,8 @@ check("default: fzf-lua's inheritance stays", b[1] == true and b["<M-Esc>"] == "
 
 out = install({})
 check(
-  "no setup() at all: the keys, and no word about fzf-lua's defaults",
-  out.keymap.builtin["<PageDown>"] == DOWN and out.keymap.builtin[1] == nil,
+  "no setup() at all: the keys, and fzf-lua's defaults with them",
+  out.keymap.builtin["<PageDown>"] == DOWN and out.keymap.builtin[1] == true,
   out.keymap.builtin
 )
 
@@ -121,7 +121,7 @@ check("`false` in pickers.nvim writes nothing", out.keymap.builtin["<PageDown>"]
 out = install(with({ ["<F2>"] = "toggle-fullscreen" }))
 check(
   "it stays a replacement",
-  out.keymap.builtin[1] == false and out.keymap.builtin["<F2>"] == "toggle-fullscreen",
+  out.keymap.builtin[1] == nil and out.keymap.builtin["<F2>"] == "toggle-fullscreen",
   out.keymap.builtin
 )
 
