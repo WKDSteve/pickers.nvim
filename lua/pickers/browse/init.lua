@@ -252,6 +252,21 @@ local function pick_entry(dir, prompt, engine_mod, cb)
 end
 
 ---@internal
+---Whether the folder `path` holds what it held when `seen` was taken, as far as its modification time tells: an entry
+---that is added, removed or renamed directly in it changes it (not one deeper down, nor a file written in place).
+---`lib.nvim.fs.trash.is_same` takes a folder with the same file number for the same, whatever came into it since.
+---A time that cannot be read, or none, says nothing: then it is not the same.
+---@param trash table  # lib.nvim.fs.trash
+---@param path string
+---@param seen table   # its identity from before
+---@return boolean
+local function untouched(trash, path, seen)
+  local now = trash.identity(path)
+  local was, is = seen.mtime, now and now.mtime
+  return was ~= nil and is ~= nil and was.sec ~= 0 and was.sec == is.sec and was.nsec == is.nsec
+end
+
+---@internal
 ---@param entry Pickers.BrowseEntry
 ---@param opts Pickers.BrowseOpts
 local function run_action(entry, opts)
@@ -318,6 +333,12 @@ local function run_action(entry, opts)
             "delete: not deleted: "
               .. e.path
               .. " is not what the question was about any more (replaced, written to or gone)"
+          )
+        elseif accepted and seen.type == "directory" and not untouched(trash, e.path, seen) then
+          notify.error(
+            "delete: not deleted: what is in "
+              .. e.path
+              .. " changed since the question (or its modification time cannot be read)"
           )
         elseif accepted then
           local ok, err = M.delete(e.path)
