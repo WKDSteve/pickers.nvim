@@ -162,6 +162,8 @@ end
 ---@param picker any
 ---@param item any
 local function do_ocr_image(picker, item)
+  local ctx = entry_place.get(picker)
+  if ctx then return entry_place.ocr(ctx, item and item.idx, origin_win(picker)) end
   local abs = ocr_image.target(extract(item))
   if not abs then return end
   if picker then

@@ -39,6 +39,22 @@ function M.available()
   return ok and found == true
 end
 
+local NO_OCR = "OCR needs images.nvim and tesseract (see :checkhealth images)"
+
+---@param path string
+---@return string
+local function not_an_image(path)
+  return "Not an image: " .. vim.fn.fnamemodify(path, ":t")
+end
+
+---Why `path` cannot be read, asked without a look at it (a file on another computer).
+---@param path string
+---@return string|nil
+function M.refusal(path)
+  if not M.available() then return NO_OCR end
+  if not require("pickers.integrations.images").is_image(path) then return not_an_image(path) end
+end
+
 ---The absolute path `run` would read, or nil (with one line saying why): no
 ---OCR, no path, a path that is not on disk, or one that is not an image by
 ---images.nvim's own extension list.
@@ -50,7 +66,7 @@ function M.target(path)
     return nil
   end
   if not M.available() then
-    notify.warn("OCR needs images.nvim and tesseract (see :checkhealth images)")
+    notify.warn(NO_OCR)
     return nil
   end
   local abs = vim.fn.fnamemodify(path, ":p")
@@ -59,7 +75,7 @@ function M.target(path)
     return nil
   end
   if not require("pickers.integrations.images").is_image(abs) then
-    notify.warn("Not an image: " .. vim.fn.fnamemodify(abs, ":t"))
+    notify.warn(not_an_image(abs))
     return nil
   end
   return abs

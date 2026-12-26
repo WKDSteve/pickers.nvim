@@ -420,7 +420,50 @@ local function run(name, part)
     shown = {}
     asks("<M-s>")
     _G.eq(shown, {})
-    if engine.none then without_places({ "<M-o>", "<C-a>", "<M-s>" }) end
+    -- OCR: stand-ins for images.nvim; a text file is refused by its name and the list stays
+    local read = {}
+    package.loaded["images.ocr"] = {
+      available = function()
+        return true
+      end,
+    }
+    package.loaded["images"] = {
+      ocr = function(path)
+        read[#read + 1] = vim.fs.normalize(path)
+        return true
+      end,
+    }
+    package.loaded["pickers.integrations.images"] = vim.tbl_extend(
+      "force",
+      require("pickers.integrations.images"),
+      {
+        is_image = function(path)
+          return path:match("%.png$") ~= nil
+        end,
+      }
+    )
+    vim.fn.writefile({ "png" }, dir .. "/pic.png")
+    ROWS[#ROWS + 1] = { name = "picture row", place = { file = "pic.png" } }
+    open(#ROWS)
+    vim.api.nvim_input("<M-u>")
+    over("<M-u>", { "cancel nil", 1 })
+    wait("<M-u>: read", function()
+      return #read == 1
+    end)
+    _G.eq(read, { dir .. "/pic.png" })
+    read = {}
+    open(1)
+    _G.notes = {}
+    vim.api.nvim_input("<M-u>")
+    wait("<M-u>: no image", function()
+      return _G.note_with("Not an image")
+    end)
+    settled("<M-u>: the list stays", engine.open)
+    vim.api.nvim_input("<Esc><Esc>")
+    over("dismissed", { "cancel nil", 1 })
+    table.remove(ROWS)
+    _G.eq(read, {})
+    if engine.none then without_places({ "<M-o>", "<C-a>", "<M-s>", "<M-u>" }) end
   end
 
   ---The engine brings a list back that is over.

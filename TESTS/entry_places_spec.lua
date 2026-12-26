@@ -307,5 +307,49 @@ tree_there = false
 ask_for("tree", 4)
 check("tree: none there, so no question", #asked == 0 and closes == 0 and noted("No file tree") and #looked == 0)
 
+-- ── OCR ──────────────────────────────────────────────────────────────────────
+local read, ocr_there = {}, true
+package.loaded["images.ocr"] = {
+  available = function()
+    return ocr_there
+  end,
+}
+package.loaded["images"] = {
+  ocr = function(path)
+    read[#read + 1] = vim.fs.normalize(path)
+    return true
+  end,
+}
+package.loaded["pickers.integrations.images"] = {
+  is_image = function(path)
+    return path:match("%.png$") ~= nil
+  end,
+}
+vim.fn.writefile({ "png" }, dir .. "/pic.png")
+ROWS[8] = { file = "pic.png" }
+ROWS[9] = { file = far .. "pic.png" }
+
+read = {}
+ask_for("ocr", 8)
+check("ocr: the picture of the row", vim.deep_equal(read, { dir .. "/pic.png" }) and closes == 1, vim.inspect(read))
+read = {}
+ask_for("ocr", 1)
+check("ocr: not an image, the list stays", noted("Not an image") and #read == 0 and closes == 0)
+ask_for("ocr", 2)
+check("ocr: a row without a place", noted("no file") and #read == 0 and closes == 0)
+ask_for("ocr", 4)
+check("ocr: another computer, no image: no question", #asked == 0 and #looked == 0 and noted("Not an image"))
+ask_for("ocr", 9)
+check("ocr: a picture there is asked about first", #asked == 1 and #read == 0 and #looked == 0)
+asked[1].answer(false)
+check("ocr: a no looks at nothing", #looked == 0 and #read == 0)
+ask_for("ocr", 9)
+go_on()
+asked[1].answer(true)
+check("ocr: a yes after the window has gone on reads nothing", #read == 0 and noted("nothing was done"))
+ocr_there = false
+ask_for("ocr", 9)
+check("ocr: none there, so no question", #asked == 0 and closes == 0 and noted("OCR needs") and #looked == 0)
+
 print(("\n%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

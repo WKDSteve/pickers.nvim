@@ -163,6 +163,8 @@ end
 ---can run: a refusal (no OCR, not an image) leaves it open.
 ---@param prompt_bufnr integer
 local function do_ocr_image(prompt_bufnr)
+  local ctx = entry_place.get(prompt_bufnr)
+  if ctx then return entry_place.ocr(ctx, current_row(prompt_bufnr)) end
   local abs = ocr_image.target(extract(selected_entry(prompt_bufnr)))
   if not abs then return end
   require("telescope.actions").close(prompt_bufnr)
