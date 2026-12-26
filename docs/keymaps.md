@@ -348,6 +348,10 @@ pickers.nvim as well, see below). pickers.nvim does not own `Snacks.setup()`, bu
 `Snacks.config.picker` each time a picker opens, so patching it works before or
 after your own setup.
 
+On fzf-lua that patch adds only what pickers.nvim contributes: your other settings stay, and no profile of
+fzf-lua is loaded for you. A later `fzf-lua.setup()` of your own without `true` as second argument starts from
+scratch, pickers.nvim's part included.
+
 **Preview scroll keys on fzf-lua.** fzf-lua has these keys itself
 (`keymap.builtin`), so per key:
 

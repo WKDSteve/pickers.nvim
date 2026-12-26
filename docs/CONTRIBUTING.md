@@ -63,7 +63,7 @@ means.
 | `lua/pickers/sources/` | One file per scope: cwd, config, folder, repos, system, drives, collection |
 | `lua/pickers/actions/` | `files`, `grep`, `smart`, and `dir` navigation |
 | `lua/pickers/builtins/` | The `:Pickers builtin <name>` registry over the engines' own pickers |
-| `lua/pickers/engines/` | `telescope.lua`, `fzf.lua`, `snacks.lua`, `when_loaded.lua` — the lazy resolution — and `patcher.lua`, the one-call-per-engine global patch |
+| `lua/pickers/engines/` | `telescope.lua`, `fzf.lua`, `snacks.lua`, `when_loaded.lua` — the lazy resolution — `patcher.lua`, the one-call-per-engine global patch, and `fzf_setup.lua`, its call into fzf-lua |
 | `lua/pickers/entry_actions/`, `mappings/`, `keys/` | What a key does to an entry, and where the keys are registered |
 | `lua/pickers/refine/`, `smart/`, `result_count/` | Narrowing a result set, the ranked merge, and the count in the prompt |
 | `lua/pickers/history/` | Persistence across sessions |
