@@ -60,6 +60,7 @@
 ---@field is_closed fun(): boolean
 ---@field close fun()
 ---@field places? Lib.Pick.Places  Where the rows are, asked by the row itself (such a list).
+---@field before? table<integer, integer>  With `places`: what the windows behind showed when the list came up.
 ---@field open_place? fun(cmd: string)  Leave the list and open the place of the row under the cursor (a `lib.nvim.pick` list with `location`).
 ---@field windows fun(): { prompt: integer, list: integer, preview: integer|nil }
 ---@field focus fun(): boolean  Put the cursor back into the prompt.

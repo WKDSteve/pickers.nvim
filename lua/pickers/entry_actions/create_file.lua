@@ -19,7 +19,8 @@ local M = {}
 ---@internal
 ---@param parent_dir string Parent directory path
 ---@param name string Name of file/folder to create
-local function create_entry(parent_dir, name)
+---@param open? fun(path: string)
+local function create_entry(parent_dir, name, open)
   local ok, kind, path_or_err = create_entry_core(parent_dir, name)
   -- The path and the error share one slot, so the guard has to cover both: a
   -- failure that comes back without a message would otherwise hand `nil` to
@@ -34,7 +35,7 @@ local function create_entry(parent_dir, name)
   else
     notify.info(("File created: %s"):format(fn.fnamemodify(path_or_err, ":t")))
     vim.schedule(function()
-      require("pickers.engines.literal").edit(path_or_err)
+      (open or require("pickers.engines.literal").edit)(path_or_err)
     end)
   end
 end
@@ -55,7 +56,8 @@ end
 ---closing; callers that need a longer delay (e.g. fzf-lua's terminal-buffer
 ---picker) should defer their own call to `M.run` on top of this.
 ---@param path string Selected entry's path (file or directory)
-function M.run(path)
+---@param opts? { open?: fun(path: string) }  What opens a new file; default: `:edit` in the current window.
+function M.run(path, opts)
   if not path or path == "" then
     notify.warn("No valid path found")
     return
@@ -75,7 +77,7 @@ function M.run(path)
       default = "",
       on_submit = function(input)
         if not input or input == "" then return end
-        create_entry(parent_dir, input)
+        create_entry(parent_dir, input, opts and opts.open)
       end,
     })
   end)

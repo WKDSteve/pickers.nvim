@@ -698,12 +698,20 @@ local function with_extras(opts, lines, exec_opts)
       if on_create then return on_create(...) end
     end
     exec_opts.winopts = winopts
-    local entry_actions = require("pickers.entry_actions.adapters.fzf").place_actions({
+    local entry_ctx = {
       places = places.places,
       close = function()
         close()
       end,
-    }, rows_of)
+    }
+    local created = winopts.on_create
+    winopts.on_create = function(...)
+      -- again with every `:FzfLua resume`: what an action writes into is what is behind the list now
+      entry_ctx.before = require("pickers.entry_actions.place").seen()
+      if created then return created(...) end
+    end
+    local entry_actions =
+      require("pickers.entry_actions.adapters.fzf").place_actions(entry_ctx, rows_of)
     for key, action in pairs(entry_actions) do
       if exec_opts.actions[key] == nil then exec_opts.actions[key] = action end
     end

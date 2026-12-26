@@ -366,7 +366,40 @@ local function run(name, part)
     launched = {}
     asks("<M-o>")
     _G.eq(launched, {})
-    if engine.none then without_places({ "<M-o>" }) end
+    -- create: the name prompt is a stand-in; beside the file of the row, never over one
+    local typed = {}
+    package.loaded["ui.kit"] = {
+      input = function(o)
+        typed[#typed + 1] = o.on_submit
+      end,
+    }
+    ---@param entry string
+    local function create(entry)
+      open(1)
+      typed = {}
+      _G.notes = {}
+      vim.api.nvim_input("<C-a>")
+      over("<C-a>", { "cancel nil", 1 })
+      wait("<C-a>: the name", function()
+        return #typed == 1
+      end)
+      typed[1](entry)
+    end
+    create("made.lua")
+    wait("the new file", function()
+      return vim.fs.basename(vim.api.nvim_buf_get_name(0)) == "made.lua"
+    end)
+    _G.eq(vim.fn.filereadable(dir .. "/made.lua"), 1)
+    create("$HOME.lua")
+    wait("a file that is there", function()
+      return _G.note_with("already exists")
+    end)
+    _G.eq(vim.fn.readfile(dir .. "/$HOME.lua", "", 1), { "local v1 = 1 -- in $HOME.lua" })
+    vim.fn.delete(dir .. "/made.lua")
+    typed = {}
+    asks("<C-a>")
+    _G.eq(typed, {})
+    if engine.none then without_places({ "<M-o>", "<C-a>" }) end
   end
 
   ---The engine brings a list back that is over.

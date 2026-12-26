@@ -1,4 +1,5 @@
 ---@diagnostic disable: need-check-nil, duplicate-set-field
+-- luacheck: globals vim
 -- pickers.nvim -- the entry actions for a file on the rows of a `lib.nvim.pick` list
 -- (pickers.entry_actions.place): what they look at, what they ask and what they do. The
 -- places are lib.nvim's own; the question, the system's handler and the list are
@@ -181,6 +182,91 @@ check("and nothing has started", #opened == 0)
 asked[2].answer(true)
 check("a second yes starts it", #opened == 1 and #asked == 2)
 vim.uv.fs_stat = real_stat
+
+-- ── create a file or folder ──────────────────────────────────────────────────
+local typed = {} ---@type fun(name: string)[]
+package.loaded["ui.kit"] = {
+  input = function(o)
+    typed[#typed + 1] = o.on_submit
+  end,
+}
+local main = vim.api.nvim_get_current_win()
+---Put another buffer in the current window (`:enew` keeps an empty one).
+local function go_on()
+  vim.api.nvim_win_set_buf(0, vim.api.nvim_create_buf(true, false))
+end
+local function behind_list()
+  local ctx = context()
+  ctx.before = place.seen()
+  return ctx
+end
+local function start(row, win)
+  reset()
+  typed = {}
+  vim.api.nvim_set_current_win(main)
+  vim.cmd("enew!")
+  place.create(behind_list(), row, win or main)
+  pump()
+end
+
+start(6)
+check("asked for a name, the list is closed", #typed == 1 and closes == 1)
+typed[1]("new.lua")
+pump()
+check(
+  "created beside the file of the row, and opened",
+  vim.fn.filereadable(dir .. "/sub/new.lua") == 1
+    and vim.fs.basename(vim.api.nvim_buf_get_name(0)) == "new.lua"
+)
+
+start(1)
+typed[1]("tool.jar")
+pump()
+check(
+  "a file that is there is left as it is",
+  noted("already exists") and vim.fn.readfile(dir .. "/tool.jar")[1] == "-- tool.jar"
+)
+
+start(2)
+check("a row without a place: nothing is asked or made", noted("no file") and #typed == 0 and closes == 0)
+
+ROWS[7] = { file = "gone/x.lua" }
+start(7)
+check(
+  "no folder is made for a place that is not there",
+  noted("folder of this file is not there") and #typed == 0 and vim.fn.isdirectory(dir .. "/gone") == 0
+)
+
+start(1)
+go_on()
+local now = vim.api.nvim_get_current_buf()
+typed[1]("late.lua")
+pump()
+check(
+  "the window shows something else: created, not opened",
+  vim.fn.filereadable(dir .. "/late.lua") == 1
+    and vim.api.nvim_get_current_buf() == now
+    and noted("not opened")
+)
+
+start(4)
+check("another computer: asked first, nothing looked at", #asked == 1 and #typed == 0 and #looked == 0)
+asked[1].answer(false)
+check("a no asks for no name", #typed == 0 and #looked == 0)
+
+start(4)
+go_on()
+asked[1].answer(true)
+pump()
+check(
+  "a yes after the window has gone on: nothing is done",
+  #typed == 0 and noted("nothing was done")
+)
+
+reset()
+place.create(behind_list(), 4, nil)
+pump()
+check("no window behind the list: no question", #asked == 0 and closes == 0 and #looked == 0)
 
 print(("\n%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

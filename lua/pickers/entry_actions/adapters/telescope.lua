@@ -47,8 +47,20 @@ local function do_cheatsheet()
 end
 
 ---@internal
+---The row under the cursor of a list of places, and the window behind the list.
+---@param prompt_bufnr integer
+---@return integer|nil row
+---@return integer|nil win
+local function current_row(prompt_bufnr)
+  local picker = require("telescope.actions.state").get_current_picker(prompt_bufnr)
+  return (selected_entry(prompt_bufnr) or {}).index, picker and picker.original_win_id
+end
+
+---@internal
 ---@param prompt_bufnr integer
 local function do_create_file(prompt_bufnr)
+  local ctx = entry_place.get(prompt_bufnr)
+  if ctx then return entry_place.create(ctx, current_row(prompt_bufnr)) end
   local path = extract(selected_entry(prompt_bufnr))
   if not path then
     notify.warn("No valid path found")
