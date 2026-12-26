@@ -185,8 +185,8 @@ find.* defaults.  Works for every built-in scope and collection, not `dir`.
 No-op on grep/smart (silently ignored, live grep already searches
 --hidden --no-ignore-vcs unconditionally).
 
-When an argument is omitted an interactive picker (hover_select or
-vim.ui.select) prompts the user.
+When an argument is omitted an interactive picker (`ui.kit.select`, or
+`vim.ui.select` without ui.nvim) prompts the user.
 
 Examples: >
   :Pickers                    " scope picker → action picker
@@ -240,7 +240,7 @@ drives~
     • Windows: PowerShell Get-PSDrive (A-Z fallback)
     • WSL:     /mnt/* scan
     • POSIX:   `df -P --output=target`
-  Roots are session-cached after first discovery.
+  The list of roots is cached for 60 seconds.
 
 dir~
   Navigation argument forms:
@@ -307,9 +307,10 @@ Collection fields:
     Effective only when `prefix` is set (non-nil).
 
   find (Pickers.FindOpts|nil)~
-    Per-collection override for the `files` action, merged over the global
-    |pickers-config| `find` defaults (only the given fields change; grep is
-    unaffected — it doesn't use `find` flags).
+    Per-collection override for the `files` action (and the file half of
+    `smart` and `filegrep`), merged over the global |pickers-config| `find`
+    defaults (only the given fields change; grep is unaffected — it doesn't
+    use `find` flags).
 
 Auto-generated compat commands~
 
@@ -377,14 +378,15 @@ Declarative mappings (per-entry engine override)~
 <
   Name resolution:
     <builtin name>                              -> pickers.builtins.run(name)
-    <scope>_files | <scope>_grep | <scope>_smart -> :Pickers <scope> <action>
+    <scope>_files | <scope>_grep | <scope>_smart | <scope>_filegrep
+                                                -> :Pickers <scope> <action>
     <scope>_find_all                             -> :Pickers <scope> files all
 
   <scope> is any built-in scope or a collection name (the LAST
-  _files/_grep/_smart/_find_all suffix is stripped, so scope names may
-  contain underscores, e.g. notes_lua_grep -> collection "notes_lua",
-  action "grep").  `dir` is NOT supported (same limitation as the "find
-  all" escape hatch).
+  _files/_grep/_smart/_filegrep/_find_all suffix is stripped, so scope names
+  may contain underscores, e.g. notes_lua_grep -> collection "notes_lua",
+  action "grep"). `dir` is NOT supported (same limitation as the "find all"
+  escape hatch).
 
   The optional 2nd element pins that entry to a specific engine
   ("telescope"|"fzf"|"snacks") regardless of the configured default.  An
@@ -409,9 +411,11 @@ In-picker keys (preview scroll + history + entry actions)~
   builtins alike, inherits the keys.  snacks is patched too, via
   `Snacks.config.picker` (read live on every picker open).
   `create_file`/`open_background`/`cheatsheet`/the path-copy and system
-  actions (the in-picker entry actions) are installed the same way by pickers.entry_actions.patch; a key or
-  action you already bound always wins.  keys.snacks_win() and the adapters'
-  get_*() stay exported for merging by hand.
+  actions (the in-picker entry actions) are installed the same way by
+  pickers.entry_actions.patch; a key or action you already bound wins.  The
+  one exception is fzf-lua's `keymap.builtin` preview scroll, where the value
+  from `keys.preview_scroll_*` replaces your own.  keys.snacks_win() and the
+  adapters' get_*() stay exported for merging by hand.
 
   `preview_toggle` is opt-in (false/unbound by default) and telescope-only:
   fzf-lua already binds toggle-preview on <F4>, snacks on <A-p>, both
@@ -540,7 +544,8 @@ Every collection additionally gets :{PascalName}Files / Grep / Smart / FileGrep 
                                                                 *:PickersRepeat*
 :PickersRepeat~
   Reopens the most recently dispatched :Pickers action — same resolved
-  scope/root, same action (files/grep/smart) — without re-resolving through
+  scope/root, same action (files/grep/smart/filegrep) — without re-resolving
+  through
   any interactive sub-picker (folder/repo/collection subdir) in between.
   Covers every scope, including `dir`.  In-memory only, current session;
   warns if nothing has been dispatched yet.  See lua/pickers/last.lua.
@@ -711,7 +716,8 @@ All keys are optional.  Unset keys retain their default values.
     Unified in-picker keys: preview scroll + history navigation (patched
     globally into telescope/fzf-lua/snacks) plus the entry actions
     (create_file, open_background, cheatsheet, copies, …), patched in too;
-    your own bindings win. See |pickers-keymaps|.
+    your own bindings win (except fzf-lua's preview scroll). See
+    |pickers-keymaps|.
       enable               (bool, default true) — master switch
       preview_scroll_down  (string|string[]|false, default "<PageDown>")
       preview_scroll_up    (string|string[]|false, default "<PageUp>")
@@ -822,11 +828,12 @@ fzf_scope (fzf-lua only)~
     "plugin" (default) — separate history files per provider (files/grep/
               item), set only on pickers.nvim's own fzf-lua calls. Doesn't
               touch your own `fzf-lua.setup()`.
-    "global" — pickers.nvim doesn't set its own `fzf_opts`; use
-              `require("pickers.history").fzf_opts()` /
-              `.telescope_opts()` yourself in your own `fzf-lua.setup()` /
-              `telescope.setup({defaults={history=...}})` calls. One shared
-              history file, same as "patch".
+    "global" — pickers.nvim doesn't set fzf-lua's `fzf_opts`; in your own
+              `fzf-lua.setup()` pass `fzf_opts =
+              require("pickers.history").fzf_opts(
+              require("pickers.config").get())` (the telescope counterpart,
+              `.telescope_opts(cfg)`, is already applied by pickers.nvim).
+              One shared history file, same as "patch".
     "patch"  — pickers.nvim calls fzf-lua's `setup()` itself (deferred via
               `vim.schedule`, merged non-destructively) so your own direct
               `:FzfLua` usage also gets the shared history file — no config
@@ -853,10 +860,12 @@ TextChanged event to hang the update off of.
 ==============================================================================
 12. SMART ACTION                                                 *pickers-smart*
 
-The smart action runs rg (content) AND fd (filenames) for the same live query
-and merges both result sets into ONE list ranked by relevance — a filename hit
-and a content hit interleave by score instead of appearing as two separate
-blocks. A file matched by name that also contains matches floats to the top.
+The smart action matches the same live query against file contents (rg) AND
+filenames (fd; listed once when the picker opens, run again only for a query
+that needs a regex) and merges both result sets into ONE list ranked by
+relevance — a filename hit and a content hit interleave by score instead of
+appearing as two separate blocks. A file matched by name that also contains
+matches floats to the top.
 
 Open it like any other action, for every scope and collection: >
   :Pickers cwd smart
@@ -905,7 +914,7 @@ Tuning:
   • weights.both floats a name+content match above lone hits of either kind;
     set 0 to disable that boost.
   • limit caps the merged list after ranking (lower it on huge trees).
-  • timeout bounds each per-keystroke rg/fd call.
+  • timeout bounds each rg/fd call.
   • frecency.enabled boosts files you've opened before (BufReadPost-tracked,
     persisted as JSON under stdpath("data")/pickers.nvim/frecency.json by
     default) so a frequently/recently edited file outranks an equal-scoring
@@ -1000,8 +1009,9 @@ Run: >
 
 Checks: lib.nvim availability, telescope / fzf-lua / snacks.nvim presence
 and whether each is the guaranteed version (docs/FEATURES/ENGINES.md),
-rg / fd in PATH, repos_dir existence, registered aliases count, image
-previews (|pickers-images|), and each collection directory.
+whether pickers.nvim provides `lib.nvim.pick`, rg / fd in PATH, the merged
+configuration (repos_dir, aliases), image previews (|pickers-images|), each
+collection directory, and the optional soft dependencies.
 
 ==============================================================================
 
