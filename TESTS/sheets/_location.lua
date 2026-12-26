@@ -310,6 +310,65 @@ local function run(name, part)
     end
   end
 
+  ---The other entry actions for a file. Stand-ins only: nothing is started, no tree and no OCR of the machine.
+  local function other_actions()
+    local dialog_asks = function(_, _, cb)
+      asked, answer = asked + 1, cb
+    end
+    require("lib.nvim.ui.dialog").yesno = dialog_asks
+    local launched = {}
+    require("pickers.entry_actions.system").LAUNCHERS.open = function(path)
+      launched[#launched + 1] = vim.fs.normalize(path)
+      return true
+    end
+
+    ---The key asks about the other computer, the list is over, and nothing was looked at.
+    ---@param key string
+    local function asks(key)
+      open(3)
+      vim.api.nvim_input(key)
+      wait(key .. ": the question", function()
+        return asked == 1
+      end)
+      over(key .. " on another computer", { "cancel nil", 1 })
+      answer(false)
+      _G.eq({ key, asked, looked }, { key, 1, {} })
+    end
+
+    ---A list without places: the row has no file.
+    ---@param keys string[]
+    local function without_places(keys)
+      open(1, { location = false })
+      for _, key in ipairs(keys) do
+        _G.notes = {}
+        vim.api.nvim_input(key)
+        wait(key .. ": no file", function()
+          return _G.note_with("this row has no file")
+        end)
+        settled(key .. ": the list stays", engine.open)
+      end
+      vim.api.nvim_input("<Esc><Esc>")
+      settled("dismissed", function()
+        return no_picker() and #ends > 0
+      end)
+    end
+
+    -- the default program
+    open(1)
+    vim.api.nvim_input("<M-o>")
+    wait("<M-o>", function()
+      return #launched == 1
+    end)
+    settled("<M-o>: the list stays", engine.open)
+    _G.eq({ launched, ends }, { { dir .. "/a.lua" }, {} })
+    vim.api.nvim_input("<Esc><Esc>")
+    over("dismissed", { "cancel nil", 1 })
+    launched = {}
+    asks("<M-o>")
+    _G.eq(launched, {})
+    if engine.none then without_places({ "<M-o>" }) end
+  end
+
   ---The engine brings a list back that is over.
   local function brought_back()
     local handle
@@ -430,6 +489,7 @@ local function run(name, part)
   if part == "again" then
     require("pickers.entry_actions.patch").patch()
     entry_actions()
+    other_actions()
     if name ~= "native" then brought_back() end
     return
   end

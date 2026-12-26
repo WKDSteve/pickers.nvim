@@ -102,8 +102,12 @@ end
 ---@return fun(ctx: Pickers.Native.ActionCtx)
 local function system(action)
   return function(ctx)
-    local places = action == "reveal" and places_of(ctx)
-    if places then return require("pickers.entry_actions.place").reveal(places, ctx.item) end
+    local places = places_of(ctx)
+    if places then
+      local place = require("pickers.entry_actions.place")
+      local run = action == "reveal" and place.reveal or place.launch
+      return run(places, ctx.item)
+    end
     local path = need_path(ctx)
     if path then require("pickers.entry_actions.system").run(action, path) end
   end

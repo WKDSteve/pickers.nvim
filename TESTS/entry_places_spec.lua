@@ -1,0 +1,186 @@
+---@diagnostic disable: need-check-nil, duplicate-set-field
+-- pickers.nvim -- the entry actions for a file on the rows of a `lib.nvim.pick` list
+-- (pickers.entry_actions.place): what they look at, what they ask and what they do. The
+-- places are lib.nvim's own; the question, the system's handler and the list are
+-- stand-ins. No program, no other computer (TESTS/sheets/pickers-location-again-*.sheet.lua
+-- press the keys in the real engines).
+--
+-- Run:
+--   nvim -l TESTS/entry_places_spec.lua
+
+local this = debug.getinfo(1, "S").source:sub(2)
+local root = vim.fn.fnamemodify(vim.fn.fnamemodify(this, ":p:h"), ":h")
+vim.opt.runtimepath:append(root)
+
+local lib = vim.fn.fnamemodify(root, ":h") .. "/lib.nvim"
+if vim.env.LIB_NVIM_PATH and vim.fn.isdirectory(vim.env.LIB_NVIM_PATH) == 1 then
+  lib = vim.env.LIB_NVIM_PATH
+elseif vim.env.REPOS_DIR and vim.fn.isdirectory(vim.env.REPOS_DIR .. "/lib.nvim") == 1 then
+  lib = vim.env.REPOS_DIR .. "/lib.nvim"
+end
+if vim.fn.isdirectory(lib) == 1 then vim.opt.runtimepath:append(lib) end
+
+local ok_place, lib_place = pcall(require, "lib.nvim.pick.engines.place")
+if not (ok_place and lib_place.none().reach) then
+  print("n/a  this lib.nvim has no `places.reach`")
+  os.exit(0)
+end
+
+local passed, failed = 0, 0
+local function check(name, cond, detail)
+  if cond then
+    passed = passed + 1
+    print("  ok   " .. name)
+  else
+    failed = failed + 1
+    print("  FAIL " .. name .. (detail and ("  -> " .. tostring(detail)) or ""))
+  end
+end
+
+local function pump()
+  vim.wait(40, function()
+    return false
+  end)
+end
+
+local notes = {}
+vim.notify = function(message)
+  notes[#notes + 1] = tostring(message)
+end
+local function noted(text)
+  for _, note in ipairs(notes) do
+    if note:find(text, 1, true) then return true end
+  end
+  return false
+end
+
+-- nothing may look at the other computer: every way there is noted and answers nothing
+local looked = {}
+local function guard(tbl, key)
+  local real = tbl[key]
+  tbl[key] = function(path, ...)
+    if type(path) == "string" and path:find("nowhere-host", 1, true) then
+      looked[#looked + 1] = key
+      return nil
+    end
+    return real(path, ...)
+  end
+end
+for _, key in ipairs({ "fs_stat", "fs_lstat", "fs_open", "fs_realpath" }) do
+  guard(vim.uv, key)
+end
+guard(io, "open")
+for _, key in ipairs({ "filereadable", "isdirectory", "bufadd", "resolve" }) do
+  guard(vim.fn, key)
+end
+
+local asked = {} ---@type { question: string, answer: fun(yes: boolean) }[]
+require("lib.nvim.ui.dialog").yesno = function(question, _, answer)
+  asked[#asked + 1] = { question = question, answer = answer }
+end
+vim.api.nvim_list_uis = function()
+  return { {} }
+end
+
+local dir = vim.fs.normalize(vim.fn.tempname())
+vim.fn.mkdir(dir .. "/sub", "p")
+for _, name in ipairs({ "a.lua", "tool.jar", "sub/b.lua" }) do
+  vim.fn.writefile({ "-- " .. name }, dir .. "/" .. name)
+end
+vim.cmd.cd(dir)
+
+local far = "//nowhere-host/share/"
+local ROWS = {
+  { file = "a.lua" }, -- 1: a file here
+  false, -- 2: a row without a place
+  { file = "tool.jar" }, -- 3: a program here
+  { file = far .. "a.lua" }, -- 4: a file on another computer
+  { file = far .. "tool.jar" }, -- 5: a program there
+  { file = "sub/b.lua" }, -- 6
+}
+
+local closes = 0
+local function context()
+  return {
+    places = lib_place.new(function(item)
+      return item or nil
+    end, function(row)
+      return ROWS[row]
+    end),
+    close = function()
+      closes = closes + 1
+    end,
+  }
+end
+
+local opened = {}
+require("pickers.entry_actions.system").LAUNCHERS.open = function(path)
+  opened[#opened + 1] = vim.fs.normalize(path)
+  return true
+end
+
+local place = require("pickers.entry_actions.place")
+
+local function reset()
+  notes, asked, opened, looked, closes = {}, {}, {}, {}, 0
+end
+
+-- ── open with the default application ────────────────────────────────────────
+reset()
+place.launch(context(), 1)
+check(
+  "a file here is handed to the system, nothing is asked, the list stays",
+  vim.deep_equal(opened, { dir .. "/a.lua" }) and #asked == 0 and closes == 0,
+  vim.inspect(opened)
+)
+
+reset()
+place.launch(context(), 2)
+check("a row without a place says so and does nothing", noted("no file") and #opened == 0 and closes == 0)
+
+reset()
+place.launch(context(), 3)
+pump()
+check("a program here is asked about", #asked == 1 and #opened == 0 and closes == 1)
+check("as a program", asked[1] and asked[1].question:find("runs this file", 1, true))
+asked[1].answer(false)
+check("a no starts nothing", #opened == 0)
+asked[1].answer(true)
+check("a yes starts it, after one question", #opened == 1 and #asked == 1, vim.inspect(opened))
+
+reset()
+place.launch(context(), 4)
+pump()
+check(
+  "another computer: asked first, nothing looked at",
+  #asked == 1 and closes == 1 and #looked == 0 and #opened == 0,
+  vim.inspect(looked)
+)
+check("about the computer", asked[1] and asked[1].question:find("another computer", 1, true))
+asked[1].answer(false)
+check("a no looks at nothing", #looked == 0 and #asked == 1)
+
+reset()
+local real_stat = vim.uv.fs_stat
+-- the file is there for this one: what comes after the yes may look
+vim.uv.fs_stat = function(path)
+  if path:find("nowhere-host", 1, true) then return { type = "file", mode = 0 } end
+  return real_stat(path)
+end
+place.launch(context(), 4)
+pump()
+asked[1].answer(true)
+check("a plain file there: one question, then it is opened", #asked == 1 and #opened == 1, vim.inspect(opened))
+reset()
+place.launch(context(), 5)
+pump()
+check("a program there: the computer first", #asked == 1)
+asked[1].answer(true)
+check("then, as a second thing, the program", #asked == 2 and asked[2].question:find("runs this file", 1, true))
+check("and nothing has started", #opened == 0)
+asked[2].answer(true)
+check("a second yes starts it", #opened == 1 and #asked == 2)
+vim.uv.fs_stat = real_stat
+
+print(("\n%d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)

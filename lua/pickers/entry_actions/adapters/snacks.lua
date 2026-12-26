@@ -144,8 +144,11 @@ end
 ---@return fun(picker: any, item: any)
 local function do_system(action)
   return function(picker, item)
-    local ctx = action == "reveal" and entry_place.get(picker)
-    if ctx then return entry_place.reveal(ctx, item and item.idx) end
+    local ctx = entry_place.get(picker)
+    if ctx then
+      local run = action == "reveal" and entry_place.reveal or entry_place.launch
+      return run(ctx, item and item.idx)
+    end
     system.run(action, extract(item))
   end
 end

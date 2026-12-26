@@ -1,5 +1,5 @@
 ---@module 'pickers.entry_actions.place'
----@brief The entry actions for a file (copy the path, reveal it, open it in the background) on the rows of a `lib.nvim.pick` list.
+---@brief The entry actions for a file on the rows of a `lib.nvim.pick` list.
 ---@description
 --- Such a list says where its rows are with `location`; lib.nvim works the place
 --- out (`lib.nvim.pick.engines.place`). These actions ask there, never the entry
@@ -7,8 +7,8 @@
 --- row that is nowhere, they say so and do nothing.
 ---
 --- Copying takes the text of the name. A file on another computer is not looked at
---- for that. The other two need the file: the user is asked before, and the list is
---- closed for the question, as if it had been dismissed.
+--- for that. The other actions need the file: the user is asked before, and the list
+--- is closed for the question, as if it had been dismissed.
 
 local notify = require("lib.nvim.notify").create("[pickers.entry_actions]")
 
@@ -64,6 +64,16 @@ function M.copy(ctx, rows, fmt, win)
   require("pickers.entry_actions.path_copy").run(fmt, paths, { win = win })
 end
 
+---Close the list, then call `fn` once its windows and its terminal mode are gone.
+---@param ctx Pickers.EntryPlaces
+---@param fn fun()
+local function after_close(ctx, fn)
+  ctx.close()
+  vim.schedule(function()
+    require("lib.nvim.pick.engines.closing").after_terminal(fn)
+  end)
+end
+
 ---Hand the place of `row` to `run`, after a yes for one on another computer.
 ---@param ctx Pickers.EntryPlaces
 ---@param row integer|nil
@@ -77,14 +87,44 @@ local function reach(ctx, row, run)
     return
   end
   -- the question takes the focus, and an engine may close its list without it
-  ctx.close()
-  vim.schedule(function()
-    require("lib.nvim.pick.engines.closing").after_terminal(function()
-      ctx.places.reach(row, function(agreed)
-        run(agreed, true)
-      end)
+  after_close(ctx, function()
+    ctx.places.reach(row, function(agreed)
+      run(agreed, true)
     end)
   end)
+end
+
+---Open the file of `row` with the system's default application. A program is started only after a yes to the question
+---lib.nvim puts for one (`lib.nvim.fs.open.ask_program`). On another computer the computer is asked about first.
+---@param ctx Pickers.EntryPlaces
+---@param row integer|nil
+function M.launch(ctx, row)
+  local loc = ctx.places.at(row)
+  if not loc then return nowhere() end
+
+  local function open()
+    return require("pickers.entry_actions.system").run("open", loc.file)
+  end
+  local function ask_then_open()
+    -- the computer is the user's own, or they have just said yes to it: only the program is asked about
+    require("lib.nvim.fs.open.ask_program")(loc.file, open, function(message)
+      notify.warn(message)
+    end, { host_asked = true })
+  end
+
+  if loc.host then
+    return reach(ctx, row, function()
+      -- a name that is not there is no program to ask about: `open` says that it is missing
+      if vim.uv.fs_stat(loc.file) then return ask_then_open() end
+      open()
+    end)
+  end
+  if
+    vim.uv.fs_stat(loc.file) and require("lib.nvim.fs.open.is_program").path(loc.file)
+  then
+    return after_close(ctx, ask_then_open)
+  end
+  open()
 end
 
 ---Show the file of `row` in the file manager.

@@ -186,10 +186,9 @@ local function do_system(action)
     system.run(action, extract_all(selected, o)[1])
     resume()
   end
-  if action == "reveal" then
-    ON_PLACES[run] = function(ctx, rows)
-      entry_place.reveal(ctx, rows[1])
-    end
+  ON_PLACES[run] = function(ctx, rows)
+    local on_place = action == "reveal" and entry_place.reveal or entry_place.launch
+    on_place(ctx, rows[1])
   end
   return run
 end
