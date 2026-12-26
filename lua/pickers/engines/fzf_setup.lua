@@ -6,11 +6,17 @@
 --- options: the user's border, titles, `defaults.enrich` or `<M-Esc>` were replaced, a `winopts`,
 --- `keymap` or `fzf_opts` function was dropped, and another profile the user chose was overruled.
 ---
---- So `part[1] = false`: fzf-lua's `setup()` then loads no profile. No profile name says that;
---- this relies on `opts[1] = opts[1] == nil and "default" or opts[1]` followed by
+--- So, after a `setup()` of the user's, `part[1] = false`: fzf-lua's `setup()` then loads no
+--- profile. No profile name says that; this relies on `opts[1] = opts[1] == nil and "default" or opts[1]` followed by
 --- `if opts[1] then` in fzf-lua's `setup()` (the spec `fzf_setup_keeps_spec` runs the real one).
 ---
---- The second thing: where the user gave a function and `part` holds a table, the merge would keep
+--- Without a `setup()` before there is nothing to protect, and pickers.nvim leaves `part[1]` alone:
+--- the profile `default` comes with the call, as it always did for this case (rounded border, picker
+--- names in the titles, `<Esc>` hides). "No `setup()` before" is an empty `config.setup_opts`:
+--- every `setup()` stores at least its `[1]`, `setup({})` included, and nothing else writes there.
+--- A second call finds what the first stored, profile and all, and keeps it like any other options.
+---
+--- The third thing: where the user gave a function and `part` holds a table, the merge would keep
 --- the table alone. A function then stands in, which calls the user's and lays the table over it.
 
 local M = {}
@@ -25,7 +31,8 @@ local function layered(theirs, ours)
   end
 end
 
---- `fzf-lua.setup(part, true)` that leaves everything `part` does not name as it is.
+--- `fzf-lua.setup(part, true)` that leaves everything `part` does not name as it is. As the first
+--- `setup()` of all it brings fzf-lua's profile `default` with it.
 ---@param part table  not changed
 function M.apply(part)
   local fzf = require("fzf-lua")
@@ -39,7 +46,7 @@ function M.apply(part)
     end
     opts[key] = value
   end
-  opts[1] = false
+  if next(earlier) ~= nil then opts[1] = false end
   -- `true`: keep fzf-lua's earlier options; it otherwise resets to defaults.
   fzf.setup(opts, true)
 end
