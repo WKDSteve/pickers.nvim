@@ -9,7 +9,7 @@ local browse = require("pickers.browse")
 
 local DIALOG, FILEOPS = "lib.nvim.ui.dialog", "fileops.ops.file"
 
-local root, notify, dialog, fileops, identity, is_same
+local root, notify, dialog, fileops, identity, is_same, lstat
 local trash = require("lib.nvim.fs.trash")
 local said ---@type string[]
 
@@ -45,7 +45,7 @@ end
 describe("browse: delete and what happens while the question is open", function()
   before_each(function()
     notify, said = vim.notify, {}
-    identity, is_same = trash.identity, trash.is_same
+    identity, is_same, lstat = trash.identity, trash.is_same, uv.fs_lstat
     dialog, fileops = package.loaded[DIALOG], package.loaded[FILEOPS]
     package.loaded[FILEOPS] = true -- no table: the browser takes its own delete
     vim.notify = function(msg)
@@ -59,7 +59,7 @@ describe("browse: delete and what happens while the question is open", function(
 
   after_each(function()
     vim.notify = notify
-    trash.identity, trash.is_same = identity, is_same
+    trash.identity, trash.is_same, uv.fs_lstat = identity, is_same, lstat
     package.loaded[DIALOG], package.loaded[FILEOPS] = dialog, fileops
     vim.fn.delete(root, "rf")
   end)
@@ -105,15 +105,29 @@ describe("browse: delete and what happens while the question is open", function(
     assert.is_truthy(table.concat(said, "\n"):find("changed since the question", 1, true))
   end)
 
+  it("deletes a folder with a lib.nvim whose identity has no time for it", function()
+    old_folder()
+    trash.identity = function(path)
+      local id = identity(path)
+      if id then id.mtime = nil end
+      return id
+    end
+    trash.is_same = function()
+      return true
+    end
+    delete_after("d", function() end)
+    assert.is_nil(lstat(root .. "/d"))
+  end)
+
   it("keeps a folder whose modification time cannot be read", function()
     old_folder()
     trash.is_same = function()
       return true
     end
-    trash.identity = function(path)
-      local id = identity(path)
-      if id then id.mtime = nil end
-      return id
+    uv.fs_lstat = function(path, ...)
+      local st = lstat(path, ...)
+      if type(st) == "table" and path == root .. "/d" then st.mtime = nil end
+      return st
     end
     delete_after("d", function() end)
     assert.are.same({ "first" }, vim.fn.readfile(root .. "/d/first.txt"))

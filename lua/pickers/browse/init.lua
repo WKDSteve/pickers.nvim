@@ -252,17 +252,24 @@ local function pick_entry(dir, prompt, engine_mod, cb)
 end
 
 ---@internal
----Whether the folder `path` holds what it held when `seen` was taken, as far as its modification time tells: an entry
+---The modification time of `path`, read here: the identity of an older lib.nvim leaves it out for a folder.
+---@param path string
+---@return { sec: integer, nsec: integer }|nil
+local function mtime_of(path)
+  local st = vim.uv.fs_lstat(path)
+  return st and st.mtime
+end
+
+---@internal
+---Whether the folder `path` holds what it held when `was` was read, as far as its modification time tells: an entry
 ---that is added, removed or renamed directly in it changes it (not one deeper down, nor a file written in place).
 ---`lib.nvim.fs.trash.is_same` takes a folder with the same file number for the same, whatever came into it since.
 ---A time that cannot be read, or none, says nothing: then it is not the same.
----@param trash table  # lib.nvim.fs.trash
 ---@param path string
----@param seen table   # its identity from before
+---@param was { sec: integer, nsec: integer }|nil  # its `mtime_of` from before
 ---@return boolean
-local function untouched(trash, path, seen)
-  local now = trash.identity(path)
-  local was, is = seen.mtime, now and now.mtime
+local function untouched(path, was)
+  local is = mtime_of(path)
   return was ~= nil and is ~= nil and was.sec ~= 0 and was.sec == is.sec and was.nsec == is.nsec
 end
 
@@ -321,7 +328,7 @@ local function run_action(entry, opts)
         reopen()
         return
       end
-      local seen = trash.identity(e.path)
+      local seen, written = trash.identity(e.path), mtime_of(e.path)
       if not seen then
         notify.error("delete: it is not there any more: " .. e.path)
         reopen()
@@ -334,7 +341,7 @@ local function run_action(entry, opts)
               .. e.path
               .. " is not what the question was about any more (replaced, written to or gone)"
           )
-        elseif accepted and seen.type == "directory" and not untouched(trash, e.path, seen) then
+        elseif accepted and seen.type == "directory" and not untouched(e.path, written) then
           notify.error(
             "delete: not deleted: what is in "
               .. e.path
