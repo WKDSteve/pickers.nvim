@@ -317,12 +317,20 @@ FZF_OVERRIDES[link_insert.ACTION] = LINK_INSERT_KEY
 FZF_OVERRIDES[tree_reveal.ACTION] = TREE_REVEAL_KEY
 FZF_OVERRIDES[ocr_image.ACTION] = OCR_IMAGE_KEY
 
+--- The rows of the panel: the fixed keys above, and the preview scroll keys in force in fzf-lua.
+---@return table<string, string|false>
+local function cheatsheet_overrides()
+  local scroll =
+    require("pickers.keys.adapters.fzf").cheatsheet_keys(require("pickers.keys").resolve())
+  return vim.tbl_extend("force", FZF_OVERRIDES, scroll)
+end
+
 local function do_cheatsheet()
   -- Let the fzf terminal buffer finish closing before opening the panel
   -- (same wait `do_create_file` gives `vim.ui.input`, see its comment).
   vim.defer_fn(function()
     require("pickers.cheatsheet").show({
-      overrides = FZF_OVERRIDES,
+      overrides = cheatsheet_overrides(),
       on_close = function()
         -- Same post-close delay `do_open_background` gives `fzf.resume()`.
         vim.defer_fn(function()

@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: on fzf-lua the preview scroll keys no longer take over keys you bound there.** `<PageDown>`/`<PageUp>` were written over what `keymap.builtin` of your own `setup()` had on them (another action, `false`), and a key set in pickers.nvim could lose against your spelling of it (`<pagedown>`). Now: a key set in `keys.preview_scroll_*`, else yours in fzf-lua, else the default. The cheatsheet lists the keys that scroll the preview there, and no sideways ones. `TESTS/fzf_scroll_keys_spec.lua`, `TESTS/sheets/pickers-keys-scroll-fzf-lua.sheet.lua`.
+
 [x] **The entry actions for a file know the places of a `lib.nvim.pick` list.** Copying a path, showing the file in the file manager and opening it in the background ask lib.nvim where the row is, on telescope, snacks, fzf-lua (while fzf stays open) and the native list; they found no file there. Another computer is not looked at for a copy, and asked about before the other two. In a list without places they say that the row has no file (the native list takes an item's `file` as before): snacks copied the text of the row as if it were a path. `TESTS/sheets/pickers-location-again-*.sheet.lua`.
 
 [x] **A `lib.nvim.pick` list whose rows are places answers again when it is brought back.** `:PickersResume` or the resume of the engine, then the next hit: each showing has one end of its own. Not after the plugin has closed the list or replaced its rows, nor when the window it was opened from is gone. Needs a lib.nvim that hands `resumed` to its provider; a list without places stays answered. `TESTS/sheets/pickers-location-again-*.sheet.lua`.

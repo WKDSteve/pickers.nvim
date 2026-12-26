@@ -342,10 +342,26 @@ require("pickers").setup({ keys = { enable = false } })
 `keymap.builtin` / `Snacks.config.picker`), so every picker they open —
 pickers.nvim's own and native builtins alike — inherits the keys and the entry
 actions (`create_file`, `open_background`, cheatsheet, path copy). Each engine is
-patched once it is loaded, and a key or action you already bound is never
-overwritten. pickers.nvim does not own `Snacks.setup()`, but snacks reads
+patched once it is loaded, and a key or action you already bound on the engine is
+kept (for the preview scroll keys on fzf-lua: unless you set that key in
+pickers.nvim as well, see below). pickers.nvim does not own `Snacks.setup()`, but snacks reads
 `Snacks.config.picker` each time a picker opens, so patching it works before or
 after your own setup.
+
+**Preview scroll keys on fzf-lua.** fzf-lua has these keys itself
+(`keymap.builtin`), so per key:
+
+1. a key you set in `keys.preview_scroll_down` / `_up` scrolls the preview,
+2. else what you bound on it in fzf-lua's `setup()` stays: in `keymap.builtin`
+   (`false` included, and whatever the profile you named there binds), in
+   `keymap.fzf` or in `actions`,
+3. else the default of pickers.nvim is added.
+
+`<C-d>`, `<c-d>` and fzf's `ctrl-d` are the same key here. A default of
+pickers.nvim is added next to a scroll key you have elsewhere, it does not
+replace it. A key bound for one fzf-lua picker (`files = { keymap = ... }`) holds
+in that picker, as before. The cheatsheet (`f1`) lists the keys that scroll the
+preview.
 
 `keys.snacks_win()`, `keys.telescope_mappings()` and `keys.fzf_keymap()` (and the
 entry-action adapters' `get_*()`) stay exported, for wiring into your own engine
