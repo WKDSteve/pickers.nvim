@@ -36,25 +36,30 @@ nothing to open says so and the list stays, except on fzf-lua, where it is close
 A list without places, and a `select`, has nothing to open: on telescope these keys say so. On snacks the keys for the
 quickfix list do, and one for a split or a tab is `<CR>`. fzf-lua has none of them there.
 
-The entry actions that copy a path (`keys.copy_*`, `keys.markdown_link`), show the file in the file manager
-(`keys.reveal_in_manager`) and open it in the background (`keys.open_background`) take the place of the row, too, and
-leave the list open. fzf-lua has them only in a list with places, on the keys of its `actions.files`. The name of a
-file on another computer is copied without a look at it; the project it is in is not looked for. To reveal or to open
-such a file the user is asked, and the list is closed for the question, as if it had been dismissed. In a list without
-places these keys say that the row has no file; only the native list still takes the `file` of an item there. Insert a Markdown link (`keys.markdown_link_insert`) writes links to the files of the rows into the window behind the
-list and closes it; only while that window shows what it did when the list came up, else the list stays and says so. A
-file on another computer is linked by its full path: it is only written, nothing looks at it and nothing is asked.
+The entry actions for a file take the place of the row, too, in a list with places. fzf-lua has them only there, on
+the keys of its `actions.files`. In a list without places these keys say that the row has no file; only the native list
+still takes the `file` of an item there.
 
-Reveal in the file tree (`keys.reveal_in_tree`) and OCR (`keys.ocr_image`) take the file of the row and close the
-list. For one on another computer the user is asked first.
+* **Copy a path** (`keys.copy_*`, `keys.markdown_link`), **show the file in the file manager**
+  (`keys.reveal_in_manager`) and **open it in the background** (`keys.open_background`) leave the list open. The name of
+  a file on another computer is copied without a look at it; the project it is in is not looked for.
+* **Open with the default program** (`keys.open_system`) leaves the list open, unless the system would run the file:
+  then the list closes and it is started only after a yes (`lib.nvim.fs.open.ask_program`).
+* **Create a file or folder** (`keys.create_file`) closes the list and asks for a name in the folder of the row's file,
+  or in the folder the row is. Nothing that is there is overwritten, and no missing folder is made. The new file opens
+  in the window behind the list, only while that shows what it did when the list came up.
+* **Reveal in the file tree** (`keys.reveal_in_tree`) and **OCR** (`keys.ocr_image`) close the list. When there is no
+  tree or no OCR, or the file is no image by its name, they say so and the list stays.
+* **Insert a Markdown link** (`keys.markdown_link_insert`) writes links to the files of the rows into the window behind
+  the list and closes it, only while that window shows what it did when the list came up; else the list stays and says
+  so. A file on another computer is linked by its full path: it is only written, nothing looks at it and nothing is
+  asked.
 
-Create a file or folder (`keys.create_file`) asks for a name in the folder of the row's file, or in the folder the row
-is; nothing that is there is overwritten, and no missing folder is made. The new file opens in the window behind the
-list, and only while that shows what it did when the list came up.
-
-Open with the default program (`keys.open_system`) takes the place as well. A file that the system would run is started
-only after a yes (`lib.nvim.fs.open.ask_program`), and the list closes for that question. A file on another computer is
-asked about first; a program there is asked about twice, once for the computer and then for the program.
+A file on another computer is not looked at before a yes. To reveal it, open it (in the background or with the default
+program), create beside it, show it in the tree or read its text the user is asked, and the list is closed for the
+question, as if it had been dismissed. A program there is asked about twice: once for the computer and then, for
+opening it, for the program. Create, tree and OCR do nothing when the window behind the list has gone or shows another
+file by the time of the answer.
 
 `:PickersResume`, and the engine's own `:Telescope resume`, `Snacks.picker.resume()` and `:FzfLua resume`, bring such a
 list back to take the next hit from it. Every showing has one end. It stays over when the plugin has closed it, when
@@ -63,8 +68,8 @@ for a list that had been answered or dismissed; one that the plugin closed or re
 no end of its own, and nothing is said. A list without places never answers twice. The native list has no resume.
 
 All of this needs a lib.nvim with `lib.nvim.pick.engines.place`; with an older one the rows have no place. With one
-that has places and no `resumed` a list that is brought back stays over, and a file on another computer is not
-revealed or opened in the background.
+that has places and no `resumed` a list that is brought back stays over, and of the actions that would ask about a file
+on another computer only the message remains that this needs a newer lib.nvim.
 
 ## A call that names its engine
 
