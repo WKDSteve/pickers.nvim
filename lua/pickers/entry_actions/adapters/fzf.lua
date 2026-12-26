@@ -269,6 +269,9 @@ end
 ON_PLACES[do_ocr_image] = function(ctx, rows, win)
   entry_place.ocr(ctx, rows[1], win)
 end
+ON_PLACES[do_link_insert] = function(ctx, rows, win)
+  entry_place.link(ctx, rows, win)
+end
 ON_PLACES[do_create_file] = function(ctx, rows, win)
   entry_place.create(ctx, rows[1], win)
 end

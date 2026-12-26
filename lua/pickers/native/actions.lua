@@ -186,6 +186,10 @@ local function build()
     add(path_copy.ACTION_FOR[fmt], copy_as(fmt))
   end
   add(require("pickers.entry_actions.link_insert").ACTION, function(ctx)
+    local places = places_of(ctx)
+    if places then
+      return require("pickers.entry_actions.place").link(places, ctx.view.selection(), ctx.origin)
+    end
     if #ctx.paths == 0 then
       notify.warn("this row has no file")
       return

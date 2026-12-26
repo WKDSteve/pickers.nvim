@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Insert a Markdown link takes the places of the rows in a `lib.nvim.pick` list.** snacks linked the text of the row, the native list the item's `file`. The link is written only into the window and buffer that were behind the list when it came up, else the list stays and says so. A file on another computer is linked by its full path, without a look at it.
+
 [x] **OCR takes the place of the row in a `lib.nvim.pick` list.** snacks used the text of the row, the native list the item's `file`. What is no image by its name is refused before anything else; another computer is asked about first, once, and after a yes nothing is read when the window behind the list is no longer as it was.
 
 [x] **Reveal in the file tree takes the place of the row in a `lib.nvim.pick` list.** snacks used the text of the row, the native list the item's `file`. A row without a place says so; another computer is asked about first, and after a yes nothing happens when the window behind the list is no longer as it was.

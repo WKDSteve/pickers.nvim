@@ -87,21 +87,23 @@ function M.target(abs, buf, mode)
   return relative.dotted(abs, base)
 end
 
----One `[name](target)` per path for `buf`.
----@param paths string[]
+---One `[name](target)` per path for `buf`. A path on another computer is written in full, by its text alone.
+---@param paths (string|Pickers.ForeignPath)[]
 ---@param buf integer
 ---@param mode? string
 ---@return string[]
 function M.build(paths, buf, mode)
   local links, seen = {}, {}
   for _, path in ipairs(paths) do
-    local abs = fn.fnamemodify(path, ":p")
-    local link = string.format(
-      "[%s](%s)",
-      require("pickers.entry_actions.path_copy").link_name(abs),
-      M.target(abs, buf, mode)
-    )
-    if not seen[link] then
+    local path_copy = require("pickers.entry_actions.path_copy")
+    local link
+    if type(path) == "table" then
+      link = path_copy.build("markdown_link", { path })
+    else
+      local abs = fn.fnamemodify(path, ":p")
+      link = string.format("[%s](%s)", path_copy.link_name(abs), M.target(abs, buf, mode))
+    end
+    if link and not seen[link] then
       seen[link] = true
       links[#links + 1] = link
     end
@@ -131,7 +133,7 @@ function M.place(win)
 end
 
 ---Insert `paths` as links. Call AFTER the picker is closed.
----@param paths string[]
+---@param paths (string|Pickers.ForeignPath)[]
 ---@param opts? { win?: integer|nil, buf?: integer|nil }  From `place`: the window behind the picker and its buffer. Nothing is inserted when that window is gone or shows another buffer by now. Without `win` a window is looked for.
 ---@return boolean ok
 ---@return string|nil err  why nothing was inserted

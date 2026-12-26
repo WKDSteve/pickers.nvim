@@ -133,6 +133,11 @@ end
 ---the text goes into the window behind it and insert mode must end up there.
 ---@param prompt_bufnr integer
 local function do_link_insert(prompt_bufnr)
+  local ctx = entry_place.get(prompt_bufnr)
+  if ctx then
+    local rows, behind = selected_rows(prompt_bufnr)
+    return entry_place.link(ctx, rows, behind)
+  end
   local paths, win = selected_paths(prompt_bufnr)
   local place = link_insert.place(win)
   require("telescope.actions").close(prompt_bufnr)
