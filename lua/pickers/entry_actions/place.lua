@@ -161,9 +161,7 @@ function M.launch(ctx, row)
       open()
     end)
   end
-  if
-    vim.uv.fs_stat(loc.file) and require("lib.nvim.fs.open.is_program").path(loc.file)
-  then
+  if vim.uv.fs_stat(loc.file) and require("lib.nvim.fs.open.is_program").path(loc.file) then
     return after_close(ctx, ask_then_open)
   end
   open()
@@ -185,7 +183,9 @@ function M.create(ctx, row, win)
     if vim.fn.isdirectory(file) == 1 or vim.fn.isdirectory(vim.fn.fnamemodify(file, ":h")) == 1 then
       return true
     end
-    notify.warn("the folder of this file is not there, nothing was created: " .. vim.fn.strtrans(file))
+    notify.warn(
+      "the folder of this file is not there, nothing was created: " .. vim.fn.strtrans(file)
+    )
     return false
   end
 
@@ -236,11 +236,9 @@ local function view_with(ctx, row, win, mod)
 
   if not loc.host then
     local abs = mod.target(loc.file)
-    if abs then
-      after_close(ctx, function()
-        mod.run(abs)
-      end)
-    end
+    if abs then after_close(ctx, function()
+      mod.run(abs)
+    end) end
     return
   end
   local target = behind(ctx, win)

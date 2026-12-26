@@ -433,15 +433,12 @@ local function run(name, part)
         return true
       end,
     }
-    package.loaded["pickers.integrations.images"] = vim.tbl_extend(
-      "force",
-      require("pickers.integrations.images"),
-      {
+    package.loaded["pickers.integrations.images"] =
+      vim.tbl_extend("force", require("pickers.integrations.images"), {
         is_image = function(path)
           return path:match("%.png$") ~= nil
         end,
-      }
-    )
+      })
     vim.fn.writefile({ "png" }, dir .. "/pic.png")
     ROWS[#ROWS + 1] = { name = "picture row", place = { file = "pic.png" } }
     open(#ROWS)

@@ -137,7 +137,10 @@ check(
 
 reset()
 place.launch(context(), 2)
-check("a row without a place says so and does nothing", noted("no file") and #opened == 0 and closes == 0)
+check(
+  "a row without a place says so and does nothing",
+  noted("no file") and #opened == 0 and closes == 0
+)
 
 reset()
 place.launch(context(), 3)
@@ -171,13 +174,20 @@ end
 place.launch(context(), 4)
 pump()
 asked[1].answer(true)
-check("a plain file there: one question, then it is opened", #asked == 1 and #opened == 1, vim.inspect(opened))
+check(
+  "a plain file there: one question, then it is opened",
+  #asked == 1 and #opened == 1,
+  vim.inspect(opened)
+)
 reset()
 place.launch(context(), 5)
 pump()
 check("a program there: the computer first", #asked == 1)
 asked[1].answer(true)
-check("then, as a second thing, the program", #asked == 2 and asked[2].question:find("runs this file", 1, true))
+check(
+  "then, as a second thing, the program",
+  #asked == 2 and asked[2].question:find("runs this file", 1, true)
+)
 check("and nothing has started", #opened == 0)
 asked[2].answer(true)
 check("a second yes starts it", #opened == 1 and #asked == 2)
@@ -228,13 +238,18 @@ check(
 )
 
 start(2)
-check("a row without a place: nothing is asked or made", noted("no file") and #typed == 0 and closes == 0)
+check(
+  "a row without a place: nothing is asked or made",
+  noted("no file") and #typed == 0 and closes == 0
+)
 
 ROWS[7] = { file = "gone/x.lua" }
 start(7)
 check(
   "no folder is made for a place that is not there",
-  noted("folder of this file is not there") and #typed == 0 and vim.fn.isdirectory(dir .. "/gone") == 0
+  noted("folder of this file is not there")
+    and #typed == 0
+    and vim.fn.isdirectory(dir .. "/gone") == 0
 )
 
 start(1)
@@ -250,7 +265,10 @@ check(
 )
 
 start(4)
-check("another computer: asked first, nothing looked at", #asked == 1 and #typed == 0 and #looked == 0)
+check(
+  "another computer: asked first, nothing looked at",
+  #asked == 1 and #typed == 0 and #looked == 0
+)
 asked[1].answer(false)
 check("a no asks for no name", #typed == 0 and #looked == 0)
 
@@ -296,16 +314,25 @@ check(
 ask_for("tree", 2)
 check("tree: a row without a place", noted("no file") and #revealed == 0 and closes == 0)
 ask_for("tree", 4)
-check("tree: another computer is asked about first", #asked == 1 and #revealed == 0 and #looked == 0)
+check(
+  "tree: another computer is asked about first",
+  #asked == 1 and #revealed == 0 and #looked == 0
+)
 asked[1].answer(false)
 check("tree: a no looks at nothing", #looked == 0 and #revealed == 0)
 ask_for("tree", 4)
 go_on()
 asked[1].answer(true)
-check("tree: a yes after the window has gone on does nothing", #revealed == 0 and noted("nothing was done"))
+check(
+  "tree: a yes after the window has gone on does nothing",
+  #revealed == 0 and noted("nothing was done")
+)
 tree_there = false
 ask_for("tree", 4)
-check("tree: none there, so no question", #asked == 0 and closes == 0 and noted("No file tree") and #looked == 0)
+check(
+  "tree: none there, so no question",
+  #asked == 0 and closes == 0 and noted("No file tree") and #looked == 0
+)
 
 -- ── OCR ──────────────────────────────────────────────────────────────────────
 local read, ocr_there = {}, true
@@ -331,14 +358,21 @@ ROWS[9] = { file = far .. "pic.png" }
 
 read = {}
 ask_for("ocr", 8)
-check("ocr: the picture of the row", vim.deep_equal(read, { dir .. "/pic.png" }) and closes == 1, vim.inspect(read))
+check(
+  "ocr: the picture of the row",
+  vim.deep_equal(read, { dir .. "/pic.png" }) and closes == 1,
+  vim.inspect(read)
+)
 read = {}
 ask_for("ocr", 1)
 check("ocr: not an image, the list stays", noted("Not an image") and #read == 0 and closes == 0)
 ask_for("ocr", 2)
 check("ocr: a row without a place", noted("no file") and #read == 0 and closes == 0)
 ask_for("ocr", 4)
-check("ocr: another computer, no image: no question", #asked == 0 and #looked == 0 and noted("Not an image"))
+check(
+  "ocr: another computer, no image: no question",
+  #asked == 0 and #looked == 0 and noted("Not an image")
+)
 ask_for("ocr", 9)
 check("ocr: a picture there is asked about first", #asked == 1 and #read == 0 and #looked == 0)
 asked[1].answer(false)
@@ -346,10 +380,16 @@ check("ocr: a no looks at nothing", #looked == 0 and #read == 0)
 ask_for("ocr", 9)
 go_on()
 asked[1].answer(true)
-check("ocr: a yes after the window has gone on reads nothing", #read == 0 and noted("nothing was done"))
+check(
+  "ocr: a yes after the window has gone on reads nothing",
+  #read == 0 and noted("nothing was done")
+)
 ocr_there = false
 ask_for("ocr", 9)
-check("ocr: none there, so no question", #asked == 0 and closes == 0 and noted("OCR needs") and #looked == 0)
+check(
+  "ocr: none there, so no question",
+  #asked == 0 and closes == 0 and noted("OCR needs") and #looked == 0
+)
 
 -- ── insert a Markdown link ───────────────────────────────────────────────────
 local link_insert = require("pickers.entry_actions.link_insert")
@@ -394,11 +434,17 @@ if pcall(require, "lib.nvim.markdown.link_cursor") then
       and vim.api.nvim_buf_get_lines(other, 0, -1, false)[1] == ""
   )
   lines = link({ 1 }, nil)
-  check("link: no window behind the list", noted("no link inserted") and closes == 0 and lines[1] == "")
+  check(
+    "link: no window behind the list",
+    noted("no link inserted") and closes == 0 and lines[1] == ""
+  )
   check(
     "link: a path on another computer is built from its text",
     vim.deep_equal(
-      link_insert.build({ { foreign = [[\\nowhere-host\share\a b.lua]] } }, vim.api.nvim_get_current_buf()),
+      link_insert.build(
+        { { foreign = [[\\nowhere-host\share\a b.lua]] } },
+        vim.api.nvim_get_current_buf()
+      ),
       { "[a b.lua](//nowhere-host/share/a b.lua)" }
     ) and #looked == 0
   )

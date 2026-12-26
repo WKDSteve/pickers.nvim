@@ -215,7 +215,10 @@ local function build()
     require("pickers.entry_actions.tree_reveal").ACTION,
     closing("pickers.entry_actions.tree_reveal", "tree")
   )
-  add(require("pickers.entry_actions.ocr_image").ACTION, closing("pickers.entry_actions.ocr_image", "ocr"))
+  add(
+    require("pickers.entry_actions.ocr_image").ACTION,
+    closing("pickers.entry_actions.ocr_image", "ocr")
+  )
   add("preview_scroll_left", function(ctx)
     ctx.view.scroll_preview(-1, true)
   end, true)

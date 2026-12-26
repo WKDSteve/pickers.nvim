@@ -114,9 +114,7 @@ local function do_copy(fmt)
     if #items == 0 and item then items = { item } end
 
     local ctx = entry_place.get(picker)
-    if ctx then
-      return entry_place.copy(ctx, rows_of(items), fmt, origin_win(picker))
-    end
+    if ctx then return entry_place.copy(ctx, rows_of(items), fmt, origin_win(picker)) end
 
     local paths = {}
     for _, it in ipairs(items) do
