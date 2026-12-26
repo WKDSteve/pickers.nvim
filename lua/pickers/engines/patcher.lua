@@ -29,7 +29,7 @@
 ---
 ---   engine key   snapshot (`current`)                     applied with
 ---   telescope    { defaults, pickers }                    `telescope.setup(spec)`
----   fzf-lua      { setup_opts, globals }                  `fzf-lua.setup(spec, true)`
+---   fzf-lua      { setup_opts, globals }                  `pickers.engines.fzf_setup.apply(spec)`
 ---   snacks       { picker }  (`Snacks.config.picker`)     deep-merged over that table
 ---
 --- A contribution that throws is reported and skipped; the others still land.
@@ -80,8 +80,7 @@ local APPLY = {
     require("telescope").setup(spec)
   end,
   ["fzf-lua"] = function(spec)
-    -- `true`: keep fzf-lua's earlier options; it otherwise resets to defaults.
-    require("fzf-lua").setup(spec, true)
+    require("pickers.engines.fzf_setup").apply(spec)
   end,
   snacks = function(spec)
     -- Snacks reads `Snacks.config.picker` each time a picker opens, so this is
