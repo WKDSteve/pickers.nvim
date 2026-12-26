@@ -399,7 +399,28 @@ local function run(name, part)
     typed = {}
     asks("<C-a>")
     _G.eq(typed, {})
-    if engine.none then without_places({ "<M-o>", "<C-a>" }) end
+    -- the file tree: a stand-in that notes what it is asked to show
+    local shown = {}
+    package.loaded["lib.nvim.explorer"] = {
+      can_reveal = function()
+        return true
+      end,
+      reveal = function(path)
+        shown[#shown + 1] = vim.fs.normalize(path)
+        return true
+      end,
+    }
+    open(1)
+    vim.api.nvim_input("<M-s>")
+    over("<M-s>", { "cancel nil", 1 })
+    wait("<M-s>: the tree", function()
+      return #shown == 1
+    end)
+    _G.eq(shown, { dir .. "/a.lua" })
+    shown = {}
+    asks("<M-s>")
+    _G.eq(shown, {})
+    if engine.none then without_places({ "<M-o>", "<C-a>", "<M-s>" }) end
   end
 
   ---The engine brings a list back that is over.

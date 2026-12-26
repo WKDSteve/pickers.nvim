@@ -212,6 +212,52 @@ function M.create(ctx, row, win)
   end)
 end
 
+---Show the file of `row` with a module that asks in two steps (`refusal`, `target`) and needs the list closed to run.
+---A refusal keeps the list. For a file on another computer the answer comes later: nothing happens when the window
+---behind the list is not as it was.
+---@param ctx Pickers.EntryPlaces
+---@param row integer|nil
+---@param win integer|nil  the window behind the list
+---@param mod { refusal: fun(path: string): string|nil, target: fun(path: string): string|nil, run: fun(abs: string) }
+---@param say fun(message: string)
+local function view_with(ctx, row, win, mod, say)
+  local loc = ctx.places.at(row)
+  if not loc then return nowhere() end
+  local why = mod.refusal(loc.file) -- by the name alone
+  if why then return say(why) end
+
+  if not loc.host then
+    local abs = mod.target(loc.file)
+    if abs then
+      after_close(ctx, function()
+        mod.run(abs)
+      end)
+    end
+    return
+  end
+  local target = behind(ctx, win)
+  if not unchanged(target) then
+    notify.warn(GONE .. ": nothing was done")
+    return
+  end
+  reach(ctx, row, function()
+    if not unchanged(target) then
+      notify.warn(GONE .. ": nothing was done")
+      return
+    end
+    local abs = mod.target(loc.file)
+    if abs then mod.run(abs) end
+  end)
+end
+
+---Show the file of `row` in the file tree (see `pickers.entry_actions.tree_reveal`).
+---@param ctx Pickers.EntryPlaces
+---@param row integer|nil
+---@param win integer|nil  the window behind the list
+function M.tree(ctx, row, win)
+  view_with(ctx, row, win, require("pickers.entry_actions.tree_reveal"), notify.warn)
+end
+
 ---Show the file of `row` in the file manager.
 ---@param ctx Pickers.EntryPlaces
 ---@param row integer|nil

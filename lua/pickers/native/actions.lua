@@ -115,9 +115,14 @@ end
 
 ---An action of another module that refuses on its own (`target`) and needs the list closed to run.
 ---@param modname string
+---@param on_place string?  its function of `pickers.entry_actions.place`, for a list of places
 ---@return fun(ctx: Pickers.Native.ActionCtx)
-local function closing(modname)
+local function closing(modname, on_place)
   return function(ctx)
+    local places = on_place and places_of(ctx)
+    if places then
+      return require("pickers.entry_actions.place")[on_place](places, ctx.item, ctx.origin)
+    end
     local path = need_path(ctx)
     if not path then return end
     local mod = require(modname)
@@ -204,7 +209,7 @@ local function build()
   end
   add(
     require("pickers.entry_actions.tree_reveal").ACTION,
-    closing("pickers.entry_actions.tree_reveal")
+    closing("pickers.entry_actions.tree_reveal", "tree")
   )
   add(require("pickers.entry_actions.ocr_image").ACTION, closing("pickers.entry_actions.ocr_image"))
   add("preview_scroll_left", function(ctx)

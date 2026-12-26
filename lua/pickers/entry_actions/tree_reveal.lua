@@ -47,6 +47,15 @@ function M.available()
   return ok and can == true
 end
 
+local NO_TREE = "No file tree that can reveal a path (filetree.nvim) is loaded"
+
+---Why this cannot run at all, asked without a look at `path` (a file on another computer).
+---@param _path string
+---@return string|nil
+function M.refusal(_path)
+  if not M.available() then return NO_TREE end
+end
+
 ---The absolute path `run` would reveal, or nil (with one line saying why): no
 ---tree, no path, or a path that is not on disk. A picker entry is not always
 ---a file (a display label, a path relative to the wrong base); a tree asked
@@ -59,7 +68,7 @@ function M.target(path)
     return nil
   end
   if not M.available() then
-    notify.warn("No file tree that can reveal a path (filetree.nvim) is loaded")
+    notify.warn(NO_TREE)
     return nil
   end
   local abs = vim.fn.fnamemodify(path, ":p")

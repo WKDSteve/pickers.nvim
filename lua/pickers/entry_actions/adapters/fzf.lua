@@ -263,6 +263,9 @@ local function do_create_file(selected, o)
   end, 150)
 end
 
+ON_PLACES[do_tree_reveal] = function(ctx, rows, win)
+  entry_place.tree(ctx, rows[1], win)
+end
 ON_PLACES[do_create_file] = function(ctx, rows, win)
   entry_place.create(ctx, rows[1], win)
 end
