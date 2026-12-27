@@ -424,6 +424,11 @@ In-picker keys (preview scroll + history + entry actions)~
   from `keys.preview_scroll_*` replaces your own.  keys.snacks_win() and the
   adapters' get_*() stay exported for merging by hand.
 
+  In the file, grep, smart, folder and item lists pickers.nvim builds on
+  fzf-lua (not fzf-lua's own builtin pickers), the first <Esc> leaves
+  terminal mode and keeps the list open; a second <Esc> aborts fzf and closes
+  it.  Not configurable.
+
   `preview_toggle` is opt-in (false/unbound by default) and telescope-only:
   fzf-lua already binds toggle-preview on <F4>, snacks on <A-p>, both
   natively — neither needs pickers.nvim to provide one.  Telescope ships
