@@ -152,6 +152,14 @@ local function settled(what, cond)
 end
 
 ---@return boolean
+local function no_fzf_buffer()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == "terminal" then return false end
+  end
+  return true
+end
+
+---@return boolean
 local function no_picker()
   if vim.fn.mode() ~= "n" then return false end
   for _, win in ipairs(vim.api.nvim_list_wins()) do
@@ -613,6 +621,10 @@ local function run(name, part)
     open(1)
     vim.api.nvim_input("<Esc><Esc>")
     round({ "cancel nil" })
+    -- fzf-lua forgets the window of the list that is open when an older fzf ends, and a forgotten list does not
+    -- close on a choice: before a list is brought back, wait until fzf-lua is through with the dismissed one, which
+    -- it shows by deleting that buffer (its job ends before that).
+    if engine.closes then settled("fzf-lua is through with the dismissed list", no_fzf_buffer) end
     vim.cmd("new | wincmd p | close")
     is_over("the window this list was opened from is closed")
   end
