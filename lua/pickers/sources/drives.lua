@@ -42,7 +42,8 @@ local function run_captured(cmd, cb)
     return
   end
 
-  vim.system(cmd, spawn_env.apply({ text = true }), function(obj)
+  local opts = spawn_env.apply({ text = true })
+  vim.system(require("pickers.start_argv")(cmd, { env = opts.env }), opts, function(obj)
     -- vim.system callbacks run off the main loop; everything downstream calls
     -- vim.fn.isdirectory and eventually opens a picker.
     vim.schedule(function()

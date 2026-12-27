@@ -27,6 +27,7 @@ describe("drives on Windows", function()
     package.loaded[IS_WINDOWS] = saved_module
     assert(ok, err)
 
+    seen = vim.list_extend({ (seen[1]:match("[^/\\]*$"):gsub("%.exe$", "")) }, seen, 2)
     assert.are.same({
       "powershell",
       "-NoProfile",

@@ -62,6 +62,13 @@ local function has(list, val)
   return vim.tbl_contains(list, val)
 end
 
+---The program of an argv by its bare name: on Windows it is started by its full path (`pickers.start_argv`).
+---@param argv string[]|nil
+---@return string|nil
+local function program(argv)
+  return argv and (argv[1]:match("[^/\\]*$"):gsub("%.%a+$", "")) or nil
+end
+
 -- ── In-memory clipboard provider ────────────────────────────────────────────
 -- The specs read the "+" register back. A headless CI runner has no clipboard tool, and the
 -- developer's machine has a real one the specs must not clobber -- so both use this provider.
@@ -4062,7 +4069,7 @@ do
   vim.system = function(cmd, _, on_exit)
     spawned = spawned + 1
     local out
-    if cmd[1] == "fd" then
+    if program(cmd) == "fd" then
       out = "docs/akronyms.md\nsrc/a.lua\n"
     elseif vim.tbl_contains(cmd, "--files-with-matches") then
       out = "src/b.lua\n"
@@ -4202,7 +4209,7 @@ do
   vim.system = function(cmd, _o, on_exit)
     calls[#calls + 1] = vim.deepcopy(cmd)
     local out
-    if cmd[1] == "fd" then
+    if program(cmd) == "fd" then
       out = "z/b.lua\nz/a.lua\nq.md\n"
     elseif vim.tbl_contains(cmd, "--files-with-matches") then
       out = narrow_out
@@ -4254,7 +4261,8 @@ do
   filegrep.query("grep=aa grep=bb", opts)
   local listed, within = 0, true
   for i = 2, #calls do
-    if #table.concat(calls[i], " ") > budget then within = false end
+    -- the arguments; the folder of rg in front of them fits into what the budget leaves of the 32767 of Windows
+    if #table.concat(calls[i], " ", 2) > budget then within = false end
     for _, a in ipairs(calls[i]) do
       if a:sub(1, 3) == "./f" then listed = listed + 1 end
     end
@@ -5428,7 +5436,7 @@ do
     search.reset_tool_retry()
     reset()
     reply = function(cmd)
-      if cmd[1] == "rg" then
+      if program(cmd) == "rg" then
         return { code = 2, signal = 0, stdout = "a.txt:1:1:x\n", stderr = "rg: ./b: denied" }
       end
       return { code = 0, signal = 0, stdout = "" }
@@ -7932,7 +7940,9 @@ do
   check(
     "drives.roots: picks powershell on Windows, df elsewhere",
     seen_cmd ~= nil
-      and ((is_win and seen_cmd[1] == "powershell") or (not is_win and seen_cmd[1] == "df"))
+      and (
+        (is_win and program(seen_cmd) == "powershell") or (not is_win and program(seen_cmd) == "df")
+      )
   )
   check("drives.roots: parses at least one root", got ~= nil and #got >= 1, vim.inspect(got))
   check(
@@ -10778,7 +10788,7 @@ do
   end)
   check(
     "async: query_async returns before fd exits",
-    got == nil and #procs == 1 and procs[1].cmd[1] == "fd"
+    got == nil and #procs == 1 and program(procs[1].cmd) == "fd"
   )
   finish(procs[1], "src/needle.lua\n")
   drain(function()
@@ -10786,7 +10796,7 @@ do
   end)
   check(
     "async: rg starts once fd has exited",
-    #procs == 2 and procs[2].cmd[1] == "rg" and got == nil
+    #procs == 2 and program(procs[2].cmd) == "rg" and got == nil
   )
   finish(procs[2], "a.txt:1:1:needle here\n")
   drain(function()
@@ -10881,7 +10891,7 @@ do
   local job = filegrep.query_async("grep=foo", opts, function()
     answered = true
   end)
-  check("filegrep async: rg runs for grep=", #procs == 1 and procs[1].cmd[1] == "rg")
+  check("filegrep async: rg runs for grep=", #procs == 1 and program(procs[1].cmd) == "rg")
   job:cancel()
   check("filegrep async: cancel kills rg", procs[1].killed)
   finish(procs[1], "")
@@ -10967,7 +10977,7 @@ do
   drain(function()
     return #procs == 1
   end)
-  check("async: rg starts once the listing is done", #procs == 1 and procs[1].cmd[1] == "rg")
+  check("async: rg starts once the listing is done", #procs == 1 and program(procs[1].cmd) == "rg")
   finish(procs[1], "")
   drain(function()
     return lgot ~= nil

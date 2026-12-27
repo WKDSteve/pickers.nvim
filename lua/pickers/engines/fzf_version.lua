@@ -42,7 +42,7 @@ local function lookup(bin, parse)
   if vim.fn.executable(bin) ~= 1 then return end
   running[bin] = true
   -- Same environment fzf-lua uses: FZF_DEFAULT_OPTS may not fit `--version`.
-  local ok = pcall(vim.system, { bin, "--version" }, {
+  local ok = pcall(vim.system, require("pickers.start_argv")({ bin, "--version" }), {
     text = true,
     env = { FZF_DEFAULT_OPTS = "" },
   }, function(res)

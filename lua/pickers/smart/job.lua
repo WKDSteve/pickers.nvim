@@ -95,7 +95,7 @@ end
 
 ---`vim.system(cmd, opts)` with a time limit, waited for as `M.await` does: like
 ---`vim.system(cmd, opts):wait(timeout)` but without blocking the editor inside a job. The process
----is started with the bare name in `cmd[1]` and no shell.
+---is started without a shell; a bare name in `cmd[1]` is the program of $PATH, never one of the current folder.
 ---@param cmd string[]
 ---@param opts table  vim.system options (cwd, text, env ...)
 ---@param timeout integer  ms; the process is killed after it
@@ -106,9 +106,14 @@ function M.system(cmd, opts, timeout)
   local o = vim.tbl_extend("force", opts or {}, { timeout = timeout })
   local started, err, proc = true, nil, nil
   local res = M.await(function(done)
-    local ok, obj = pcall(vim.system, cmd, o, function(r)
-      done(r)
-    end)
+    local ok, obj = pcall(
+      vim.system,
+      require("pickers.start_argv")(cmd, { env = o.env }),
+      o,
+      function(r)
+        done(r)
+      end
+    )
     if not ok then
       started, err = false, obj
       done(nil)

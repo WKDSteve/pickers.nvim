@@ -93,7 +93,7 @@ function M.fetch(kind, state, cb)
     cb(nil, "gh is not on $PATH (https://cli.github.com)")
     return
   end
-  vim.system(M.command(kind, state), { text = true }, function(res)
+  vim.system(require("pickers.start_argv")(M.command(kind, state)), { text = true }, function(res)
     vim.schedule(function()
       if res.code ~= 0 then
         local msg = (res.stderr or ""):gsub("%s+$", "")

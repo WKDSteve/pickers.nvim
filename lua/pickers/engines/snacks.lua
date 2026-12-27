@@ -690,9 +690,13 @@ function M.pick_dir(opts)
     return
   end
 
+  local sys_opts = spawn_env.apply({ text = true })
   vim.system(
-    { fd, "--type", "d", "--hidden", "--follow", "--exclude", ".git", ".", cwd },
-    spawn_env.apply({ text = true }),
+    require("pickers.start_argv")(
+      { fd, "--type", "d", "--hidden", "--follow", "--exclude", ".git", ".", cwd },
+      { env = sys_opts.env }
+    ),
+    sys_opts,
     function(res)
       vim.schedule(function()
         -- a process a signal ended is `code = 0, signal = N` with a part of the folders
