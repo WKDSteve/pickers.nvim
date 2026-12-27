@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: filtering one quickfix list no longer loses the entries of another one.** All lists of the stack are shown in one buffer, and the full list and the clauses were remembered per buffer: after `:colder`/`:cnewer`, `zF` or `zf` threw away what another list had before its filter. Both are now remembered per list. `TESTS/quickfix_list_stack_spec.lua`.
+
 [x] **Fix: `pickers.setup()` no longer overwrites what you set in `fzf-lua.setup()`.** pickers.nvim added its part with `fzf-lua.setup(…, true)`, and fzf-lua loads its `default` profile with every such call and ranks it above the earlier options. Lost were `winopts.border`, `winopts.preview.border`/`scrollbar`, the title positions, per-picker titles such as `files.winopts.title`, `lsp.title_prefix`, `defaults.enrich`, `<M-Esc>` (when pickers.nvim had no scroll key to add), the values of another profile you had loaded, and `winopts`, `keymap` or `fzf_opts` given as functions. Now, after a `setup()` of yours, only pickers.nvim's own is added. Without one nothing changes: the call of pickers.nvim is then the first one and brings the `default` profile, as before. `TESTS/fzf_setup_keeps_spec.lua`.
 
 [x] **Fix: on fzf-lua the preview scroll keys no longer take over keys you bound there.** `<PageDown>`/`<PageUp>` were written over what `keymap.builtin` of your own `setup()` had on them (another action, `false`), and a key set in pickers.nvim could lose against your spelling of it (`<pagedown>`). Now: a key set in `keys.preview_scroll_*`, else yours in fzf-lua, else the default. The cheatsheet lists the keys that scroll the preview there, and no sideways ones. `TESTS/fzf_scroll_keys_spec.lua`, `TESTS/sheets/pickers-keys-scroll-fzf-lua.sheet.lua`.
