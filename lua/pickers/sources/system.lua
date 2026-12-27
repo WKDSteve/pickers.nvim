@@ -116,7 +116,7 @@ function M.get(_cfg, callback)
     return
   end
 
-  require("ui.kit").input({
+  require("pickers.ui.input").ask({
     title = "System search (name .ext /path ...): ",
     on_submit = function(input)
       if not input or input:match("^%s*$") then

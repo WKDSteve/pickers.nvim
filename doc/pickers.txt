@@ -233,7 +233,7 @@ repos~
   opens the engine picker inside that repo.  Requires `repos_dir` to be set.
 
 system~
-  Opens an input float (`ui.kit.input`, needs ui.nvim) for a search
+  Asks (`ui.kit.input`, `vim.ui.input` without ui.nvim) for a search
   specification:
     name .ext /path
   Runs `fd` with the given arguments.  Requires fd or fdfind in PATH.

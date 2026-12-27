@@ -57,5 +57,5 @@ more. The command syntax is on the [cheatsheet](cheatsheet.md).
 | Term | Meaning here | More |
 | --- | --- | --- |
 | **lib.nvim** | Shared base of the plugins of this family: command layer, notifications, file writes, progress. | [lib.nvim](https://github.com/WKDSteve/lib.nvim) |
-| **ui.nvim** | Draws the scope, action and folder-navigation choosers, the new-file and system-search prompts and the key panel (`ui.kit`). Optional except for the two prompts. | [ui.nvim](https://github.com/WKDSteve/ui.nvim) |
+| **ui.nvim** | Draws the scope, action and folder-navigation choosers, the new-file and system-search prompts and the key panel (`ui.kit`). Optional: the choosers and prompts fall back to `vim.ui.select` and `vim.ui.input`. | [ui.nvim](https://github.com/WKDSteve/ui.nvim) |
 | **testing.nvim** | Test runner of this family; runs the specs headless. | [testing.nvim](https://github.com/WKDSteve/testing.nvim) |

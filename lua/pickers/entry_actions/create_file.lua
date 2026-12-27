@@ -72,7 +72,7 @@ function M.run(path, opts)
   end
 
   vim.schedule(function()
-    require("ui.kit").input({
+    require("pickers.ui.input").ask({
       title = "Create in " .. fn.fnamemodify(parent_dir, ":~:.") .. " (/ for folder): ",
       default = "",
       on_submit = function(input)
