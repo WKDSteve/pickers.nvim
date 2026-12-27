@@ -35,6 +35,7 @@ require("pickers").setup({
       confirm = { "<CR>" }, close = { "<Esc>" },
       history_back = { "<C-Up>" }, history_forward = { "<C-Down>" }, -- with history.enabled
       layout = { "<M-p>" },                                           -- the next of `layouts`
+      menu = {},                                                      -- the menu of the row (needs preview_mouse); no key by default
     },
     counter = true,        -- "12/340" in the frame of the prompt
     layout = "default",    -- "default" (preview beside the rows) | "vertical" (above them) | "select" (none)
@@ -172,6 +173,9 @@ require("pickers").setup({
   -- shortening" below.
   display = {
     path_shorten = false,
+    -- true: telescope shortens a long path to the width of the picker; fzf-lua
+    -- and snacks are left as they are. See "Layout switches" below.
+    path_adaptive = nil,
   },
 
   -- Unified in-picker keys: preview scroll + history navigation (patched
