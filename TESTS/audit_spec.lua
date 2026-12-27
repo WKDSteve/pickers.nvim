@@ -90,7 +90,10 @@ describe("browse.rename", function()
 
   it("does not overwrite a link whose target is gone", function()
     vim.fn.writefile({ "x" }, at("file"))
-    vim.uv.fs_symlink(at("nowhere"), at("link"))
+    if not vim.uv.fs_symlink(at("nowhere"), at("link")) then
+      print("n/a  this user may not create a link here")
+      return
+    end
     local ok = browse.rename(at("file"), at("link"))
     assert.is_false(ok)
     assert.equals("link", vim.uv.fs_lstat(at("link")).type)
