@@ -37,6 +37,9 @@ Every keymap, user command, and autocommand `pickers.nvim` registers. Kept in sy
 | *None* (`nil`) | `"cwd_find_all"` | `:Pickers cwd files all` | "Find all" escape hatch: forces hidden+no_ignore+follow for one search *(disabled by default)* |
 | *None* (`nil`) | `"focus_list"` | `require("pickers").focus()` | Back into the prompt of an open list of the native engine that lost the focus *(not bound by default)* |
 
+Besides these, every entry of the `mappings` table (empty by default) binds its own normal-mode key(s);
+see [keymaps.md](keymaps.md#declarative-mappings-per-entry-engine-override).
+
 ---
 
 ## 2. User Commands (`usercmds`)
@@ -206,6 +209,12 @@ Buffer-local to a quickfix or location buffer, bound by the `FileType qf` autocm
 | `toggle_preview` | `p` | Preview float on/off for the session |
 
 `create_file`/`open_background`/`cheatsheet`/path-copy/system run pickers.nvim-specific logic (`lua/pickers/entry_actions/`), not a built-in engine action — they are patched into the engine's global config by `pickers.entry_actions.patch` (telescope `defaults.mappings`, fzf-lua `actions`, snacks `Snacks.config.picker`), your own bindings winning on conflict. `entry_actions/adapters/{telescope,fzf,snacks}.lua`'s `get_*()` stay public for merging by hand.
+
+### `<Esc>` in pickers.nvim's fzf-lua lists
+
+Not configurable. In the file, grep, smart, folder and item lists pickers.nvim builds on fzf-lua
+(buffer-local on the fzf terminal; not fzf-lua's own builtin pickers) the first `<Esc>` leaves terminal
+mode and keeps the list open; a second one, in Normal mode, aborts fzf and closes it.
 
 ---
 
