@@ -69,9 +69,10 @@ local GROUP = "pickers.nvim.quickfix"
 local previews = {}
 ---@type table<integer, integer>  qf buffer -> preview buffer
 local preview_bufs = {}
----@type table<integer, table>    qf buffer -> the full item list before filtering
+---Keyed by list id, too: every list of the quickfix stack is shown in the same buffer.
+---@type table<integer, table<integer, table>>  qf buffer -> list id -> the full item list before filtering
 local originals = {}
----@type table<integer, table>    qf buffer -> refine handle
+---@type table<integer, table<integer, table>>  qf buffer -> list id -> refine handle
 local handles = {}
 ---@type boolean
 local preview_on = true
@@ -420,10 +421,36 @@ end
 -- ── filter ───────────────────────────────────────────────────────────────────
 
 ---@internal
+---The id of the list `win` shows (`win` of -1: the current quickfix list).
+---@param win integer
+---@return integer
+local function list_id(win)
+  local what = { id = 0 }
+  local l = is_loclist(win) and vim.fn.getloclist(win, what) or vim.fn.getqflist(what)
+  return l.id or 0
+end
+
+---@internal
+---Drop what is remembered for lists that left the stack of `win`.
+---@param win integer
 ---@param qfbuf integer
+local function forget_gone(win, qfbuf)
+  for _, store in ipairs({ originals[qfbuf] or {}, handles[qfbuf] or {} }) do
+    for id in pairs(store) do
+      local what = { id = id }
+      local l = is_loclist(win) and vim.fn.getloclist(win, what) or vim.fn.getqflist(what)
+      if l.id ~= id then store[id] = nil end
+    end
+  end
+end
+
+---@internal
+---@param qfbuf integer
+---@param id integer
 ---@return table  Pickers.Refine.Handle
-local function handle_for(qfbuf)
-  local h = handles[qfbuf]
+local function handle_for(qfbuf, id)
+  handles[qfbuf] = handles[qfbuf] or {}
+  local h = handles[qfbuf][id]
   if h then return h end
   h = require("pickers.refine").new({
     fields = {
@@ -433,7 +460,7 @@ local function handle_for(qfbuf)
       end,
     },
   })
-  handles[qfbuf] = h
+  handles[qfbuf][id] = h
   return h
 end
 
@@ -445,8 +472,11 @@ end
 function M.apply(win)
   win = win or vim.api.nvim_get_current_win()
   local qfbuf = vim.api.nvim_win_get_buf(win)
-  local h = handle_for(qfbuf)
-  local orig = originals[qfbuf]
+  local id = list_id(win)
+  forget_gone(win, qfbuf)
+  local h = handle_for(qfbuf, id)
+  originals[qfbuf] = originals[qfbuf] or {}
+  local orig = originals[qfbuf][id]
   if orig and orig.tick ~= list_tick(win) then
     -- The list changed since we last wrote to it -- a fresh :grep, an LSP
     -- references list, anything not from our own apply()/restore() -- so the
@@ -458,7 +488,7 @@ function M.apply(win)
   if not orig then
     local items, title = list_of(win)
     orig = { items = items, title = title }
-    originals[qfbuf] = orig
+    originals[qfbuf][id] = orig
   end
   local kept = h:apply(orig.items)
   set_list(win, kept, h:title(orig.title, #kept, #orig.items))
@@ -471,8 +501,9 @@ end
 function M.restore(win)
   win = win or vim.api.nvim_get_current_win()
   local qfbuf = vim.api.nvim_win_get_buf(win)
-  local orig = originals[qfbuf]
-  local h = handles[qfbuf]
+  local id = list_id(win)
+  local orig = (originals[qfbuf] or {})[id]
+  local h = (handles[qfbuf] or {})[id]
   if h then h:clear() end
   if orig and orig.tick == list_tick(win) then
     -- Only restore when nothing else has touched the list since we last
@@ -480,7 +511,7 @@ function M.restore(win)
     -- :grep) that has nothing to do with our own remembered original.
     set_list(win, orig.items, orig.title)
   end
-  originals[qfbuf] = nil
+  if orig then originals[qfbuf][id] = nil end
 end
 
 ---Open the refine prompt for the list in `win`, applying on change.
@@ -488,12 +519,13 @@ end
 function M.filter(win)
   win = win or vim.api.nvim_get_current_win()
   local qfbuf = vim.api.nvim_win_get_buf(win)
-  local h = handle_for(qfbuf)
-  local orig = originals[qfbuf]
+  local id = list_id(win)
+  local h = handle_for(qfbuf, id)
+  local orig = (originals[qfbuf] or {})[id]
   if orig and orig.tick ~= list_tick(win) then
     -- Another list by now: forget the old one before the prompt adds a clause,
     -- not in apply(), which could not tell the new clause from the old ones.
-    originals[qfbuf] = nil
+    originals[qfbuf][id] = nil
     h:clear()
   end
   h:prompt(function()
@@ -507,11 +539,12 @@ function M.filter(win)
   end)
 end
 
----The refine handle of `qfbuf` (default: current), for hosts and tests.
+---The refine handle of the list `qfbuf` (default: current) shows, for hosts and tests.
 ---@param qfbuf integer|nil
 ---@return table|nil
 function M.handle(qfbuf)
-  return handles[qfbuf or vim.api.nvim_get_current_buf()]
+  qfbuf = qfbuf or vim.api.nvim_get_current_buf()
+  return (handles[qfbuf] or {})[list_id(vim.fn.bufwinid(qfbuf))]
 end
 
 -- ── attach ───────────────────────────────────────────────────────────────────
