@@ -27,10 +27,15 @@ local ENGINES = {
   },
   fzf = {
     open = function()
-      -- fzf drops what is typed before it has drawn its counter
-      return vim.bo.filetype == "fzf"
-        and vim.fn.mode() == "t"
-        and _G.screen_text():find("%d/%d") ~= nil
+      -- fzf drops what is typed before it has drawn its counter, and while it still reads (a spinner beside the
+      -- counter, or nothing read yet) a key finds no row
+      if vim.bo.filetype ~= "fzf" or vim.fn.mode() ~= "t" then return false end
+      local screen = _G.screen_text()
+      for _, turn in ipairs({ "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }) do
+        if screen:find(turn .. " %d+/%d+") then return false end
+      end
+      local total = screen:match("%d+/(%d+)")
+      return total ~= nil and total ~= "0"
     end,
     split = "<C-s>",
     quickfix = "<M-q>",
