@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: the system search takes a folder with spaces in its path.** The prompt was split at every blank, so `C:\Program Files` searched `C:\Program` for `Files`. Double quotes now keep such a word together, and a backslash path no longer starts the lookup of the drives. `TESTS/system_quoted_path_spec.lua`.
+
 [x] **Fix: filtering one quickfix list no longer loses the entries of another one.** All lists of the stack are shown in one buffer, and the full list and the clauses were remembered per buffer: after `:colder`/`:cnewer`, `zF` or `zf` threw away what another list had before its filter. Both are now remembered per list. `TESTS/quickfix_list_stack_spec.lua`.
 
 [x] **Fix: `pickers.setup()` no longer overwrites what you set in `fzf-lua.setup()`.** pickers.nvim added its part with `fzf-lua.setup(…, true)`, and fzf-lua loads its `default` profile with every such call and ranks it above the earlier options. Lost were `winopts.border`, `winopts.preview.border`/`scrollbar`, the title positions, per-picker titles such as `files.winopts.title`, `lsp.title_prefix`, `defaults.enrich`, `<M-Esc>` (when pickers.nvim had no scroll key to add), the values of another profile you had loaded, and `winopts`, `keymap` or `fzf_opts` given as functions. Now, after a `setup()` of yours, only pickers.nvim's own is added. Without one nothing changes: the call of pickers.nvim is then the first one and brings the `default` profile, as before. `TESTS/fzf_setup_keeps_spec.lua`.
