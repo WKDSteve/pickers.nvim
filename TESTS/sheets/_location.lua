@@ -561,7 +561,9 @@ local function run(name, part)
     vim.api.nvim_input("<Esc><Esc>")
     round({ "cancel vsplit", "cancel vsplit", "cancel nil" })
     back()
-    vim.api.nvim_input("<CR><CR>")
+    -- One <CR> on fzf: a second one typed with it may still be unread when the list is brought back, and then chooses
+    -- there. Nothing tells whether fzf has read it. That a list answers once is held by lib.nvim's own spec.
+    vim.api.nvim_input(engine.closes and "<CR>" or "<CR><CR>")
     round({ "cancel vsplit", "cancel vsplit", "cancel nil", "select first row" })
     back()
     handle.close()
