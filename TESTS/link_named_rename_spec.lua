@@ -2,7 +2,8 @@
 -- a link to its folder.
 --
 -- Windows leaves the link in the name of the buffer. Elsewhere Neovim resolves it, unless the link was not there yet when
--- the buffer got its name: so the buffers are made first and the link afterwards, and no name is made up here.
+-- the buffer was loaded: so the buffers are loaded first and the link is made afterwards, and no name is made up here.
+-- (Making the link between naming and loading ends in E812 on Neovim 0.13, with an empty buffer.)
 ---@diagnostic disable: duplicate-set-field
 -- luacheck: std +busted
 -- luacheck: globals vim
@@ -26,24 +27,27 @@ local function lines(buf)
   return api.nvim_buf_get_lines(buf, 0, -1, false)
 end
 
----Buffers for these paths below `root`, those through the link with the link in their name.
+---Buffers for these paths below `root`, those through the link with the link in their name: they are loaded while
+---`link` is still a plain folder with the same files, which the link then replaces.
 ---@param ... string
 ---@return integer ...
 local function open(...)
   local bufs = {}
   for i, tail in ipairs({ ... }) do
+    local within = tail:match("^/link(/.*)$")
+    if within then
+      vim.fn.mkdir(vim.fs.dirname(link .. within), "p")
+      vim.fn.writefile(vim.fn.readfile(real .. within), link .. within)
+    end
     bufs[i] = vim.fn.bufadd(root .. tail)
     vim.bo[bufs[i]].buflisted = true
+    vim.fn.bufload(bufs[i])
   end
-  if not uv.fs_lstat(link) then
-    local made, why = uv.fs_symlink(real, link, { dir = true, junction = true })
-    if not made then
-      print("n/a  this system lets the account make no link to a folder: " .. tostring(why))
-      return nil
-    end
-  end
-  for _, buf in ipairs(bufs) do
-    vim.fn.bufload(buf)
+  vim.fn.delete(link, "rf")
+  local made, why = uv.fs_symlink(real, link, { dir = true, junction = true })
+  if not made then
+    print("n/a  this system lets the account make no link to a folder: " .. tostring(why))
+    return nil
   end
   return unpack(bufs)
 end
