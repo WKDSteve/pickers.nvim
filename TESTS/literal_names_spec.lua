@@ -308,5 +308,61 @@ describe("a folder called $NAME", function()
       end
       assert.is_true(ok, err)
     end)
+
+    it("is opened by telescope through its buffer where Windows misses the name", function()
+      local platform = "lib.nvim.cross.platform.is_windows"
+      local mods, saved = { "telescope.actions.set", "telescope.actions.state", platform }, {}
+      for _, mod in ipairs(mods) do
+        saved[mod] = package.loaded[mod]
+      end
+      local pre, entry, windows
+      package.loaded["telescope.actions.set"] = {
+        edit = {
+          enhance = function(_, opts)
+            pre = opts.pre
+          end,
+        },
+      }
+      package.loaded["telescope.actions.state"] = {
+        get_selected_entry = function()
+          return entry
+        end,
+      }
+      package.loaded[platform] = function()
+        return windows
+      end
+      local function opened(path, on_windows)
+        windows, entry = on_windows, { path = path }
+        pre()
+        return entry.bufnr
+      end
+      local ok, err = pcall(function()
+        literal_mod.telescope_mappings(nil)(1, function() end)
+        for i, c in ipairs({ "&", "(", ")", ";", "^", "`" }) do
+          local folder = tmp .. "/" .. c .. "dir" .. i
+          vim.fn.mkdir(folder .. "/sub", "p")
+          -- the name itself, and a folder in the middle of the path
+          for _, path in ipairs({ tmp .. "/" .. c .. "file" .. i, folder .. "/sub/file.txt" }) do
+            vim.fn.writefile({ "text" }, path)
+            local buf = opened(path, true)
+            assert.is_not_nil(buf, path)
+            local shown = vim.api.nvim_buf_get_name(buf)
+            assert.equals(path, vim.fs.normalize(shown, { expand_env = false }))
+            vim.cmd("bwipeout! " .. buf)
+            -- elsewhere telescope opens it itself; a backtick is taken literally everywhere
+            if c ~= "`" then assert.is_nil(opened(path, false), path) end
+          end
+        end
+        -- in the middle of a name such a character is read, and a file that is not there stays telescope's business
+        local within = tmp .. "/a(b)&c;d^e.txt"
+        vim.fn.writefile({ "text" }, within)
+        assert.is_nil(opened(within, true))
+        assert.is_nil(opened(tmp .. "/(missing)/file.txt", true))
+      end)
+      for _, mod in ipairs(mods) do
+        package.loaded[mod] = saved[mod]
+      end
+      assert.is_true(ok, err)
+    end)
   end)
 end)

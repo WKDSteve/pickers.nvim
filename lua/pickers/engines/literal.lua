@@ -113,8 +113,23 @@ function M.edit(path, cmd)
   )
 end
 
----telescope opens an entry with `:edit {name}`, and Windows has no escape for a `$` there. An entry that carries a
----buffer is opened by the number of it. For the `attach_mappings` of a picker.
+-- A name that begins with one of these, behind a separator of an `:edit` argument. plenary, which telescope sends the
+-- path through, writes every separator as `\` on Windows.
+local AFTER_SEPARATOR = "[/\\][&%(%);%^`]"
+
+---Whether `path` is a file that Windows misses behind the `\` in front of such a name (a folder's or its own).
+---@param path any
+---@return boolean
+local function missed_on_windows(path)
+  return type(path) == "string"
+    and path:find(AFTER_SEPARATOR) ~= nil
+    and require("lib.nvim.cross.platform.is_windows")()
+    and vim.uv.fs_lstat(path) ~= nil
+end
+
+---telescope opens an entry with `:edit {name}`, and Windows has no escape for a `$` there, nor reads a name that
+---begins with `` ` `` `&` `(` `)` `;` `^` behind a `\`. An entry that carries a buffer is opened by the number of it.
+---For the `attach_mappings` of a picker.
 ---@param orig (fun(prompt_bufnr: integer, map: function): boolean|nil)|nil
 ---@return fun(prompt_bufnr: integer, map: function): boolean|nil
 function M.telescope_mappings(orig)
@@ -125,7 +140,9 @@ function M.telescope_mappings(orig)
           -- telescope-selection: this is the entry telescope's own default action is about to open
           local entry = require("telescope.actions.state").get_selected_entry()
           local path = entry and not entry.bufnr and (entry.path or entry.filename)
-          if path and M.is_literal(path) then entry.bufnr = vim.fn.bufadd(path) end
+          if path and (M.is_literal(path) or missed_on_windows(path)) then
+            entry.bufnr = vim.fn.bufadd(path)
+          end
         end,
       })
     end)
