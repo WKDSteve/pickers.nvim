@@ -183,7 +183,9 @@ A trailing "all" after "files" or "filegrep" is the "find all" escape hatch: for
 hidden+no_ignore+follow for this one search only, regardless of configured
 find.* defaults.  Works for every built-in scope and collection, not `dir`.
 No-op on grep/smart (silently ignored, live grep already searches
---hidden --no-ignore-vcs unconditionally).
+--hidden --no-ignore-vcs unconditionally).  Instead of "all" the three
+flags `hidden`, `no_ignore` and `follow` can be given one by one, or
+joined with "+" (`:Pickers cwd files hidden+no_ignore`).
 
 When an argument is omitted an interactive picker (`ui.kit.select`, or
 `vim.ui.select` without ui.nvim) prompts the user.
@@ -231,7 +233,8 @@ repos~
   opens the engine picker inside that repo.  Requires `repos_dir` to be set.
 
 system~
-  Opens `vim.ui.input` for a search specification:
+  Opens an input float (`ui.kit.input`, needs ui.nvim) for a search
+  specification:
     name .ext /path
   Runs `fd` with the given arguments.  Requires fd or fdfind in PATH.
 
@@ -239,7 +242,8 @@ drives~
   Discovers all mount points / drive letters:
     • Windows: PowerShell Get-PSDrive (A-Z fallback)
     • WSL:     /mnt/* scan
-    • POSIX:   `df -P --output=target`
+    • POSIX:   `df --output=fstype,target` (a fixed list, /, /Volumes,
+               /media, /mnt, where df has no `--output`)
   The list of roots is cached for 60 seconds.
 
 dir~
@@ -288,7 +292,10 @@ Configuration: >lua
 Collection fields:
 
   name (string, required)~
-    Unique scope identifier.  Used verbatim in `:Pickers <name>`.
+    Unique scope identifier.  Used verbatim in `:Pickers <name>`.  Its
+    PascalCase form must be a legal command name (letters and digits, an
+    underscore only before a letter), else the collection is skipped with a
+    warning.
 
   dir (string, required)~
     Absolute path to the collection root.
@@ -305,6 +312,10 @@ Collection fields:
   only_git (boolean|nil)~
     When true, only subdirs that contain a `.git/` directory are shown.
     Effective only when `prefix` is set (non-nil).
+
+  exclude (string[]|nil)~
+    Subdirectory names (exact) to leave out of the list.  Effective only when
+    `prefix` is set.
 
   find (Pickers.FindOpts|nil)~
     Per-collection override for the `files` action (and the file half of
@@ -354,6 +365,10 @@ The following are opt-in (nil, disabled by default):
                                         hidden+no_ignore+follow for one search)
   focus_list    require("pickers").focus() (back into the prompt of an open
                                         list of the native engine)
+
+From Lua, `require("pickers").current()` returns that open list (nil with
+another engine, or when none is open); `.focus()` returns false when there
+is nothing to go back to.
 
 Disable all keymaps: >lua
   require("pickers").setup({ keymaps = { enable = false } })
@@ -455,13 +470,13 @@ In-picker keys (preview scroll + history + entry actions)~
   mappings.n, results-window/normal-mode only).  Snacks already ships
   <2-LeftMouse> = "confirm" as its own default; it is translated here too so
   a custom lhs or `false` (unbind) is still honored by
-  |pickers.keys|.snacks_win().  fzf-lua's own fzf binary handles mouse
+  `pickers.keys`.snacks_win().  fzf-lua's own fzf binary handles mouse
   clicks itself, outside keymap.builtin — same capability-gap class as its
   history keys.
 
   `cheatsheet` opens a read-only panel (pickers.cheatsheet) listing every
   currently-bound key in this section, grouped, built from
-  |pickers.keys|.resolve() so a remapped or unbound key shows up as what it
+  `pickers.keys`.resolve() so a remapped or unbound key shows up as what it
   actually is.  The two keys worth knowing first — the cheatsheet itself and
   `open_background` (<S-CR>, "add to the buffer list, no focus switch") —
   lead the panel under "Essentials".  Default <C-/> and <M-?> — NOT <C-?>:
@@ -470,7 +485,7 @@ In-picker keys (preview scroll + history + entry actions)~
   (0x7F/DEL) that Backspace sends in many terminals, which would open the
   cheatsheet on every backspace instead.  Like create_file/open_background
   it runs pickers.nvim logic and is patched in by pickers.entry_actions.patch.
-  fzf-lua's binding is fixed to f1, same class as its ctrl-a/ctrl-o/
+  fzf-lua's binding is fixed to f1, same class as its ctrl-a/
   ctrl-o: >lua
     require("pickers").setup({ keys = { cheatsheet = { "<C-/>", "<M-?>" } } })
 <
@@ -514,12 +529,13 @@ In-picker keys (preview scroll + history + entry actions)~
   <M-j> <M-l> <M-o> <M-x>), bound in insert AND normal mode, plus the
   filetree chords ([a [f ]a [e [R ]R ]b ML MM <leader>sm <leader>fm), bound
   in NORMAL MODE ONLY so they never swallow typed characters
-  (|pickers.keys|.modes_for decides per lhs: one non-printing key press is
+  (`pickers.keys`.modes_for decides per lhs: one non-printing key press is
   direct, anything else is a chord).  fzf's own --bind syntax has no
   concept of a multi-keystroke chord (a single logical key, not a
   pending-key state machine), so its bindings are fixed to the same single
   physical keys the direct lhs resolve to: ctrl-y/alt-y/alt-v/alt-t/alt-e/
-  alt-j/alt-l/alt-o/alt-x, same class as its ctrl-a/ctrl-o/f1.
+  alt-j/alt-l/alt-o/alt-x (likewise alt-n, alt-s and alt-u for the entries
+  below), same class as its ctrl-a/ctrl-o/f1.
   `copy_env_rooted` folds $REPOS_DIR back into the path (reading
   pickers.config's already-resolved repos_dir) and falls back to the plain
   absolute path when unset or the entry is outside it: >lua
@@ -692,6 +708,7 @@ All keys are optional.  Unset keys retain their default values.
   result_count (table)~
     enabled (bool, default false) — master toggle, telescope-only, see
                                      |pickers-result-count|
+    interval_ms (integer, default 150) — how often the count is re-read
 
   display (table)~
     path_shorten (bool, default false) — cosmetic long-path shortening, see
@@ -803,8 +820,8 @@ All keys are optional.  Unset keys retain their default values.
                              lib.nvim.explorer (filetree.nvim); fixed to
                              alt-s on fzf-lua
     fzf-lua only binds the vertical preview scroll and the fixed ctrl-a/
-    ctrl-o/f1 and ctrl-y/alt-y/alt-v/alt-t/alt-e/alt-j/alt-l/
-    alt-o/alt-x entry actions —
+    ctrl-o/f1 and ctrl-y/alt-y/alt-v/alt-t/alt-e/alt-j/alt-l/alt-n/
+    alt-o/alt-x/alt-s/alt-u entry actions —
     horizontal scroll, history, and remapping the entry-action keys are all
     fzf-native/fixed there.
 
@@ -837,9 +854,10 @@ Telescope has no scope knob~
 
 fzf_scope (fzf-lua only)~
   Each fzf-lua provider call can carry its own `--history` file, so this knob
-  is meaningful there:
+  is meaningful there (snacks keeps its own history; `history` does not
+apply to it):
     "plugin" (default) — separate history files per provider (files/grep/
-              item), set only on pickers.nvim's own fzf-lua calls. Doesn't
+              item/dir), set only on pickers.nvim's own fzf-lua calls. Doesn't
               touch your own `fzf-lua.setup()`.
     "global" — pickers.nvim doesn't set fzf-lua's `fzf_opts`; in your own
               `fzf-lua.setup()` pass `fzf_opts =
@@ -865,7 +883,8 @@ skipped.  Disabled by default. >lua
     },
   })
 <
-Updates by polling the entry manager every 150ms while the results buffer
+Updates by polling the entry manager every `result_count.interval_ms`
+(150 ms) while the results buffer
 is open (not event-driven) — result counts can change asynchronously as a
 live finder (e.g. live_grep) streams in matches, with no CursorMoved or
 TextChanged event to hang the update off of.
@@ -910,7 +929,8 @@ Configuration (all optional): >lua
         both     = 25,    -- flat bonus for a file that ALSO has grep hits
       },
       limit   = 2000,     -- max merged results kept after ranking
-      timeout = 3000,     -- per-command (rg/fd) wait timeout in ms
+      timeout = 3000,     -- per-command (rg/fd) time limit in ms
+      debounce = 30,      -- ms after the last keystroke before a search starts
       frecency = {        -- opt-in recency/frequency ranking boost, off by default
         enabled = false,
         weight  = 1.0,    -- multiplier applied to the raw frecency score
