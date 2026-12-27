@@ -101,7 +101,7 @@ function M.build(paths, buf, mode)
       link = path_copy.build("markdown_link", { path })
     else
       local abs = fn.fnamemodify(path, ":p")
-      link = string.format("[%s](%s)", path_copy.link_name(abs), M.target(abs, buf, mode))
+      link = path_copy.markdown(path_copy.link_name(abs), M.target(abs, buf, mode))
     end
     if link and not seen[link] then
       seen[link] = true

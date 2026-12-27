@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a Markdown link to a path with a blank or a parenthesis stays whole.** The target of `ML`/`MM` and of insert-link now stands in `<…>` in that case; other paths are written as before. `TESTS/entry_places_spec.lua`.
+
 [x] **Fix: the system search takes a folder with spaces in its path.** The prompt was split at every blank, so `C:\Program Files` searched `C:\Program` for `Files`. Double quotes now keep such a word together, and a backslash path no longer starts the lookup of the drives. `TESTS/system_quoted_path_spec.lua`.
 
 [x] **Fix: filtering one quickfix list no longer loses the entries of another one.** All lists of the stack are shown in one buffer, and the full list and the clauses were remembered per buffer: after `:colder`/`:cnewer`, `zF` or `zf` threw away what another list had before its filter. Both are now remembered per list. `TESTS/quickfix_list_stack_spec.lua`.

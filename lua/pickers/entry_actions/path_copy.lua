@@ -100,6 +100,15 @@ function M.shorten_for_echo(text, max)
   return "…" .. fn.strcharpart(text, chars - lo)
 end
 
+---`[name](target)`. A target with a blank or a parenthesis would end the link early, so it goes in `<…>`.
+---@param name string
+---@param target string
+---@return string
+function M.markdown(name, target)
+  if target:find("[%s()]") then target = "<" .. target .. ">" end
+  return string.format("[%s](%s)", name, target)
+end
+
 ---@internal
 ---Markdown link for `abs`, relative to cwd -- same convention as
 ---filetree.nvim's markdown_links feature (`[name](relative/path)`).
@@ -108,7 +117,7 @@ end
 local function markdown_link(abs)
   local rel = unify_slashes(relative.to_cwd(abs))
   local name = M.link_name(abs)
-  return string.format("[%s](%s)", name, rel)
+  return M.markdown(name, rel)
 end
 
 ---@internal
@@ -211,7 +220,7 @@ local FOREIGN = {
     return path:gsub("([^/\\])[/\\]+$", "%1"):match("^(.*[^/\\])[/\\]+[^/\\]+$") or path
   end,
   markdown_link = function(path)
-    return ("[%s](%s)"):format(M.link_name(path), path)
+    return M.markdown(M.link_name(path), path)
   end,
   project_root = function() end,
   project_relative = function() end,

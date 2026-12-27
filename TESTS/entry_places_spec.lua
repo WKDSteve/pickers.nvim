@@ -447,7 +447,7 @@ if pcall(require, "lib.nvim.markdown.link_cursor") then
         { { foreign = [[\\nowhere-host\share\a b.lua]] } },
         vim.api.nvim_get_current_buf()
       ),
-      { "[a b.lua](//nowhere-host/share/a b.lua)" }
+      { "[a b.lua](<//nowhere-host/share/a b.lua>)" }
     ) and #looked == 0
   )
 else
