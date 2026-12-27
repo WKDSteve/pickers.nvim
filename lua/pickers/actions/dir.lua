@@ -20,10 +20,16 @@ local M = {}
 ---Expand ~ / %WINVAR% / $POSIXVAR in an explicit path string.
 ---Delegates to lib.nvim.cross.fs.expand_path (this module's own version
 ---re-implemented the same ~/%VAR%/$VAR expansion by hand).
+---A folder that is there under exactly this name is meant as it is.
 ---@internal
 ---@param raw string
 ---@return string
 local function expand_vars(raw)
+  -- `~` stays the home folder, whatever lies in the working directory
+  local home = raw == "~" or raw:match("^~[/\\]") ~= nil
+  if not home and vim.fn.isdirectory(raw) == 1 then
+    return vim.fs.normalize(raw, { expand_env = false })
+  end
   return vim.fs.normalize(require("lib.nvim.cross.fs.expand_path")(raw), { expand_env = false })
 end
 

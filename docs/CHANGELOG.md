@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: `:Pickers dir path=…` searches the folder you name when its name holds a `$NAME` or `%NAME%`.** With such a variable set, the folder of the variable's value was searched instead of the folder that is there under that name. `TESTS/dir_literal_path_spec.lua`.
+
 [x] **Fix: the system search takes a folder with spaces in its path.** The prompt was split at every blank, so `C:\Program Files` searched `C:\Program` for `Files`. Double quotes now keep such a word together, and a backslash path no longer starts the lookup of the drives. `TESTS/system_quoted_path_spec.lua`.
 
 [x] **Fix: filtering one quickfix list no longer loses the entries of another one.** All lists of the stack are shown in one buffer, and the full list and the clauses were remembered per buffer: after `:colder`/`:cnewer`, `zF` or `zf` threw away what another list had before its filter. Both are now remembered per list. `TESTS/quickfix_list_stack_spec.lua`.
