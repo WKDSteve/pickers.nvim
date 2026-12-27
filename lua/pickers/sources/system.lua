@@ -6,6 +6,7 @@
 ---   name        – substring filename match (first bare word)
 ---   .ext        – file extension (token starting with ".")
 ---   /path or C:\path  – search root(s) (absolute path tokens)
+--- Double quotes keep a token with blanks together: "C:\Program Files".
 ---
 --- Example: ".lua /home/user" or "init .lua"
 ---
@@ -26,6 +27,40 @@ local function find_fd()
   return nil
 end
 
+---The words of the input, split at blanks. Double quotes group one with blanks
+---(`"C:\Program Files"`) and are dropped; a backslash is part of a Windows path
+---and escapes nothing.
+---@internal
+---@param input string
+---@return string[]
+local function tokens(input)
+  local out, cur, quoted = {}, {}, false
+  for c in (input .. " "):gmatch(".") do
+    if c == '"' then
+      quoted = not quoted
+    elseif c:match("%s") and not quoted then
+      if #cur > 0 then out[#out + 1] = table.concat(cur) end
+      cur = {}
+    else
+      cur[#cur + 1] = c
+    end
+  end
+  -- an open quote runs to the end; the blank appended above is not part of it
+  if quoted then
+    cur[#cur] = nil
+    if #cur > 0 then out[#out + 1] = table.concat(cur) end
+  end
+  return out
+end
+
+---Whether a token names a search root (an absolute path, either separator).
+---@internal
+---@param token string
+---@return boolean
+local function is_path(token)
+  return token:match("^[/\\]") ~= nil or token:match("^%a:[/\\]") ~= nil
+end
+
 ---Parse user input into an fd argv table.
 ---@internal
 ---@param input     string
@@ -38,10 +73,10 @@ local function build_fd_cmd(input, fd, fallback)
   local ext = nil
   local paths = {}
 
-  for token in input:gmatch("%S+") do
+  for _, token in ipairs(tokens(input)) do
     if token:match("^%.[%w]+$") then
       ext = token:sub(2)
-    elseif token:match("^[/\\]") or token:match("^%a:[/\\]") then
+    elseif is_path(token) then
       paths[#paths + 1] = token
     elseif not name then
       name = token
@@ -73,12 +108,8 @@ end
 ---@param input string
 ---@return boolean
 local function has_path_token(input)
-  for token in input:gmatch("%S+") do
-    -- CDX: narrower than build_fd_cmd's own path check (`^[/\\]` / `^%a:[/\\]`)
-    -- — a backslash token like `C:\Users` is not recognised here, so the input
-    -- still triggers default_roots (a PowerShell spawn on Windows) despite
-    -- naming a path.
-    if token:match("^[/]") or token:match("^%a:[/]") then return true end
+  for _, token in ipairs(tokens(input)) do
+    if is_path(token) then return true end
   end
   return false
 end
