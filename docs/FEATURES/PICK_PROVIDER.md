@@ -17,6 +17,10 @@ A row of a `list` can show one text and be found by another: with both `format` 
 that text is both. A match is marked where the shown text holds it (the native engine marks only rows whose two texts
 are the same).
 
+A `preview(item, surface)` of a `list` may return a description, hand its lines to `surface:set_lines`, or draw into
+`surface.winid`/`surface.bufnr` itself. fzf-lua draws its preview outside the editor, so there is no window there:
+ask `lib.nvim.pick.preview_window()` first. `on_close` of the call is where such a drawing is taken away again.
+
 ## Rows that are places in files
 
 With `location` a plugin says where a row is (file, line, column). The list then shows the file at that line, in its

@@ -434,6 +434,11 @@ local function modes_previewer(state, conf)
     define_preview = function(self, entry)
       local spec = state:spec(entry.value)
       local bufnr, winid = self.state.bufnr, self.state.winid
+      if spec and spec.render then
+        vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {})
+        spec = require("pickers.preview_modes").render(spec, winid, bufnr)
+        if not spec then return end
+      end
       if spec and spec.file then
         conf.values.buffer_previewer_maker(spec.file, bufnr, {
           bufname = self.state.bufname,

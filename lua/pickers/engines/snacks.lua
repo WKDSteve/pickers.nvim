@@ -421,6 +421,18 @@ function M.pick_item(opts)
       preview = function(ctx)
         -- `select` wraps every entry: the one that was passed in is `.item`.
         local spec = modes:spec(ctx.item.item)
+        if spec and spec.render then
+          ctx.preview:reset()
+          spec = pm.render(
+            spec,
+            ctx.preview.win and ctx.preview.win.win,
+            ctx.preview.win and ctx.preview.win.buf
+          )
+          if not spec then
+            ctx.preview:set_title(modes:label())
+            return
+          end
+        end
         if spec and spec.file then
           local proxy = setmetatable(
             { item = { file = spec.file, pos = spec.line and { spec.line, 0 } or nil } },

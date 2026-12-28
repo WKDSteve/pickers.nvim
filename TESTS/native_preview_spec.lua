@@ -556,6 +556,38 @@ do
   vim.cmd("stopinsert")
 end
 
+-- ── a preview that draws into the window itself ─────────────────────────────
+print("native preview: surface.winid and surface.bufnr")
+do
+  local provider = require("pickers.pick_provider").provider
+  local seen
+  local handle = provider.list({
+    items = { { id = 1 }, { id = 2 } },
+    text = function(item)
+      return "row " .. item.id
+    end,
+    preview = function(item, surface)
+      seen = { winid = surface.winid, bufnr = surface.bufnr }
+      if surface.bufnr then
+        vim.api.nvim_buf_set_lines(surface.bufnr, 0, -1, false, { "painted " .. item.id })
+      end
+    end,
+  })
+  local view = View.current()
+  check("what the callback painted stays", wait_for(view, "painted 1"))
+  check(
+    "it gets the window and the buffer of the preview",
+    seen ~= nil
+      and seen.winid == view.windows().preview
+      and seen.bufnr == vim.api.nvim_win_get_buf(seen.winid)
+  )
+  press(view, "<Down>")
+  check("and again for the next row", wait_for(view, "painted 2"))
+  handle.close()
+  settle()
+  vim.cmd("stopinsert")
+end
+
 -- ── a picture ───────────────────────────────────────────────────────────────
 print("native preview: a picture goes to images.nvim")
 do

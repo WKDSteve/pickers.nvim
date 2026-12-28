@@ -31,6 +31,8 @@ M.FZF_DEFAULT_HEIGHT = 20
 ---@field line integer?    1-based line to put in view (for `file` and `lines` alike).
 ---@field lines string[]?  Text shown instead of a file.
 ---@field ft string?       Filetype used to highlight `lines`.
+---@field render (fun(winid: integer|nil, bufnr: integer|nil): Pickers.PreviewSpec|nil)?  A preview that may draw by
+---itself: called when the engine shows the row, with its preview window (none on fzf-lua). Nil: it has drawn.
 
 ---@class Pickers.PreviewModes
 ---@field modes string[]
@@ -79,6 +81,18 @@ local function buffer_ready(spec)
     vim.list_extend(lines, vim.split(tostring(l), "\n", { plain = true }))
   end
   return vim.tbl_extend("force", spec, { lines = lines })
+end
+
+---The preview a `render` spec stands for, drawn into the window of an engine.
+---@param spec Pickers.PreviewSpec  one with `render`
+---@param winid integer|nil
+---@param bufnr integer|nil
+---@return Pickers.PreviewSpec|nil spec  nil: it has drawn by itself
+function M.render(spec, winid, bufnr)
+  -- a preview that throws must not take the picker down with it
+  local ok, got = pcall(spec.render, winid, bufnr)
+  if not ok then got = { lines = { "preview failed: " .. tostring(got) } } end
+  return type(got) == "table" and buffer_ready(got) or nil
 end
 
 ---The preview of `item` in the current mode, or nil when it has none there.

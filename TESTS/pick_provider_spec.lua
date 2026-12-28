@@ -1025,5 +1025,18 @@ end
 
 engines.probe = real_probe
 vim.notify = real_notify
+-- ── preview_window: fzf-lua draws its preview outside the editor ────────────
+do
+  local loader = require("pickers.engines")
+  local probe = loader.probe
+  for name, want in pairs({ fzf = false, snacks = true, telescope = true, native = true }) do
+    loader.probe = function()
+      return {}, name
+    end
+    check("preview_window of " .. name, provider.provider.available("preview_window") == want)
+  end
+  loader.probe = probe
+end
+
 print(("\n%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

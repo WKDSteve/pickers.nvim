@@ -230,6 +230,17 @@ function M.new(win, opts)
       drop_picture()
       return fill({}, nil, nil)
     end
+    if spec.render then
+      -- it may draw into the window and the buffer itself
+      drop_picture()
+      fill({}, nil, nil)
+      api.nvim_set_option_value("modifiable", true, { buf = buf })
+      local got = require("pickers.preview_modes").render(spec, win, buf)
+      if not alive() then return end
+      api.nvim_set_option_value("modifiable", false, { buf = buf })
+      if not got then return end
+      spec = got
+    end
     if spec.lines then
       drop_picture()
       local lines = {}

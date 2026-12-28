@@ -307,17 +307,23 @@ function M.list(opts)
   local preview ---@type (fun(item: any): Pickers.PreviewSpec|nil)|nil
   if type(opts.preview) == "function" then
     preview = function(item)
-      local drawn
-      local surface = {
-        set_lines = function(_, lines)
-          drawn = lines
+      return {
+        render = function(winid, bufnr)
+          local drawn
+          local surface = {
+            winid = winid,
+            bufnr = bufnr,
+            set_lines = function(_, lines)
+              drawn = lines
+            end,
+          }
+          local ok, desc = pcall(opts.preview, item, surface)
+          if not ok then return { lines = { "preview failed: " .. tostring(desc) } } end
+          if type(desc) == "table" then return desc end
+          if drawn then return { lines = drawn } end
+          return nil
         end,
       }
-      local ok, desc = pcall(opts.preview, item, surface)
-      if not ok then return { lines = { "preview failed: " .. tostring(desc) } } end
-      if type(desc) == "table" then return desc end
-      if drawn then return { lines = drawn } end
-      return nil
     end
   elseif places then
     preview = places.preview

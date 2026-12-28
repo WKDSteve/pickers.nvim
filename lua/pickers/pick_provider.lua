@@ -263,24 +263,32 @@ local function row_of(item, opts)
   return row
 end
 
----The preview of a row for the engine: the description `opts.preview` returns, or the
----lines it drew into the surface itself.
+---The preview of a row for the engine: the description `opts.preview` returns, the lines it
+---handed to `surface`, or what it drew into `surface.winid`/`surface.bufnr` itself.
 ---@param opts Lib.Pick.ListOpts
 ---@return (fun(row: table): Pickers.PreviewSpec|nil)|nil
 local function preview_of(opts)
   if not opts.preview then return nil end
   return function(row)
-    local drawn
-    local surface = {
-      set_lines = function(_, lines)
-        drawn = lines
+    return {
+      render = function(winid, bufnr)
+        local drawn
+        local surface = {
+          winid = winid,
+          bufnr = bufnr,
+          set_lines = function(_, lines)
+            drawn = lines
+          end,
+        }
+        local ok, desc = pcall(opts.preview, row.value, surface)
+        if not ok then return { lines = { "preview failed: " .. tostring(desc) } } end
+        if type(desc) == "table" then return desc end
+        if drawn then return { lines = drawn } end
+        -- nothing to show and no window to have drawn into
+        if not winid then return { lines = {} } end
+        return nil
       end,
     }
-    local ok, desc = pcall(opts.preview, row.value, surface)
-    if not ok then return nil end
-    if type(desc) == "table" then return desc end
-    if drawn then return { lines = drawn } end
-    return nil
   end
 end
 
@@ -719,6 +727,8 @@ end
 local function available(what)
   local mod, engine_name = engines.probe()
   if not mod then return false end
+  -- fzf-lua draws its preview outside the editor
+  if what == "preview_window" then return engine_name ~= "fzf" end
   local name = what:match("^builtin:(.+)$")
   if name then
     local entry = require("pickers.builtins").REGISTRY[name]

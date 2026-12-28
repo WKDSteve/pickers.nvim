@@ -846,11 +846,10 @@ function M.pick_item(opts)
           local line = (type(selected) == "table") and selected[1] or selected
           local idx = line and tonumber(line:match("\t(%d+)$"))
           -- fzf has no preview title: the first line names the modes, the current one in brackets
-          return pm.fzf_text(
-            modes:label(),
-            idx and modes:spec(opts.items[idx]),
-            tonumber(preview_lines)
-          )
+          local spec = idx and modes:spec(opts.items[idx])
+          -- no window of the editor here: the preview answers with its text
+          if spec and spec.render then spec = pm.render(spec, nil, nil) end
+          return pm.fzf_text(modes:label(), spec, tonumber(preview_lines))
         end,
         winopts = {
           on_create = function()
