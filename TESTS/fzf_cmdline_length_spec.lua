@@ -66,28 +66,46 @@ local function grep_command()
   end)
 end
 
-describe("fzf-lua grep command line", function()
-  it("stays under the cmd.exe limit with long program paths", function()
-    local reason = not_here()
-    if reason then
-      print("n/a  " .. reason)
-      return
-    end
+-- ── Checks ──────────────────────────────────────────────────────────────────
+local passed, failed = 0, 0
+
+---@param name string
+---@param cond any
+---@param detail string|nil
+local function check(name, cond, detail)
+  if cond then
+    passed = passed + 1
+    print("  ok   " .. name)
+  else
+    failed = failed + 1
+    print("  FAIL " .. name .. (detail and ("  -> " .. detail) or ""))
+  end
+end
+
+---Runs one group of checks; an error in it is a failed check, and the groups behind it still run.
+---@param name string
+---@param body fun()
+local function group(name, body)
+  local ok, err = pcall(body)
+  if not ok then check(name .. ": does not raise", false, tostring(err)) end
+end
+
+-- ── The command line of the real fzf-lua ────────────────────────────────────
+local reason = not_here()
+if reason then
+  print("n/a  " .. reason)
+else
+  group("grep command line", function()
     local command = grep_command()
     print(("length %d, rpc.lua calls %d"):format(#command, select(2, command:gsub("rpc%.lua", ""))))
     -- the actions must still be there: a command without them would be short, too
-    assert.truthy(command:find("alt-l", 1, true), "the entry actions are bound")
-    assert.truthy(#command < LIMIT, ("%d characters"):format(#command))
+    check("grep: the entry actions are bound", command:find("alt-l", 1, true))
+    check("grep: under the cmd.exe limit", #command < LIMIT, ("%d characters"):format(#command))
   end)
 
-  it("does not grow with every key that opens the list again", function()
-    local reason = not_here()
-    if reason then
-      print("n/a  " .. reason)
-      return
-    end
-    grep_command()
+  group("eight keys", function()
     local lengths = {}
+    local longest = 0
     for i = 1, 8 do
       local resumed = command_of(function()
         -- the list ended on the key; the action opens it again
@@ -97,108 +115,130 @@ describe("fzf-lua grep command line", function()
         open.fn({ "README.md" }, require("fzf-lua.config").__resume_data.opts)
       end)
       lengths[i] = #resumed
-      assert.truthy(#resumed < LIMIT, ("%d characters after %d keys"):format(#resumed, i))
+      longest = math.max(longest, #resumed)
     end
-    print("lengths " .. table.concat(lengths, " "))
-    assert.equals(lengths[2], lengths[8], "the line stays as long as it was")
+    local seen = table.concat(lengths, " ")
+    print("lengths " .. seen)
+    check("eight keys: every line under the cmd.exe limit", longest < LIMIT, seen)
+    -- the ids of fzf-lua in the line gain a digit now and then; a bind left over is a few hundred characters
+    check("eight keys: the line stays as long as it was", lengths[8] - lengths[2] < 50, seen)
   end)
+end
+
+-- ── The form of the setup actions ───────────────────────────────────────────
+local has = vim.fn.has
+
+---@param win32 0|1
+---@return table<string, function|table>
+local function setup_actions(win32)
+  vim.fn.has = function(feature)
+    if feature == "win32" then return win32 end
+    return has(feature)
+  end
+  local ok, actions = pcall(function()
+    return require("pickers.entry_actions.adapters.fzf").get_setup_actions()
+  end)
+  vim.fn.has = has
+  assert(ok, actions)
+  return actions
+end
+
+group("away from Windows", function()
+  local wrong = {}
+  for key, action in pairs(setup_actions(0)) do
+    if type(action) ~= "function" then wrong[#wrong + 1] = key end
+  end
+  check("away from Windows: plain functions", #wrong == 0, table.concat(wrong, ","))
 end)
 
-describe("fzf-lua entry actions of the setup", function()
-  local has
-
-  before_each(function()
-    has = vim.fn.has
-  end)
-
-  after_each(function()
-    vim.fn.has = has
-    package.loaded["fzf-lua.utils"] = nil
-  end)
-
-  ---@param win32 0|1
-  ---@return table<string, function|table>
-  local function setup_actions(win32)
-    vim.fn.has = function(feature)
-      if feature == "win32" then return win32 end
-      return has(feature)
-    end
-    return require("pickers.entry_actions.adapters.fzf").get_setup_actions()
-  end
-
-  it("are plain functions away from Windows", function()
-    for key, action in pairs(setup_actions(0)) do
-      assert.equals("function", type(action), key)
-    end
-  end)
-
-  it("are bound short on Windows and close the window before they run", function()
-    local closed = 0
-    local open = true
-    package.loaded["fzf-lua.utils"] = {
-      fzf_winobj = function()
-        if not open then return nil end
-        return {
-          close = function()
-            closed, open = closed + 1, false
-          end,
-        }
-      end,
-      clear_CTX = function()
-        closed = closed + 10
-      end,
-    }
+group("on Windows", function()
+  local closed, open = 0, true
+  local saved = package.loaded["fzf-lua.utils"]
+  package.loaded["fzf-lua.utils"] = {
+    fzf_winobj = function()
+      if not open then return nil end
+      return {
+        close = function()
+          closed, open = closed + 1, false
+        end,
+      }
+    end,
+    clear_CTX = function()
+      closed = closed + 10
+    end,
+  }
+  local ok, err = pcall(function()
     local actions = setup_actions(1)
+    local wrong = {}
     for key, action in pairs(actions) do
-      assert.equals("table", type(action), key)
-      assert.equals(true, action.reuse, key)
+      if type(action) ~= "table" or action.reuse ~= true then wrong[#wrong + 1] = key end
     end
+    check("on Windows: every action is bound short", #wrong == 0, table.concat(wrong, ","))
     actions["alt-u"].fn({}, {})
-    assert.equals(11, closed)
+    check(
+      "on Windows: the window is closed and the context cleared",
+      closed == 11,
+      tostring(closed)
+    )
   end)
+  package.loaded["fzf-lua.utils"] = saved
+  assert(ok, err)
+end)
 
-  it("still act in a list whose rows are places", function()
-    local config = package.loaded["fzf-lua.config"]
-    package.loaded["fzf-lua.config"] = { globals = { actions = { files = setup_actions(1) } } }
-    local places = require("pickers.entry_actions.adapters.fzf").place_actions({}, function()
+group("rows that are places", function()
+  local actions = setup_actions(1)
+  local saved = package.loaded["fzf-lua.config"]
+  package.loaded["fzf-lua.config"] = { globals = { actions = { files = actions } } }
+  local ok, places = pcall(function()
+    return require("pickers.entry_actions.adapters.fzf").place_actions({}, function()
       return {}
     end)
-    package.loaded["fzf-lua.config"] = config
-    assert.truthy(places["alt-l"], "insert link")
-    assert.truthy(places["ctrl-y"], "copy path")
   end)
+  package.loaded["fzf-lua.config"] = saved
+  assert(ok, places)
+  check("places: insert link still acts", places["alt-l"])
+  check("places: copy path still acts", places["ctrl-y"])
 end)
 
-describe("fzf-lua entry actions that open the list again", function()
-  it("drop what the runs before added to the options, in both forms of fzf-lua", function()
-    local args = {
-      "--bind=change:+reload:a",
-      '--bind=^"zero:+execute-silent(old)^"',
-      "--color=hl:-1",
-      "--bind='zero:+execute-silent(newer)'",
-      { prefix = "--bind=", value = "zero:+execute-silent(table)" },
-      { prefix = "--bind=", value = "resize:+transform:b" },
-      "--color=hl:-1",
-    }
-    local saved = { package.loaded["fzf-lua"], package.loaded["fzf-lua.config"] }
-    local resumed = false
-    package.loaded["fzf-lua"] = {
-      resume = function()
-        resumed = true
-      end,
-    }
-    package.loaded["fzf-lua.config"] = { __resume_data = { opts = { _fzf_cli_args = args } } }
-    -- the OCR key on a row without a file does nothing but open the list again
+-- ── What a resume drops ─────────────────────────────────────────────────────
+group("a resume", function()
+  local args = {
+    "--bind=change:+reload:a",
+    '--bind=^"zero:+execute-silent(old)^"',
+    "--color=hl:-1",
+    "--bind='zero:+execute-silent(newer)'",
+    { prefix = "--bind=", value = "zero:+execute-silent(table)" },
+    { prefix = "--bind=", value = "resize:+transform:b" },
+    "--color=hl:-1",
+  }
+  local saved_fzf, saved_config = package.loaded["fzf-lua"], package.loaded["fzf-lua.config"]
+  local resumed = false
+  package.loaded["fzf-lua"] = {
+    resume = function()
+      resumed = true
+    end,
+  }
+  package.loaded["fzf-lua.config"] = { __resume_data = { opts = { _fzf_cli_args = args } } }
+  -- the OCR key on a row without a file does nothing but open the list again
+  local ok, err = pcall(function()
     require("pickers.entry_actions.adapters.fzf").get_actions()["alt-u"]({}, {})
     vim.wait(2000, function()
       return resumed
     end, 5)
-    package.loaded["fzf-lua"], package.loaded["fzf-lua.config"] = saved[1], saved[2]
-    assert.truthy(resumed)
-    assert.same({
+  end)
+  package.loaded["fzf-lua"], package.loaded["fzf-lua.config"] = saved_fzf, saved_config
+  assert(ok, err)
+  check("a resume: the list is opened again", resumed)
+  check(
+    "a resume: the entries of the runs before are gone, in both forms of fzf-lua",
+    vim.deep_equal(args, {
       "--bind=change:+reload:a",
       { prefix = "--bind=", value = "resize:+transform:b" },
       "--color=hl:-1",
-    }, args)
-  end)
+    }),
+    vim.inspect(args)
+  )
 end)
+
+print(string.format("\n%d passed, %d failed", passed, failed))
+os.exit(failed == 0 and 0 or 1)

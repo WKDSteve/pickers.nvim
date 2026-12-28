@@ -3,6 +3,7 @@
 return {
   id = "pickers.reopen-fails",
   feature = "pickers.provider",
+  task = "lib.nvim/pick-grep-nach-ctrl-o-resume-wird-on-select-nicht-mehr",
   title = "a list whose engine fails when it opens again ends its call once",
   engine = "rpc",
   sizes = { { rows = 24, cols = 100 } },
