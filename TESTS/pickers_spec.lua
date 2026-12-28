@@ -9120,7 +9120,8 @@ do
   )
   check(
     "entry_actions.patch: fzf fills in ctrl-o",
-    files_actions and type(files_actions["ctrl-o"]) == "function"
+    files_actions
+      and type(files_actions["ctrl-o"]) == (vim.fn.has("win32") == 1 and "table" or "function")
   )
   -- No setup_opts.actions.files yet: fzf-lua's own defaults are the base,
   -- because a supplied table replaces them instead of merging.
@@ -9138,7 +9139,8 @@ do
   )
   check(
     "entry_actions.patch: fzf adds ours next to the defaults",
-    files_actions and type(files_actions["ctrl-a"]) == "function"
+    files_actions
+      and type(files_actions["ctrl-a"]) == (vim.fn.has("win32") == 1 and "table" or "function")
   )
   package.loaded["fzf-lua.defaults"] = prev_fzf_defaults
   package.loaded["fzf-lua.config"] = prev_fzf_cfg

@@ -79,13 +79,40 @@ local function origin_win(o)
 end
 
 ---@internal
+---fzf-lua keeps the options of a list for `resume` and writes into them on every start: its previewer adds a `zero`
+---bind (a few hundred characters, a new one each time) and a `--color` again. A list that is opened again and again
+---(see `short_bind`) grew past the limit of cmd.exe that way, so the entries of the runs before are dropped.
+---@param args any[]  `_fzf_cli_args` of those options; an entry is a string or a `{ value = ... }` of fzf-lua
+local function drop_past_runs(args)
+  local seen = {}
+  for i = #args, 1, -1 do
+    local arg = args[i]
+    if type(arg) == "string" then
+      -- `%W*`: the quoting of the shell in front of the value
+      if arg:find("^%-%-bind=%W*zero:") or seen[arg] then table.remove(args, i) end
+      seen[arg] = true
+    elseif type(arg) == "table" and type(arg.value) == "string" and arg.value:find("^zero:") then
+      table.remove(args, i)
+    end
+  end
+end
+
+---@internal
+---`resume` of fzf-lua, with the options as the first run had them.
+local function reopen()
+  local ok, config = pcall(require, "fzf-lua.config")
+  local data = ok and config.__resume_data or nil
+  local args = data and data.opts and data.opts._fzf_cli_args
+  if type(args) == "table" then drop_past_runs(args) end
+  require("fzf-lua").resume()
+end
+
+---@internal
 ---Resume the picker right after an action ran: fzf-lua always closes the
 ---running fzf process before an action callback, so this approximates a
 ---non-disruptive "stay in place" (same defer as do_open_background).
 local function resume()
-  vim.defer_fn(function()
-    require("fzf-lua").resume()
-  end, 50)
+  vim.defer_fn(reopen, 50)
 end
 
 ---@internal
@@ -345,9 +372,7 @@ local function do_cheatsheet()
       overrides = cheatsheet_overrides(),
       on_close = function()
         -- Same post-close delay `do_open_background` gives `fzf.resume()`.
-        vim.defer_fn(function()
-          require("fzf-lua").resume()
-        end, 50)
+        vim.defer_fn(reopen, 50)
       end,
     })
   end, 150)
@@ -396,6 +421,42 @@ function M.get_actions()
     actions[key] = do_system(action)
   end
   return actions
+end
+
+---`run` as an action fzf-lua binds as `print(<key>)+accept`: fzf ends, and the action runs. Without `reuse` the
+---default `hide` profile turns a function into `execute-silent(<nvim> -l <rpc.lua> ...)`, a few hundred characters
+---for every key. `reuse` also leaves the window of the ended fzf standing, so it is closed here.
+---@internal
+---@param run fun(selected: string[], o: table)
+---@return table action
+local function short_bind(run)
+  local function fn(selected, o)
+    local utils = require("fzf-lua.utils")
+    local win = utils.fzf_winobj()
+    if win then
+      win:close()
+      -- as fzf-lua does it for a list it closes itself
+      if not utils.fzf_winobj() then utils.clear_CTX() end
+    end
+    run(selected, o)
+  end
+  ON_PLACES[fn] = ON_PLACES[run]
+  return { fn = fn, reuse = true }
+end
+
+---The actions as `pickers.entry_actions.patch` hands them to fzf-lua's `setup()`. On Windows they are bound in the
+---short form: a fzf-lua that starts fzf through cmd.exe has 8191 characters for the whole command line, and with a
+---bind of the `hide` profile per action a grep does not fit (fzf ends with code 1, no list appears). The price there:
+---fzf ends on such a key, and an action that keeps the picker open resumes it.
+---@return table<string, function|table> actions
+function M.get_setup_actions()
+  local actions = M.get_actions()
+  if vim.fn.has("win32") ~= 1 then return actions end
+  local out = {}
+  for key, run in pairs(actions) do
+    out[key] = short_bind(run)
+  end
+  return out
 end
 
 return M
