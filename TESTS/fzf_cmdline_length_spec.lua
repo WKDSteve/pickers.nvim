@@ -28,14 +28,11 @@ local function one_line(cmd)
   return table.concat({ spawn.bin, unpack(spawn.args) }, " ")
 end
 
----The command line fzf-lua builds for a `pickers.engines.fzf` grep.
+---Runs `start` and hands back the command line fzf-lua then builds. The long program paths stand in for the whole
+---call, and nothing is really started.
+---@param start fun()
 ---@return string
-local function grep_command()
-  vim.opt.rtp:append(vim.g.pickers_sheets_deps["fzf-lua"])
-  local fzf = require("fzf-lua")
-  local contribution = require("pickers.entry_actions.patch").contribute()["fzf-lua"]
-  fzf.setup(contribution({}), true)
-
+local function command_of(start)
   local command
   local old_bin, old_dir = vim.env.FZF_LUA_NVIM_BIN, vim.g.fzf_lua_directory
   vim.fn.setenv("FZF_LUA_NVIM_BIN", NVIM)
@@ -45,7 +42,7 @@ local function grep_command()
     return 1
   end
   local ok, err = pcall(function()
-    require("pickers.engines.fzf").live_grep({ prompt = "Grep> " })
+    start()
     vim.wait(5000, function()
       return command ~= nil
     end, 10)
@@ -55,6 +52,18 @@ local function grep_command()
   vim.g.fzf_lua_directory = old_dir
   assert(ok, err)
   return assert(command, "fzf-lua started nothing")
+end
+
+---The command line fzf-lua builds for a `pickers.engines.fzf` grep.
+---@return string
+local function grep_command()
+  vim.opt.rtp:append(vim.g.pickers_sheets_deps["fzf-lua"])
+  local fzf = require("fzf-lua")
+  local contribution = require("pickers.entry_actions.patch").contribute()["fzf-lua"]
+  fzf.setup(contribution({}), true)
+  return command_of(function()
+    require("pickers.engines.fzf").live_grep({ prompt = "Grep> " })
+  end)
 end
 
 describe("fzf-lua grep command line", function()
@@ -69,6 +78,29 @@ describe("fzf-lua grep command line", function()
     -- the actions must still be there: a command without them would be short, too
     assert.truthy(command:find("alt-l", 1, true), "the entry actions are bound")
     assert.truthy(#command < LIMIT, ("%d characters"):format(#command))
+  end)
+
+  it("does not grow with every key that opens the list again", function()
+    local reason = not_here()
+    if reason then
+      print("n/a  " .. reason)
+      return
+    end
+    grep_command()
+    local lengths = {}
+    for i = 1, 8 do
+      local resumed = command_of(function()
+        -- the list ended on the key; the action opens it again
+        local win = require("fzf-lua.utils").fzf_winobj()
+        if win then win:close() end
+        local open = require("fzf-lua.config").globals.actions.files["ctrl-o"]
+        open.fn({ "README.md" }, require("fzf-lua.config").__resume_data.opts)
+      end)
+      lengths[i] = #resumed
+      assert.truthy(#resumed < LIMIT, ("%d characters after %d keys"):format(#resumed, i))
+    end
+    print("lengths " .. table.concat(lengths, " "))
+    assert.equals(lengths[2], lengths[8], "the line stays as long as it was")
   end)
 end)
 
@@ -134,5 +166,39 @@ describe("fzf-lua entry actions of the setup", function()
     package.loaded["fzf-lua.config"] = config
     assert.truthy(places["alt-l"], "insert link")
     assert.truthy(places["ctrl-y"], "copy path")
+  end)
+end)
+
+describe("fzf-lua entry actions that open the list again", function()
+  it("drop what the runs before added to the options, in both forms of fzf-lua", function()
+    local args = {
+      "--bind=change:+reload:a",
+      '--bind=^"zero:+execute-silent(old)^"',
+      "--color=hl:-1",
+      "--bind='zero:+execute-silent(newer)'",
+      { prefix = "--bind=", value = "zero:+execute-silent(table)" },
+      { prefix = "--bind=", value = "resize:+transform:b" },
+      "--color=hl:-1",
+    }
+    local saved = { package.loaded["fzf-lua"], package.loaded["fzf-lua.config"] }
+    local resumed = false
+    package.loaded["fzf-lua"] = {
+      resume = function()
+        resumed = true
+      end,
+    }
+    package.loaded["fzf-lua.config"] = { __resume_data = { opts = { _fzf_cli_args = args } } }
+    -- the OCR key on a row without a file does nothing but open the list again
+    require("pickers.entry_actions.adapters.fzf").get_actions()["alt-u"]({}, {})
+    vim.wait(2000, function()
+      return resumed
+    end, 5)
+    package.loaded["fzf-lua"], package.loaded["fzf-lua.config"] = saved[1], saved[2]
+    assert.truthy(resumed)
+    assert.same({
+      "--bind=change:+reload:a",
+      { prefix = "--bind=", value = "resize:+transform:b" },
+      "--color=hl:-1",
+    }, args)
   end)
 end)

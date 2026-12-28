@@ -79,13 +79,40 @@ local function origin_win(o)
 end
 
 ---@internal
+---fzf-lua keeps the options of a list for `resume` and writes into them on every start: its previewer adds a `zero`
+---bind (a few hundred characters, a new one each time) and a `--color` again. A list that is opened again and again
+---(see `short_bind`) grew past the limit of cmd.exe that way, so the entries of the runs before are dropped.
+---@param args any[]  `_fzf_cli_args` of those options; an entry is a string or a `{ value = ... }` of fzf-lua
+local function drop_past_runs(args)
+  local seen = {}
+  for i = #args, 1, -1 do
+    local arg = args[i]
+    if type(arg) == "string" then
+      -- `%W*`: the quoting of the shell in front of the value
+      if arg:find("^%-%-bind=%W*zero:") or seen[arg] then table.remove(args, i) end
+      seen[arg] = true
+    elseif type(arg) == "table" and type(arg.value) == "string" and arg.value:find("^zero:") then
+      table.remove(args, i)
+    end
+  end
+end
+
+---@internal
+---`resume` of fzf-lua, with the options as the first run had them.
+local function reopen()
+  local ok, config = pcall(require, "fzf-lua.config")
+  local data = ok and config.__resume_data or nil
+  local args = data and data.opts and data.opts._fzf_cli_args
+  if type(args) == "table" then drop_past_runs(args) end
+  require("fzf-lua").resume()
+end
+
+---@internal
 ---Resume the picker right after an action ran: fzf-lua always closes the
 ---running fzf process before an action callback, so this approximates a
 ---non-disruptive "stay in place" (same defer as do_open_background).
 local function resume()
-  vim.defer_fn(function()
-    require("fzf-lua").resume()
-  end, 50)
+  vim.defer_fn(reopen, 50)
 end
 
 ---@internal
@@ -345,9 +372,7 @@ local function do_cheatsheet()
       overrides = cheatsheet_overrides(),
       on_close = function()
         -- Same post-close delay `do_open_background` gives `fzf.resume()`.
-        vim.defer_fn(function()
-          require("fzf-lua").resume()
-        end, 50)
+        vim.defer_fn(reopen, 50)
       end,
     })
   end, 150)
