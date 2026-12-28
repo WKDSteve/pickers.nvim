@@ -398,4 +398,40 @@ function M.get_actions()
   return actions
 end
 
+---`run` as an action fzf-lua binds as `print(<key>)+accept`: fzf ends, and the action runs. Without `reuse` the
+---default `hide` profile turns a function into `execute-silent(<nvim> -l <rpc.lua> ...)`, a few hundred characters
+---for every key. `reuse` also leaves the window of the ended fzf standing, so it is closed here.
+---@internal
+---@param run fun(selected: string[], o: table)
+---@return table action
+local function short_bind(run)
+  local function fn(selected, o)
+    local utils = require("fzf-lua.utils")
+    local win = utils.fzf_winobj()
+    if win then
+      win:close()
+      -- as fzf-lua does it for a list it closes itself
+      if not utils.fzf_winobj() then utils.clear_CTX() end
+    end
+    run(selected, o)
+  end
+  ON_PLACES[fn] = ON_PLACES[run]
+  return { fn = fn, reuse = true }
+end
+
+---The actions as `pickers.entry_actions.patch` hands them to fzf-lua's `setup()`. On Windows they are bound in the
+---short form: a fzf-lua that starts fzf through cmd.exe has 8191 characters for the whole command line, and with a
+---bind of the `hide` profile per action a grep does not fit (fzf ends with code 1, no list appears). The price there:
+---fzf ends on such a key, and an action that keeps the picker open resumes it.
+---@return table<string, function|table> actions
+function M.get_setup_actions()
+  local actions = M.get_actions()
+  if vim.fn.has("win32") ~= 1 then return actions end
+  local out = {}
+  for key, run in pairs(actions) do
+    out[key] = short_bind(run)
+  end
+  return out
+end
+
 return M

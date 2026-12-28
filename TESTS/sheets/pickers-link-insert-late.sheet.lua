@@ -129,8 +129,9 @@ return {
       note = "neither into the buffer it was asked for nor into the other one",
     },
     {
-      expect = [[require("fzf-lua.utils").__CTX() ~= nil]],
-      note = "fzf-lua only hid this list and kept its own context of it",
+      -- on Windows the key ends fzf (the short bind of the entry actions), so there is nothing to hide
+      expect = [[(require("fzf-lua.utils").__CTX() ~= nil) == (vim.fn.has("win32") == 0)]],
+      note = "away from Windows fzf-lua only hid this list and kept its own context of it",
     },
     { input = "<Esc>", note = "Normal mode" },
     { wait = [[vim.fn.mode() == "n"]], timeout = 5000 },
