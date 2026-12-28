@@ -330,7 +330,7 @@ end
 user_setup()
 pickers_setup()
 check("<F1> reaches fzf, so the action of the cheatsheet runs", not f1_window(), f1_window())
-check("the action stands on f1", type((held("actions.files") or {})["f1"]) == "function")
+check("the action stands on f1", bound((held("actions.files") or {})["f1"]))
 
 fzf.setup({ keymap = { builtin = { true, ["<F1>"] = "toggle-help" } } })
 pickers_setup()
