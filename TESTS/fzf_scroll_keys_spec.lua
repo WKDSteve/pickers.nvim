@@ -177,8 +177,9 @@ made = out.keymap()
 check("also after a second installation", made.builtin["<PageDown>"] == DOWN, made)
 
 -- ── nothing to add ──────────────────────────────────────────────────────────
-local _, part = install(with({ true, ["<PageDown>"] = "hide", ["<PageUp>"] = "hide" }))
-check("both keys taken: no setup() is asked for", part == nil, part)
+local _, part =
+  install(with({ true, ["<PageDown>"] = "hide", ["<PageUp>"] = "hide", ["<F1>"] = "toggle-help" }))
+check("every key taken: no setup() is asked for", part == nil, part)
 
 -- ── the cheatsheet names the keys in force ──────────────────────────────────
 package.loaded["fzf-lua.defaults"] = {

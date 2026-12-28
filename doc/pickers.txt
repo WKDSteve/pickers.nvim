@@ -778,7 +778,8 @@ All keys are optional.  Unset keys retain their default values.
                              not the native list)
       cheatsheet           (string|string[]|false, default { "<C-/>",
                              "<M-?>" }) — show the in-picker keymap
-                             cheatsheet; fixed to f1 on fzf-lua
+                             cheatsheet; fixed to f1 on fzf-lua (fzf-lua's own
+                             <F1> help is unbound for it)
       copy_absolute        (string|string[]|false, default { "<C-y>", "[a",
                              "[f" }) — copy the selected entries' absolute
                              paths; fixed to ctrl-y on fzf-lua

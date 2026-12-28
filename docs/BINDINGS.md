@@ -139,7 +139,7 @@ Autocommands that live only as long as one picker or menu (tab groups tagging th
 | `vsplit` | `<C-v>` | patched | native `ctrl-v`, not ours | patched¹ |
 | `tab` | `<C-t>` | patched | native `ctrl-t`, not ours | patched¹ |
 | `mouse_confirm` | `<2-LeftMouse>` | patched (telescope's only gap) | native (fzf's own mouse handling) | patched¹ (native default too) |
-| `cheatsheet` | `<C-/>`, `<M-?>` | patched | fixed (`f1`) | patched¹ |
+| `cheatsheet` | `<C-/>`, `<M-?>` | patched | fixed (`f1`)³ | patched¹ |
 | `copy_absolute` | `<C-y>` · chords `[a`, `[f` | patched | fixed (`ctrl-y`) | patched¹ |
 | `copy_dirname` | `<M-y>` · chord `]a` | patched | fixed (`alt-y`) | patched¹ |
 | `copy_env_rooted` | `<M-v>` · chord `[e` | patched | fixed (`alt-v`) | patched¹ |
@@ -160,6 +160,8 @@ The path-copy/system rows carry a **direct key** (Ctrl/Alt, bound in insert *and
 ¹ snacks: pickers.nvim doesn't own `Snacks.setup()`, but snacks reads `Snacks.config.picker` each time a picker opens — so the keys are patched into that table once snacks is loaded (`pickers.entry_actions.patch`), a key you already bound winning. `keys.snacks_win()` stays exported for merging by hand.
 
 ² A key you bound in fzf-lua keeps what you gave it, unless you set it in `keys.preview_scroll_*` ([how](keymaps.md#installation-across-engines)).
+
+³ fzf-lua binds `<F1>` to its own help, which would take the key before fzf sees it. pickers.nvim therefore sets `keymap.builtin["<F1>"] = false`, so in every fzf-lua picker `<F1>` no longer toggles that help. An `<F1>` you bound yourself stays (the cheatsheet is then not on a key); so does fzf-lua's help when `keys.cheatsheet` or `keys.enable` is off.
 
 **Preview switch in `pick_item` lists.** When the items carry `previews`, `<M-c>` (`<a-c>` in snacks, `alt-c` in fzf-lua) cycles the preview mode; `preview_toggle_key` moves it per call. It is not `<M-t>`, so `copy_project_root` keeps working in those lists. All three engines put the spec's `line` in view, for `file` and `lines` specs alike. telescope and snacks centre it in their preview window. fzf-lua's preview is fzf's own text window, so there the text starts a little above the line instead (the line sits in the middle of the window, and the mode line on top says `(from line N)` when lines above were left out); fzf's scroll offset is not used, so resizing, fullscreen or `:FzfLua resume` cannot move the preview away from the current mode.
 

@@ -174,6 +174,12 @@ local function fill(keymap, resolved, setup_opts)
     end
   end
 
+  -- fzf-lua's own <F1> (its help) is a key of its window: it would take the key before fzf sees it, and the
+  -- cheatsheet action on `f1` would never run
+  local sheet = resolved.cheatsheet
+  local f1 = canon("<F1>")
+  if sheet and #sheet.lhs > 0 and not (spelled[f1] or elsewhere[f1]) then set("<F1>", false) end
+
   -- a key of an earlier installation that is not set any more: `setup(.., true)` keeps what it is not given
   for key in pairs(previous) do
     if builtin[key] == nil then

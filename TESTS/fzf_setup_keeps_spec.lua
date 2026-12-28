@@ -317,5 +317,25 @@ require("pickers.keys.adapters.fzf").patch(require("pickers.keys").resolve({}))
 check("the keys on their own: every setting stays", #lost(before) == 0, lost(before))
 check("the keys on their own: the scroll key arrives", held("keymap.builtin.<PageDown>") == DOWN)
 
+-- ── <F1>: the cheatsheet of pickers.nvim, not fzf-lua's help ────────────────
+---The action fzf-lua would run in its window for <F1>, nil or false when the key reaches fzf.
+local function f1_window()
+  local builtin = config.globals.keymap.builtin
+  return builtin["<f1>"] or builtin["<F1>"]
+end
+
+user_setup()
+pickers_setup()
+check("<F1> reaches fzf, so the action of the cheatsheet runs", not f1_window(), f1_window())
+check("the action stands on f1", type((held("actions.files") or {})["f1"]) == "function")
+
+fzf.setup({ keymap = { builtin = { true, ["<F1>"] = "toggle-help" } } })
+pickers_setup()
+check("<F1> of the user's stays", f1_window() == "toggle-help", f1_window())
+
+fzf.setup({ keymap = { builtin = { true } } })
+pickers_setup({ keys = { cheatsheet = false } })
+check("without a cheatsheet key <F1> stays fzf-lua's", f1_window() == "toggle-help", f1_window())
+
 print(("\n%d passed, %d failed"):format(passed, failed))
 if failed > 0 then os.exit(1) end
