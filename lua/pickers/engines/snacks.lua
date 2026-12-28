@@ -645,8 +645,15 @@ function M.pick_item(opts)
 
   on_screen = Picker.select(opts.items, {
     prompt = opts.prompt,
-    format_item = function(item)
-      return (type(item) == "table") and item.text or tostring(item)
+    -- with `supports_chunks` `select` asks for the row it draws, and takes highlighted pieces
+    format_item = function(item, supports_chunks)
+      if type(item) ~= "table" then return tostring(item) end
+      if not (supports_chunks and item.chunks) then return item.text end
+      local pieces = {}
+      for i, chunk in ipairs(item.chunks) do
+        pieces[i] = { chunk[1], chunk[2] }
+      end
+      return pieces
     end,
     -- `select` builds its own picker options and merges `snacks` over them, so
     -- this is the only way in -- and the only key that may travel this way:

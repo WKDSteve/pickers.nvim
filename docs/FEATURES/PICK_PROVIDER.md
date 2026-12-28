@@ -99,7 +99,8 @@ lib.nvim with `pick.auto` and a plugin that asks; with older ones everything sta
   cannot preselect rows. What was typed is kept after an action, not after `set_items` from elsewhere.
 * A producer (`items = function(emit)`) is collected first: the list opens on the last batch (`emit(batch, true)`) or
   on `handle.done()`.
-* The highlights of `format` chunks are not drawn; the joined text is shown.
+* fzf-lua draws no highlights of `format` chunks and shows the joined text. telescope, snacks (with a snacks.nvim
+  whose `select` takes highlighted pieces) and the native list draw them.
 * fzf matches the text it shows and nothing else, so on fzf-lua `text` does not count beside a `format`: a row is found
   by what it shows only.
 * A list with an action on a plain letter goes to `lib.nvim.pick`'s own list, which can bind it: the prompt of an

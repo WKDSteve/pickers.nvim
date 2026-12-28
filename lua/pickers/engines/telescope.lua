@@ -493,6 +493,22 @@ local function marks_only_matches(sorter)
   }, { __index = sorter })
 end
 
+---The display of a row whose text comes in highlighted pieces (`Pickers.Item.chunks`): telescope takes the text and
+---the columns (bytes, 0-based, end exclusive) from a function.
+---@param row Pickers.Item
+---@return fun(): string, table[]
+local function painted_display(row)
+  local highlights, col = {}, 0
+  for _, chunk in ipairs(row.chunks) do
+    local stop = col + #chunk[1]
+    if chunk[2] then highlights[#highlights + 1] = { { col, stop }, chunk[2] } end
+    col = stop
+  end
+  return function()
+    return row.text, highlights
+  end
+end
+
 ---Tell the caller of a list, one step after `actions.close`: telescope moves the cursor of the window behind the list
 ---ahead of the end of Insert mode, which only comes with the next step. A caller that reads the cursor or starts Insert
 ---mode sooner gets the wrong place. The other engines wait as well.
@@ -590,7 +606,8 @@ function M.pick_item(opts)
         results = opts.items,
         entry_maker = function(it)
           if type(it) == "table" then
-            return { value = it, display = it.text, ordinal = it.ordinal or it.text, path = it.file }
+            local display = it.chunks and painted_display(it) or it.text
+            return { value = it, display = display, ordinal = it.ordinal or it.text, path = it.file }
           end
           return { value = it, display = it, ordinal = it }
         end,
