@@ -205,6 +205,7 @@ do
         close = false,
         fn = function(sel)
           ran[#ran + 1] = sel.current.id
+          ran.typed = sel.query
         end,
       },
       quit = {
@@ -235,6 +236,7 @@ do
   end
   keys["<M-d>"]({ items = { opts.items[1] }, query = "typed" })
   check("an action with close=false gets the item", ran[1] == 1)
+  check("and what was typed", ran.typed == "typed", ran.typed)
   local again = last().opts
   check(
     "and the list opens again with the query and the cursor",

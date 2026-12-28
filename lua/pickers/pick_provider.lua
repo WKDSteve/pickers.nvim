@@ -394,18 +394,20 @@ local function list(opts)
   end
 
   ---@param values any[]
-  local function selection(values)
+  ---@param env Pickers.ItemEnv|nil
+  local function selection(values, env)
     return {
       current = values[1],
       marked = #values > 1 and values or {},
       items = values,
+      query = env and env.query,
     }
   end
 
   ---@param action Lib.Pick.Action
   ---@param env Pickers.ItemEnv
   local function run_action(action, env)
-    local sel = selection(values_of(env))
+    local sel = selection(values_of(env), env)
     open, closer, leaving = false, nil, false
     query = env.query
     cursor_key = key_of(sel.current) or cursor_key
@@ -505,7 +507,7 @@ local function list(opts)
         end
         local answer = on_select
         finish()
-        if answer then answer(values[1], selection(values)) end
+        if answer then answer(values[1], selection(values, env)) end
       end,
       on_cancel = function()
         if closed or mine ~= generation then return end
