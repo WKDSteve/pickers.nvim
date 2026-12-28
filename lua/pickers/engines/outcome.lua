@@ -12,6 +12,18 @@ local notify = require("lib.nvim.notify").create("[pickers.engines]")
 
 local M = {}
 
+-- set by `keep()`, used up by the next close that would report a dismissal
+local kept = false
+
+---The list is about to close although it is not over: an entry action ran and shows it again. That one close is no
+---dismissal. Cleared after a moment, so an action whose list never closed does not swallow a later dismissal.
+function M.keep()
+  kept = true
+  vim.defer_fn(function()
+    kept = false
+  end, 30)
+end
+
 ---The end of a call whose list never opened, as `pick_item` returns it: `on_cancel` is told, and the caller learns
 ---why at once.
 ---@param outcome Pickers.Outcome
@@ -44,6 +56,10 @@ function M.new(on_cancel, on_take)
       if mine.taken or mine.told or type(on_cancel) ~= "function" then return end
       vim.schedule(function()
         if mine.taken or mine.told then return end
+        if kept then
+          kept = false
+          return
+        end
         mine.told = true
         local ok, err = pcall(on_cancel)
         if not ok then notify.error("on_cancel failed: " .. tostring(err)) end

@@ -112,6 +112,7 @@ end
 ---running fzf process before an action callback, so this approximates a
 ---non-disruptive "stay in place" (same defer as do_open_background).
 local function resume()
+  require("pickers.engines.outcome").keep()
   vim.defer_fn(reopen, 50)
 end
 
@@ -365,6 +366,7 @@ local function cheatsheet_overrides()
 end
 
 local function do_cheatsheet()
+  require("pickers.engines.outcome").keep()
   -- Let the fzf terminal buffer finish closing before opening the panel
   -- (same wait `do_create_file` gives `vim.ui.input`, see its comment).
   vim.defer_fn(function()
