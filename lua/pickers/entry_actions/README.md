@@ -182,6 +182,11 @@ every picker engine.
 
 ## Usage
 
+On Windows the fzf-lua actions of the setup (`get_setup_actions()`) end fzf on their key instead of running while
+it stays open (the window is closed, an action that keeps the picker resumes it). fzf-lua's `hide` profile would
+otherwise bind every action as a command with the full paths of nvim and rpc.lua, and a fzf-lua that starts fzf
+through cmd.exe has only 8191 characters for the whole line: a grep then opened no list at all.
+
 `pickers.entry_actions.patch` installs all of this automatically (once each
 engine is loaded; your own bindings win on conflict), called from
 `pickers.keys.patch`. Merging by hand is only needed to bypass that:

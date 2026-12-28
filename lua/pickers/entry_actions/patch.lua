@@ -49,7 +49,7 @@ end
 ---@return fun(current: table): table|nil
 local function fzf()
   return function(current)
-    local ours = require("pickers.entry_actions.adapters.fzf").get_actions()
+    local ours = require("pickers.entry_actions.adapters.fzf").get_setup_actions()
     if vim.tbl_isempty(ours) then return nil end
     -- fzf-lua keys its global actions per provider: `actions.files` is the
     -- table the files/grep/buffers/... pickers inherit from. A flat

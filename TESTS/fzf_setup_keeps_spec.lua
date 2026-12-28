@@ -116,6 +116,12 @@ end
 -- first, while fzf-lua has not been set up in this process: the profile `default` comes with the call
 check("fzf-lua starts without options", next(config.setup_opts) == nil, config.setup_opts)
 
+---Whether `action` is one fzf-lua runs: a function, or the table of the short bind on Windows.
+local function bound(action)
+  if type(action) == "table" then action = action.fn end
+  return type(action) == "function"
+end
+
 ---What the profile `default` brings, as fzf-lua resolves it.
 local function default_look(label)
   local g = config.globals
@@ -141,7 +147,7 @@ local function default_look(label)
   )
   check(
     label .. ": the entry actions are there, enter still opens",
-    type((held("actions.files") or {})["alt-y"]) == "function" and g.actions.files["enter"] ~= nil,
+    bound((held("actions.files") or {})["alt-y"]) and g.actions.files["enter"] ~= nil,
     held("actions")
   )
 end
@@ -193,10 +199,7 @@ end
 local before = user_setup()
 pickers_setup()
 check("a table: every setting stays", #lost(before) == 0, lost(before))
-check(
-  "a table: the entry actions arrive",
-  type((held("actions.files") or {})["alt-y"]) == "function"
-)
+check("a table: the entry actions arrive", bound((held("actions.files") or {})["alt-y"]))
 check("a table: the scroll key arrives", held("keymap.builtin.<PageDown>") == DOWN)
 
 -- pickers.nvim has no key to add, so nothing shields `keymap` with a copy of it
@@ -308,7 +311,7 @@ user_setup()
 pickers_setup()
 fzf.setup({ winopts = { border = "single" } }, true)
 check("a later setup(.., true) of the user's: theirs is taken", held("winopts.border") == "single")
-check("and pickers.nvim's stays", type((held("actions.files") or {})["alt-y"]) == "function")
+check("and pickers.nvim's stays", bound((held("actions.files") or {})["alt-y"]))
 
 -- ── the keys on their own (pickers.keys.patch) ──────────────────────────────
 before = user_setup()
