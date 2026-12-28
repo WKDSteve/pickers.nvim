@@ -39,6 +39,15 @@ local SEEN = [[
   return table.concat(out, ",")
 ]]
 
+---The height of the window the callback has drawn into.
+local HEIGHT = [[
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    local first = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, 1, false)[1] or ""
+    if first:find("PAINTED", 1, true) then return vim.api.nvim_win_get_height(w) end
+  end
+  return 0
+]]
+
 ---@param engine string
 local function run(engine)
   local paths = { root, lib }
@@ -110,6 +119,9 @@ local function run(engine)
 
   if window then
     check(engine .. ": the callback paints the preview", wait_for("PAINTED one") == "PAINTED one")
+    -- a picture has to be seen: snacks gave it four of the 45 lines
+    local height = lua(HEIGHT)
+    check(engine .. ": with room for a picture", height >= 15, height .. " lines")
     key("<Down>")
     check(engine .. ": and again for the next row", wait_for("PAINTED two") == "PAINTED two")
   else

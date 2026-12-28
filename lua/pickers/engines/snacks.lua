@@ -377,6 +377,12 @@ end
 ---@internal
 local NEEDS_FILE = { jump = true, edit = true, qflist = true, qflist_all = true, loclist = true }
 
+---The layout snacks itself takes for files: the preview beside the list, or below it in a narrow editor.
+---@return string
+local function roomy_preset()
+  return vim.o.columns >= 120 and "default" or "vertical"
+end
+
 ---Pick one item from a list. Items may be plain strings (unchanged) or
 ---`Pickers.Item` tables `{ text, file? }`.
 ---
@@ -459,8 +465,9 @@ function M.pick_item(opts)
         end,
       },
       win = { input = { keys = keys }, list = { keys = keys } },
-      -- the `select` layout hides the preview by default; a feature made of previews shows it
-      layout = { preset = "select", hidden = {} },
+      -- A preview callback may draw a picture: it gets the room snacks gives the preview of a file. The `select`
+      -- layout leaves it a few lines, and hides the preview by default; a feature made of previews shows it.
+      layout = modes.callback and { preset = roomy_preset } or { preset = "select", hidden = {} },
     }
   end
 

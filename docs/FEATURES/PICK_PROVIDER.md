@@ -20,6 +20,8 @@ are the same).
 A `preview(item, surface)` of a `list` may return a description, hand its lines to `surface:set_lines`, or draw into
 `surface.winid`/`surface.bufnr` itself. fzf-lua draws its preview outside the editor, so there is no window there:
 ask `lib.nvim.pick.preview_window()` first. `on_close` of the call is where such a drawing is taken away again.
+On snacks a list with such a preview opens in its `default` layout (`vertical` below 120 columns), so a picture has
+room; one without stays in the small `select` layout.
 
 ## Rows that are places in files
 
