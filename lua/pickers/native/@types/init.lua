@@ -27,6 +27,7 @@
 ---@field keys Pickers.Native.Key[]?
 ---@field preview (fun(item: any): Pickers.PreviewSpec|nil)?  The preview of a row; with it the list has a preview window.
 ---@field preview_title (fun(item: any, spec: Pickers.PreviewSpec|nil): string|nil)?
+---@field on_move (fun(item: any))?  The row under the cursor, with every redraw.
 ---@field on_confirm (fun(view: Pickers.Native.View))?  `<CR>`; closes the list or leaves it open.
 ---@field on_close fun()?  The windows are gone, whichever way.
 
