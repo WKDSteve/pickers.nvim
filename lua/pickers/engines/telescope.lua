@@ -629,7 +629,7 @@ function M.pick_item(opts)
         end)
         if opts.on_move then
           require("lib.nvim.pick.engines.telescope").on_move(prompt, function(entry)
-            opts.on_move(entry.value)
+            opts.on_move(entry and entry.value)
           end)
         end
         if opts.places then

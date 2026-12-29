@@ -528,9 +528,12 @@ function M.pick_item(opts)
   end
 
   local placed = false
-  local function tell_row(item)
+  local function tell_row(shown)
     -- snacks tells its first row before the list is sent to `cursor`
-    if placed and item and item.idx then opts.on_move(opts.items[item.idx]) end
+    if not placed then return end
+    require("lib.nvim.pick.engines.snacks").tell_row(shown, function(item)
+      opts.on_move(item and opts.items[item.idx])
+    end)
   end
   if opts.on_cancel or opts.on_open or opts.cursor or opts.on_move then
     snacks_opts = snacks_opts or {}
@@ -540,7 +543,7 @@ function M.pick_item(opts)
       if opts.cursor then shown.list:view(opts.cursor) end
       if opts.on_move then
         placed = true
-        tell_row(shown:current())
+        tell_row(shown)
       end
       if again then
         again = false -- `Snacks.picker.resume()` shows the same list later
@@ -553,9 +556,7 @@ function M.pick_item(opts)
         if opts.on_open and outcome.again() then tell_open(true) end
       end
     end
-    if opts.on_move then snacks_opts.on_change = function(_, item)
-      tell_row(item)
-    end end
+    if opts.on_move then snacks_opts.on_change = tell_row end
   end
 
   -- The extras of `pickers.items`: what was typed before, keys of the call, and
