@@ -9,7 +9,7 @@
 local windows = vim.fn.has("win32") == 1
 
 describe("a search program of the current folder", function()
-  local dir, project, bin, cwd, path, loaded
+  local dir, project, bin, cwd, path, loaded, executable
 
   local function touch(file)
     assert(io.open(file, "w")):close()
@@ -23,6 +23,14 @@ describe("a search program of the current folder", function()
   before_each(function()
     loaded = {}
     cwd, path = vim.fn.getcwd(), vim.env.PATH
+    -- Vim counts a program of the current folder on a plain Windows, and does not where a shell has set
+    -- NoDefaultCurrentDirectoryInExePath: the spec answers as the plain one does, on every machine
+    executable = vim.fn.executable
+    local real = executable
+    vim.fn.executable = function(name)
+      if vim.uv.fs_stat(name .. ".exe") then return 1 end
+      return real(name)
+    end
     dir = vim.fs.normalize(vim.fn.tempname())
     project, bin = dir .. "/project", dir .. "/bin"
     vim.fn.mkdir(project, "p")
@@ -39,6 +47,7 @@ describe("a search program of the current folder", function()
       package.loaded[name] = saved[1]
     end
     vim.env.PATH = path
+    vim.fn.executable = executable
     vim.api.nvim_set_current_dir(cwd)
     vim.fn.delete(dir, "rf")
     require("lib.nvim.cross.executable").clear()
@@ -51,6 +60,8 @@ describe("a search program of the current folder", function()
 
   local function install(name)
     touch(bin .. "/" .. name .. ".exe")
+    -- a miss is believed for a few seconds: asked again at once
+    require("lib.nvim.cross.executable").clear()
   end
 
   it("does not count as installed", function()
