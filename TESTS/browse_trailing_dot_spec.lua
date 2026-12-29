@@ -21,7 +21,7 @@ describe("browse on a name that ends in a dot or a blank", function()
 
   after_each(function()
     package.preload["fileops.ops.file"], package.loaded["fileops.ops.file"] = preload, loaded
-    for _, name in ipairs({ "notes.", "notes " }) do
+    for _, name in ipairs(vim.fn.has("win32") == 1 and { "notes.", "notes " } or {}) do
       vim.uv.fs_unlink([[\\?\]] .. dir:gsub("/", "\\") .. "\\" .. name)
     end
     vim.fn.delete(dir, "rf")
@@ -38,7 +38,10 @@ describe("browse on a name that ends in a dot or a blank", function()
 
   for _, name in ipairs({ "notes.", "notes " }) do
     it(("leaves the neighbour of %q alone"):format(name), function()
-      if vim.fn.has("win32") ~= 1 then return end
+      if vim.fn.has("win32") ~= 1 then
+        print("n/a  only Windows drops a dot or a blank at the end of a name")
+        return
+      end
       write(dir .. "/notes")
       write(long(name))
       local browse = require("pickers.browse")
