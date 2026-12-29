@@ -167,6 +167,13 @@ group("on Windows", function()
       closed = closed + 10
     end,
   }
+  -- the action opens the list again a moment later (`vim.defer_fn`): that belongs to this group
+  local saved_fzf, resumed = package.loaded["fzf-lua"], false
+  package.loaded["fzf-lua"] = {
+    resume = function()
+      resumed = true
+    end,
+  }
   local ok, err = pcall(function()
     local actions = setup_actions(1)
     local wrong = {}
@@ -180,8 +187,11 @@ group("on Windows", function()
       closed == 11,
       tostring(closed)
     )
+    vim.wait(5000, function()
+      return resumed
+    end, 5)
   end)
-  package.loaded["fzf-lua.utils"] = saved
+  package.loaded["fzf-lua.utils"], package.loaded["fzf-lua"] = saved, saved_fzf
   assert(ok, err)
 end)
 
@@ -212,23 +222,24 @@ group("a resume", function()
     "--color=hl:-1",
   }
   local saved_fzf, saved_config = package.loaded["fzf-lua"], package.loaded["fzf-lua.config"]
-  local resumed = false
+  local resumed = 0
   package.loaded["fzf-lua"] = {
     resume = function()
-      resumed = true
+      resumed = resumed + 1
     end,
   }
   package.loaded["fzf-lua.config"] = { __resume_data = { opts = { _fzf_cli_args = args } } }
   -- the OCR key on a row without a file does nothing but open the list again
   local ok, err = pcall(function()
     require("pickers.entry_actions.adapters.fzf").get_actions()["alt-u"]({}, {})
-    vim.wait(2000, function()
-      return resumed
+    vim.wait(5000, function()
+      return resumed > 0
     end, 5)
   end)
   package.loaded["fzf-lua"], package.loaded["fzf-lua.config"] = saved_fzf, saved_config
   assert(ok, err)
-  check("a resume: the list is opened again", resumed)
+  -- 2 = the reopening of an earlier group came in here, and its own one runs after the stand-ins are gone
+  check("a resume: the list is opened again, once", resumed == 1, tostring(resumed))
   check(
     "a resume: the entries of the runs before are gone, in both forms of fzf-lua",
     vim.deep_equal(args, {
