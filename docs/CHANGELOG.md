@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a list over an open one.** On snacks the second list of `lib.nvim.pick` (or the folder list) never appeared, and its caller never heard of an end: all of them are one source to snacks, which only closes the open one then. On fzf-lua the first list never told its end, because fzf-lua built the second into its window. The open list is closed first now, and each ends once. Needs a lib.nvim with `close_open` in its fzf-lua adapter. `TESTS/pick_second_list_real_spec.lua`.
+
 [x] **A `lib.nvim.pick` list tells its caller where the cursor is (`on_move`).** On telescope, snacks, fzf-lua and the native list, also in an editor too narrow for a preview, for a key, the typed words and a list the engine brings back; `nil` when nothing matches any more. Needs a lib.nvim with `on_move`. `TESTS/pick_move_real_spec.lua`.
 
 [x] **Fix: a Markdown link to a path with a blank or a parenthesis stays whole.** The target of `ML`/`MM` and of insert-link now stands in `<…>` in that case; other paths are written as before. `TESTS/entry_places_spec.lua`.

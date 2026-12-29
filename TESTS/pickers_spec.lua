@@ -6330,6 +6330,9 @@ do
   local prev_snacks = package.loaded["snacks.picker"]
   local captured
   package.loaded["snacks.picker"] = {
+    get = function()
+      return {}
+    end,
     select = function(items, opts, on_choice)
       captured = { items = items, opts = opts, on_choice = on_choice }
     end,
@@ -6410,6 +6413,9 @@ do
   local prev_snacks = package.loaded["snacks.picker"]
   local captured
   package.loaded["snacks.picker"] = {
+    get = function()
+      return {}
+    end,
     select = function(items, opts, on_choice)
       captured = { items = items, opts = opts, on_choice = on_choice }
     end,
@@ -10330,6 +10336,9 @@ do
   local prev_snacks = package.loaded["snacks.picker"]
   local sel
   package.loaded["snacks.picker"] = {
+    get = function()
+      return {}
+    end,
     select = function(_, o, _)
       sel = o
     end,
