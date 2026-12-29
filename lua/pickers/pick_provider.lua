@@ -187,8 +187,8 @@ end
 ---@param hidden boolean|nil
 ---@return string[]
 local function fd_glob_command(glob, roots, hidden)
-  local fd = vim.fn.executable("fd") == 1 and "fd"
-    or (vim.fn.executable("fdfind") == 1 and "fdfind")
+  local fd = require("pickers.installed")("fd") and "fd"
+    or (require("pickers.installed")("fdfind") and "fdfind")
   if not fd then error("a glob needs fd") end
   local argv = { fd, "--type", "f", "--color=never", "--exclude", ".git" }
   if hidden then argv[#argv + 1] = "--hidden" end
@@ -198,7 +198,7 @@ local function fd_glob_command(glob, roots, hidden)
   end
   vim.list_extend(argv, { "--glob", glob })
   vim.list_extend(argv, roots)
-  return argv
+  return require("pickers.start_argv")(argv)
 end
 
 ---@param opts Lib.Pick.FilesOpts

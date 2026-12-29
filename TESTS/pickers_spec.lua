@@ -9231,7 +9231,7 @@ do
   check(
     "find_native: telescope rg command carries the excludes as negated globs",
     cmd
-      and cmd[1] == "rg"
+      and cmd[1] == require("pickers.start_argv")({ "rg" })[1]
       and vim.tbl_contains(cmd, "!node_modules")
       and vim.tbl_contains(cmd, "!*.min.js")
   )
@@ -9254,7 +9254,9 @@ do
   local fd_cmd = tp.find_files.find_command()
   check(
     "find_native: fd fallback uses --exclude",
-    fd_cmd and fd_cmd[1] == "fd" and vim.tbl_contains(fd_cmd, "--exclude")
+    fd_cmd
+      and fd_cmd[1] == require("pickers.start_argv")({ "fd" })[1]
+      and vim.tbl_contains(fd_cmd, "--exclude")
   )
   vim.fn.executable = function()
     return 0

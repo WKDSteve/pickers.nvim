@@ -22,8 +22,8 @@ local M = {}
 ---@internal
 ---@return string|nil  "fd" | "fdfind" | nil
 local function find_fd()
-  if vim.fn.executable("fd") == 1 then return "fd" end
-  if vim.fn.executable("fdfind") == 1 then return "fdfind" end
+  if require("pickers.installed")("fd") then return "fd" end
+  if require("pickers.installed")("fdfind") then return "fdfind" end
   return nil
 end
 
@@ -100,7 +100,7 @@ local function build_fd_cmd(input, fd, fallback)
   cmd[#cmd + 1] = "--hidden"
   cmd[#cmd + 1] = "--follow"
 
-  return cmd, paths
+  return require("pickers.start_argv")(cmd), paths
 end
 
 ---Whether the input already names at least one path to search.

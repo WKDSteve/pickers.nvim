@@ -67,15 +67,15 @@ end
 ---@return string[]|nil
 local function files_command(exclude)
   local cmd
-  if vim.fn.executable("rg") == 1 then
+  if require("pickers.installed")("rg") then
     cmd = { "rg", "--files", "--color", "never" }
     for _, g in ipairs(exclude) do
       cmd[#cmd + 1] = "-g"
       cmd[#cmd + 1] = "!" .. g
     end
   else
-    local fd = vim.fn.executable("fd") == 1 and "fd"
-      or (vim.fn.executable("fdfind") == 1 and "fdfind")
+    local fd = require("pickers.installed")("fd") and "fd"
+      or (require("pickers.installed")("fdfind") and "fdfind")
     if not fd then return nil end
     cmd = { fd, "--type", "f", "--color", "never" }
     for _, g in ipairs(exclude) do
@@ -124,7 +124,8 @@ local function telescope(exclude)
       and files_command(exclude) ~= nil
     then
       installed.find = function()
-        return files_command(exclude)
+        local cmd = files_command(exclude)
+        return cmd and require("pickers.start_argv")(cmd)
       end
       find.find_command = installed.find
       patched = true
