@@ -94,8 +94,8 @@ local function setup_double_esc()
   -- n-mode: second <Esc> → fzf aborts and fzf-lua cleans up after it
   vim.keymap.set("n", "<Esc>", function()
     local win = vim.api.nvim_get_current_win()
-    local job = vim.b[buf].terminal_job_id
-    local sent = job and pcall(vim.api.nvim_chan_send, job, "\3")
+    local channel = vim.bo[buf].channel -- 0 without a terminal
+    local sent = channel > 0 and pcall(vim.api.nvim_chan_send, channel, "\3")
     -- fzf did not answer (ctrl-c bound to something else, no job): the window goes all the same
     vim.defer_fn(function()
       if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= buf then return end
