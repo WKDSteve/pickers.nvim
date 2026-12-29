@@ -517,6 +517,18 @@ function M.pick_item(opts)
     return outcome.not_opened(outcome.new(opts.on_cancel), "telescope modules unavailable")
   end
 
+  ---The items of marked entries, in the order of the list.
+  ---@param marked table[]
+  ---@return any[]
+  local function in_order(marked)
+    table.sort(marked, function(a, b)
+      return (a.index or 0) < (b.index or 0)
+    end)
+    return vim.tbl_map(function(entry)
+      return entry.value
+    end, marked)
+  end
+
   ---What a key or `<CR>` acts on (`Pickers.ItemEnv`): the marked entries in the
   ---order of the list, else the one under the cursor; and what was typed. Read
   ---before the picker closes.
@@ -526,14 +538,7 @@ function M.pick_item(opts)
     -- telescope lets rows be marked in every list; a call without `multi` did
     -- not ask for marks and acts on the row under the cursor
     local picker = action_state.get_current_picker(bufnr)
-    local marked = opts.multi and picker and picker:get_multi_selection() or {}
-    table.sort(marked, function(a, b)
-      return (a.index or 0) < (b.index or 0)
-    end)
-    local items = {}
-    for i, entry in ipairs(marked) do
-      items[i] = entry.value
-    end
+    local items = in_order(opts.multi and picker and picker:get_multi_selection() or {})
     if #items == 0 then
       local sel = selected_entry(action_state, bufnr)
       if sel then items[1] = sel.value end
@@ -606,12 +611,27 @@ function M.pick_item(opts)
         shown = true
         if opts.on_cancel then watch(prompt, outcome) end
         if opts.on_open then
-          opts.on_open(function()
-            outcome.take()
-            if vim.api.nvim_buf_is_valid(prompt) then actions.close(prompt) end
-          end, function()
-            return action_state.get_current_picker(prompt):_get_prompt()
-          end, again)
+          opts.on_open(
+            function()
+              outcome.take()
+              if vim.api.nvim_buf_is_valid(prompt) then actions.close(prompt) end
+            end,
+            function()
+              return action_state.get_current_picker(prompt):_get_prompt()
+            end,
+            again,
+            {
+              current = function()
+                local picker = action_state.get_current_picker(prompt)
+                local entry = picker and picker:get_selection()
+                return entry and entry.value
+              end,
+              marked = function()
+                local picker = action_state.get_current_picker(prompt)
+                return in_order(picker and picker:get_multi_selection() or {})
+              end,
+            }
+          )
         end
         actions.select_default:replace(function(bufnr)
           if opts.multi then

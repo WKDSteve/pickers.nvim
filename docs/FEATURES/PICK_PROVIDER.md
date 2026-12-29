@@ -99,6 +99,8 @@ lib.nvim with `pick.auto` and a plugin that asks; with older ones everything sta
   cannot preselect rows. What was typed is kept after an action, not after `set_items` from elsewhere.
 * A producer (`items = function(emit)`) is collected first: the list opens on the last batch (`emit(batch, true)`) or
   on `handle.done()`.
+* On fzf-lua `handle.current()` is nil and `handle.marked()` is empty while the list is open (`on_move` tells the
+  row), and a list opened again starts at `cursor_key`: where its cursor is only fzf knows.
 * The highlights of `format` chunks are not drawn; the joined text is shown.
 * fzf matches the text it shows and nothing else, so on fzf-lua `text` does not count beside a `format`: a row is found
   by what it shows only.
