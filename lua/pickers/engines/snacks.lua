@@ -524,24 +524,45 @@ function M.pick_item(opts)
     end
   end
 
+  local placed = false
   ---@param back boolean|nil  the engine has brought the list back
   local function tell_open(back)
     if not opts.on_open then return end
     local shown = on_screen
-    opts.on_open(function()
-      outcome.take()
-      if not shown then return end
-      closing = true
-      vim.schedule(function()
-        closing = false
-      end)
-      shown:close()
-    end, function()
-      return shown.input:get()
-    end, back)
+    opts.on_open(
+      function()
+        outcome.take()
+        if not shown then return end
+        closing = true
+        vim.schedule(function()
+          closing = false
+        end)
+        shown:close()
+      end,
+      function()
+        return shown.input:get()
+      end,
+      back,
+      {
+        current = function()
+          -- snacks begins on its first row, before it is sent to `cursor`
+          local item = placed and shown and not shown.closed and shown:current({ resolve = false })
+          return item and opts.items[item.idx] or nil
+        end,
+        marked = function()
+          local idxs = {}
+          for _, item in ipairs(shown and not shown.closed and shown.list.selected or {}) do
+            idxs[#idxs + 1] = item.idx
+          end
+          table.sort(idxs)
+          return vim.tbl_map(function(idx)
+            return opts.items[idx]
+          end, idxs)
+        end,
+      }
+    )
   end
 
-  local placed = false
   local function tell_row(shown)
     -- snacks tells its first row before the list is sent to `cursor`
     if not placed then return end
@@ -555,10 +576,8 @@ function M.pick_item(opts)
     snacks_opts.show_empty = true
     snacks_opts.on_show = function(shown)
       if opts.cursor then shown.list:view(opts.cursor) end
-      if opts.on_move then
-        placed = true
-        tell_row(shown)
-      end
+      placed = true
+      if opts.on_move then tell_row(shown) end
       if again then
         again = false -- `Snacks.picker.resume()` shows the same list later
         type_on(shown)
