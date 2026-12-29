@@ -183,8 +183,8 @@ function M.check()
   -- ── CLI tools ─────────────────────────────────────────────────────────────
   vim.health.start("pickers.nvim — CLI tools")
 
-  local has_rg = vim.fn.executable("rg") == 1
-  local has_fd = vim.fn.executable("fd") == 1 or vim.fn.executable("fdfind") == 1
+  local has_rg = require("pickers.installed")("rg")
+  local has_fd = require("pickers.installed")("fd") or require("pickers.installed")("fdfind")
 
   if has_rg then
     vim.health.ok("ripgrep (rg) found")
@@ -192,9 +192,9 @@ function M.check()
     vim.health.warn("ripgrep (rg) not found — live_grep will not work", { "install ripgrep" })
   end
 
-  if vim.fn.executable("fd") == 1 then
+  if require("pickers.installed")("fd") then
     vim.health.ok("fd found")
-  elseif vim.fn.executable("fdfind") == 1 then
+  elseif require("pickers.installed")("fdfind") then
     vim.health.ok("fdfind found")
   else
     vim.health.warn(

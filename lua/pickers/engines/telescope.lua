@@ -29,8 +29,8 @@ local M = {}
 ---internally; these two engines shell out themselves and have to do it here.
 ---@return string|nil  "fd" | "fdfind" | nil
 local function fd_exec()
-  if vim.fn.executable("fd") == 1 then return "fd" end
-  if vim.fn.executable("fdfind") == 1 then return "fdfind" end
+  if require("pickers.installed")("fd") then return "fd" end
+  if require("pickers.installed")("fdfind") then return "fdfind" end
   return nil
 end
 
@@ -694,7 +694,17 @@ function M.pick_dir(opts)
       prompt_title = opts.prompt or "Folder",
       results_title = cheatsheet_hint(),
       finder = finders.new_oneshot_job(
-        { fd, "--type", "d", "--hidden", "--follow", "--exclude", ".git", ".", cwd },
+        require("pickers.start_argv")({
+          fd,
+          "--type",
+          "d",
+          "--hidden",
+          "--follow",
+          "--exclude",
+          ".git",
+          ".",
+          cwd,
+        }),
         {
           entry_maker = function(entry)
             return {

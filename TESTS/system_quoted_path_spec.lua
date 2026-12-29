@@ -51,10 +51,15 @@ describe("system search prompt", function()
   it("takes a quoted path with spaces as one root", function()
     local source = submit([["C:\Program Files" init .lua]])
     assert.are.same({ [[C:\Program Files]] }, source.roots)
-    assert.are.same(
-      { "fd", "init", [[C:\Program Files]], "--extension", "lua", "--hidden", "--follow" },
-      source.find_command
-    )
+    assert.are.same({
+      require("pickers.start_argv")({ "fd" })[1],
+      "init",
+      [[C:\Program Files]],
+      "--extension",
+      "lua",
+      "--hidden",
+      "--follow",
+    }, source.find_command)
   end)
 
   it("keeps a quoted name with spaces whole and a trailing backslash of a root", function()

@@ -46,8 +46,8 @@ local M = {}
 ---internally; these two engines shell out themselves and have to do it here.
 ---@return string|nil  "fd" | "fdfind" | nil
 local function fd_exec()
-  if vim.fn.executable("fd") == 1 then return "fd" end
-  if vim.fn.executable("fdfind") == 1 then return "fdfind" end
+  if require("pickers.installed")("fd") then return "fd" end
+  if require("pickers.installed")("fdfind") then return "fdfind" end
   return nil
 end
 

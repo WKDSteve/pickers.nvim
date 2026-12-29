@@ -114,8 +114,8 @@ end
 ---@internal
 ---@return string|nil  "fd" | "fdfind" | nil
 local function fd_exec()
-  if vim.fn.executable("fd") == 1 then return "fd" end
-  if vim.fn.executable("fdfind") == 1 then return "fdfind" end
+  if require("pickers.installed")("fd") then return "fd" end
+  if require("pickers.installed")("fdfind") then return "fdfind" end
   return nil
 end
 
@@ -147,7 +147,10 @@ end
 local function multi_root_cmd(roots, find)
   local fd = fd_exec() or "fd"
   -- the `.` is the pattern: without one fd takes the first folder for it
-  local parts = { fd, fd_opts_string(find), "." }
+  -- cmd.exe looks in the current folder first: the program by its full path, quoted
+  local program = require("pickers.start_argv")({ fd })[1]
+  if program ~= fd then program = vim.fn.shellescape(program) end
+  local parts = { program, fd_opts_string(find), "." }
   for _, r in ipairs(roots) do
     parts[#parts + 1] = vim.fn.shellescape(r)
   end
