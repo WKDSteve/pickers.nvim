@@ -1010,11 +1010,7 @@ local function replace_open()
 end
 
 for _, name in ipairs({ "pick_files", "live_grep", "smart", "pick_item", "pick_dir" }) do
-  local engine = M[name]
-  local function open(...)
-    require("lib.nvim.pick.engines.fzf_lua").close_open()
-    return engine(...)
-  end
+  local open = M[name]
   M[name] = function(opts, ...)
     -- a folder that is really called `$NAME` is searched, previewed and opened as that one
     require("pickers.engines.literal").install("fzf-lua")
