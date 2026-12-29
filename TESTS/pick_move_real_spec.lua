@@ -72,7 +72,7 @@ local function run(engine)
         local function add(word)
           return function(item) table.insert(_G.log, word .. (item or "")) end
         end
-        require("lib.nvim.pick").list({
+        _G.list = require("lib.nvim.pick").list({
           items = { "one", "two", "three" },
           cursor_key = "two",
           on_move = add(""),
@@ -83,14 +83,24 @@ local function run(engine)
       { paths, engine }
     )
     said("two", "the row it opens on, and no other on the way there")
+    lua([[_G.list.set_items({ "zero", "two", "three", "four" }, { cursor_key = "two" })]])
+    vim.wait(1500)
+    said("two", "new rows open the list again, the same one is under the cursor")
     vim.rpcrequest(chan, "nvim_input", "three")
     said("two three", "the row the typed words leave")
-    vim.rpcrequest(chan, "nvim_input", "<C-w>")
-    vim.wait(600)
-    vim.rpcrequest(chan, "nvim_input", "<Down>")
-    vim.wait(600)
-    vim.rpcrequest(chan, "nvim_input", "<Up>")
-    vim.wait(600)
+    ---fzf tells it from a process of its own, a moment later: until nothing has come for a while.
+    local function settled()
+      local before
+      vim.wait(15000, function()
+        local same = before == log()
+        before = log()
+        return same
+      end, 900)
+    end
+    for _, k in ipairs({ "<C-w>", "<Down>", "<Up>" }) do
+      vim.rpcrequest(chan, "nvim_input", k)
+      settled()
+    end
     local moves = vim.split(log(), " ")
     check(engine .. ": keys move it, too", #moves > 3, log())
     vim.rpcrequest(chan, "nvim_input", "<CR>")
