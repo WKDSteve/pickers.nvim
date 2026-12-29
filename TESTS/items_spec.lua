@@ -529,6 +529,9 @@ do
   local prev_snacks = package.loaded["snacks.picker"]
   local captured
   package.loaded["snacks.picker"] = {
+    get = function()
+      return {}
+    end,
     select = function(list, o, on_choice)
       captured = { items = list, opts = o, on_choice = on_choice }
     end,

@@ -373,6 +373,20 @@ local function type_on(picker)
   end)
 end
 
+---Close the list of `Snacks.picker.select` that is open, before the next one opens. All of them are one source to
+---snacks, and a second call for the source of an open list only closes that list: the new one would never appear, and
+---its caller never hear of an end.
+---@internal
+---@param Picker table
+---@return boolean closed
+local function close_open_select(Picker)
+  local open = Picker.get({ source = "select" })
+  for _, picker in ipairs(open) do
+    picker:close()
+  end
+  return #open > 0
+end
+
 ---The actions of snacks that cannot do without a file.
 ---@internal
 local NEEDS_FILE = { jump = true, edit = true, qflist = true, qflist_all = true, loclist = true }
@@ -656,6 +670,7 @@ function M.pick_item(opts)
     end
   end
 
+  again = close_open_select(Picker) or again
   on_screen = Picker.select(opts.items, {
     prompt = opts.prompt,
     format_item = function(item)
@@ -761,6 +776,7 @@ function M.pick_dir(opts)
             return item.text
           end,
         }
+        close_open_select(Picker)
         Picker.select(items, select_opts, function(item)
           if item then opts.on_select(item.file) end
         end)

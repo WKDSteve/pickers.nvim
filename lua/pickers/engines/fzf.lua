@@ -998,7 +998,11 @@ end
 -- deferred until it is done instead of blocking the editor on fzf-lua's own call. By then a list may have been closed
 -- by its caller or replaced: it is not opened any more, because fzf-lua would build the next one into it.
 for _, name in ipairs({ "pick_files", "live_grep", "smart", "pick_item", "pick_dir" }) do
-  local open = M[name]
+  local engine = M[name]
+  local function open(...)
+    require("lib.nvim.pick.engines.fzf_lua").close_open()
+    return engine(...)
+  end
   M[name] = function(opts, ...)
     -- a folder that is really called `$NAME` is searched, previewed and opened as that one
     require("pickers.engines.literal").install("fzf-lua")
