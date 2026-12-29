@@ -768,6 +768,48 @@ local function open_list(fzf, lines, exec_opts, outcome)
   return require("pickers.engines.outcome").not_opened(outcome, reason)
 end
 
+---Length of the well-formed UTF-8 character at `i`, or nil. `string.byte` and
+---the ranges of the Unicode standard: `vim.str_utf_pos` does not validate.
+---@param s string
+---@param i integer
+---@return integer|nil
+local function utf8_len(s, i)
+  local lead = s:byte(i)
+  if lead < 0x80 then return 1 end
+  local len = (lead >= 0xC2 and lead < 0xE0 and 2)
+    or (lead >= 0xE0 and lead < 0xF0 and 3)
+    or (lead >= 0xF0 and lead < 0xF5 and 4)
+  if not len then return nil end
+  -- the second byte is narrower after these leads (overlong, surrogate, too high)
+  local low = (lead == 0xE0 and 0xA0) or (lead == 0xF0 and 0x90) or 0x80
+  local high = (lead == 0xED and 0x9F) or (lead == 0xF4 and 0x8F) or 0xBF
+  for k = 1, len - 1 do
+    local byte = s:byte(i + k)
+    if not byte or byte < low or byte > high then return nil end
+    low, high = 0x80, 0xBF
+  end
+  return len
+end
+
+---`text` as fzf hands it back unchanged. It strips escape sequences (with
+---`--ansi`), applies a backspace, drops SO/SI and repairs invalid UTF-8, and a
+---row that comes back different is not found in `by_line`. Each such byte is
+---shown as "?" instead.
+---@param text string
+---@return string
+local function unchanged_by_fzf(text)
+  -- every control byte but tab (the callers decide about it) and line breaks
+  text = text:gsub("[%z\1-\8\11\12\14-\31\127]", "?")
+  if not text:find("[\128-\255]") then return text end
+  local out, i = {}, 1
+  while i <= #text do
+    local len = utf8_len(text, i)
+    out[#out + 1] = len and text:sub(i, i + len - 1) or "?"
+    i = i + (len or 1)
+  end
+  return table.concat(out)
+end
+
 ---The shown text of an item: one line and no tab, which separates the hidden
 ---fields. A line break would make two rows of it, neither known to `by_line`.
 ---@internal
@@ -776,7 +818,7 @@ end
 ---@return string
 local function row_text(it, keep_tab)
   local text = tostring((type(it) == "table") and it.text or it)
-  return (text:gsub(keep_tab and "[\r\n]+" or "[\r\n\t]+", " "))
+  return unchanged_by_fzf((text:gsub(keep_tab and "[\r\n]+" or "[\r\n\t]+", " ")))
 end
 
 ---Pick one item from a list (used by repos / collection sources, and by
