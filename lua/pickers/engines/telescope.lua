@@ -705,6 +705,13 @@ function M.pick_item(opts)
           })
         end
         if map then
+          if opts.multi and opts.mark_key then
+            map({ "i", "n" }, opts.mark_key, function(prompt_bufnr)
+              actions.toggle_selection(prompt_bufnr)
+              actions.move_selection_worse(prompt_bufnr)
+            end, { desc = "mark the row", nowait = true })
+            claim_longer(map, opts.mark_key)
+          end
           for _, key in ipairs(opts.keys or {}) do
             map({ "i", "n" }, key.key, function(prompt_bufnr)
               local env = env_of(prompt_bufnr)

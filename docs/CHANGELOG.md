@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **`mark_key` of a `lib.nvim.pick` list.** One more key that marks the row and goes to the next one, on telescope, snacks, fzf-lua and the native list, for a list whose own action takes `<Tab>`. Needs a lib.nvim with `mark_key`. `TESTS/pick_mark_key_real_spec.lua`.
+
 [x] **Fix: a key of a list acts at once on telescope.** `<C-r>` waited for 'timeoutlen' (1 s), because telescope has longer keys that begin with it (`<C-r><C-w>` and three more). A list that binds such a key does without the longer ones. `TESTS/pick_key_at_once_real_spec.lua`.
 
 [x] **The parts of a `lib.nvim.pick` row are drawn in their colours.** The highlight groups of `format` counted only on the native list; now also on telescope, snacks and fzf-lua. What is matched, reported and chosen stays the plain text. `TESTS/pick_colors_real_spec.lua`.

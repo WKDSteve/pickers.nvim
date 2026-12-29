@@ -485,6 +485,7 @@ local function list(opts)
       query = query,
       cursor = cursor,
       multi = opts.marks ~= false,
+      mark_key = opts.mark_key,
       preview = preview_of(opts),
       places = places_of(opts.location, rows, title or "Items", function(how, run)
         if ended_before(mine) then return false end

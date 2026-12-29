@@ -18,6 +18,10 @@ that text is both. A match is marked where the shown text holds it (the native e
 are the same). The highlight groups of `format` parts are drawn on every engine; on fzf-lua as the colours they have
 when the list opens, so a colour scheme set while it is open shows in the next one.
 
+With `mark_key` a list names one more key that marks the row and goes to the next one, beside the engine's own
+(`<Tab>`), for a list whose own action takes `<Tab>`. Every engine binds it, in place of what the engine has on that key.
+On fzf-lua it must be a key fzf has a name for and the terminal passes on.
+
 A `preview(item, surface)` of a `list` may return a description, hand its lines to `surface:set_lines`, or draw into
 `surface.winid`/`surface.bufnr` itself. fzf-lua draws its preview outside the editor, so there is no window there:
 ask `lib.nvim.pick.preview_window()` first. `on_close` of the call is where such a drawing is taken away again.

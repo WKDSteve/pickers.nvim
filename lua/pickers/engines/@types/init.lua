@@ -87,6 +87,7 @@
 ---@field preview (fun(item: string|Pickers.Item): Pickers.PreviewSpec|nil)?  A preview worked out per item (a file, or lines); takes the place of the items' own `file`/`previews`.
 ---@field query string?                  What is typed in the prompt when the list opens.
 ---@field multi boolean?                 `<CR>` reports every marked row (`env.items`), not only the one under the cursor. Marking itself is the engine's own (`<Tab>`).
+---@field mark_key string?               With `multi`, one more key that marks the row and goes to the next one, beside the engine's own.
 ---@field keys Pickers.ItemKey[]?        Keys of this call. The engine closes the list and calls `run` in a later step, when the window behind it has the focus.
 ---@field on_cancel fun()?               The list was dismissed without a choice. Called once, never after `on_select` or a key.
 ---@field on_move fun(item: string|Pickers.Item|nil)?  The row under the cursor, whenever the engine sets it (also the same one again), with or without a preview; nil when nothing matches.

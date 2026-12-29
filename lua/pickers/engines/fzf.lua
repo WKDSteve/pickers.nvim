@@ -618,7 +618,10 @@ local function with_outcome(opts, exec_opts)
     end
   end
   exec_opts.winopts = winopts
-  if opts.cursor then exec_opts.keymap = { fzf = { load = ("pos(%d)"):format(opts.cursor) } } end
+  if opts.cursor then
+    exec_opts.keymap = exec_opts.keymap or { fzf = {} }
+    exec_opts.keymap.fzf.load = ("pos(%d)"):format(opts.cursor)
+  end
   return exec_opts, outcome
 end
 
@@ -738,6 +741,12 @@ local function with_extras(opts, lines, exec_opts)
     end
   end
   local pm = require("pickers.preview_modes")
+  if opts.multi and opts.mark_key then
+    local key = pm.fzf_key(opts.mark_key)
+    -- not what a list of files has on it
+    exec_opts.actions[key] = nil
+    exec_opts.keymap = { fzf = { [key] = "toggle+down" } }
+  end
   for _, key in ipairs(keys) do
     -- a plain action: fzf-lua closes fzf, then calls it
     exec_opts.actions[pm.fzf_key(key.key)] = function(selected, o)

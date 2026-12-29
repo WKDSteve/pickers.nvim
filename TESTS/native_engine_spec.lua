@@ -328,6 +328,16 @@ do
   settle()
   check("closing the windows is a dismissal, reported once", cancelled == 1, cancelled)
 
+  view = open({ mark_key = "<C-e>" })
+  press(view, "<C-e>")
+  same("one more key that marks", { view.current(), view.marked() }, { "two", { "one" } })
+  view.close()
+  view = open({ mark_key = "<C-e>", multi = false })
+  check("not bound without marks", not pcall(press, view, "<C-e>"))
+  view.close()
+  settle()
+  cancelled = 1
+
   view = open({ cursor = 3 })
   check("the cursor opens on the row asked for", view.current() == "three", view.current())
   press(view, "<Tab>")

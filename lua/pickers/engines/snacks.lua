@@ -626,6 +626,10 @@ function M.pick_item(opts)
 
     snacks_opts.actions = snacks_opts.actions or {}
     local bound = {}
+    if opts.multi and opts.mark_key then
+      bound[pm.snacks_key(opts.mark_key)] =
+        { "select_and_next", mode = { "i", "n" }, desc = "mark the row" }
+    end
     for i, key in ipairs(opts.keys or {}) do
       local name = "pickers_item_key_" .. i
       snacks_opts.actions[name] = function(picker)

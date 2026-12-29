@@ -119,6 +119,19 @@ local function with_actions(own, close)
   return keys
 end
 
+---The key of the caller that marks, beside those of the configuration.
+---@param key string
+---@return Pickers.Native.Key
+local function mark_key(key)
+  return {
+    key = key,
+    desc = "mark the row",
+    fn = function(v)
+      v.toggle_mark(1)
+    end,
+  }
+end
+
 ---@param opts Pickers.PickItemOpts
 ---@return false|nil opened  false: nothing opened, `on_cancel` is told
 ---@return string|nil reason
@@ -153,6 +166,7 @@ function M.pick_item(opts)
 
   ---@type Pickers.Native.Key[]
   local keys = {}
+  if opts.multi and opts.mark_key then keys[1] = mark_key(opts.mark_key) end
   for _, key in ipairs(opts.keys or {}) do
     keys[#keys + 1] = {
       key = key.key,
@@ -279,6 +293,7 @@ function M.list(opts)
 
   ---@type Pickers.Native.Key[]
   local keys = {}
+  if opts.marks ~= false and opts.mark_key then keys[1] = mark_key(opts.mark_key) end
   local names = {}
   for name, action in pairs(opts.actions or {}) do
     if type(action) == "table" and action.key and action.fn then names[#names + 1] = name end
