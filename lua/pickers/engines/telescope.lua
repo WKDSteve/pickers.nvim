@@ -493,6 +493,28 @@ local function marks_only_matches(sorter)
   }, { __index = sorter })
 end
 
+---Let a key of a call act at once. telescope binds its own keys, and those of the user's telescope setup, after
+---`attach_mappings`: one that begins with this key (`<C-r><C-w>` for `<C-r>`) would make it wait for 'timeoutlen', and
+---`nowait` does not count against a longer mapping of the same buffer. A key claimed with `false` is not bound.
+---@internal
+---@param map function  the `map` of `attach_mappings`
+---@param key string
+local function claim_longer(map, key)
+  local function raw(lhs)
+    return vim.api.nvim_replace_termcodes(lhs, true, true, true)
+  end
+  local short = raw(key)
+  local values = require("telescope.config").values
+  for _, bound in ipairs({ require("telescope.mappings").default_mappings, values.mappings or {} }) do
+    for mode, keys in pairs(bound) do
+      for lhs in pairs(keys) do
+        local long = raw(lhs)
+        if #long > #short and vim.startswith(long, short) then map(mode, lhs, false) end
+      end
+    end
+  end
+end
+
 ---How telescope draws a row whose parts have highlights.
 ---@internal
 ---@param it Pickers.Item
@@ -689,7 +711,8 @@ function M.pick_item(opts)
               outcome.take()
               actions.close(prompt_bufnr)
               after_close(key.run, env)
-            end, { desc = key.desc })
+            end, { desc = key.desc, nowait = true })
+            claim_longer(map, key.key)
           end
         end
         if modes and modes.key and map then

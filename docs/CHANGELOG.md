@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **Fix: a key of a list acts at once on telescope.** `<C-r>` waited for 'timeoutlen' (1 s), because telescope has longer keys that begin with it (`<C-r><C-w>` and three more). A list that binds such a key does without the longer ones. `TESTS/pick_key_at_once_real_spec.lua`.
+
 [x] **The parts of a `lib.nvim.pick` row are drawn in their colours.** The highlight groups of `format` counted only on the native list; now also on telescope, snacks and fzf-lua. What is matched, reported and chosen stays the plain text. `TESTS/pick_colors_real_spec.lua`.
 
 [x] **Fix: the handle of a `lib.nvim.pick` list says where the cursor is.** `current()` was always nil and `marked()` always empty on telescope and snacks. And `set_items`, `append`, `set_title` and `refresh` open the list on the row the cursor was on, not on the one of the first call. On fzf-lua only fzf knows. `TESTS/pick_handle_real_spec.lua`.

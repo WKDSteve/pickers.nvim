@@ -320,6 +320,7 @@ do
     "telescope.pickers",
     "telescope.finders",
     "telescope.config",
+    "telescope.mappings",
     "telescope.actions",
     "telescope.actions.state",
     "telescope.previewers",
@@ -349,6 +350,7 @@ do
       return o
     end,
   }
+  package.loaded["telescope.mappings"] = { default_mappings = {} }
   package.loaded["telescope.config"] = {
     values = {
       generic_sorter = function()
