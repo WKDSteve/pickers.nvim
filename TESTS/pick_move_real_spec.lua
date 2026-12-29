@@ -75,7 +75,7 @@ local function run(engine)
         _G.list = require("lib.nvim.pick").list({
           items = { "one", "two", "three" },
           cursor_key = "two",
-          on_move = add(""),
+          on_move = function(item) add("")(item or "nil") end,
           on_select = add("select-"),
           on_cancel = add("cancel"),
         })
@@ -88,6 +88,10 @@ local function run(engine)
     said("two", "new rows open the list again, the same one is under the cursor")
     vim.rpcrequest(chan, "nvim_input", "three")
     said("two three", "the row the typed words leave")
+    vim.rpcrequest(chan, "nvim_input", "zzqq")
+    said("two three nil", "nothing matches: nil, once")
+    vim.rpcrequest(chan, "nvim_input", "<BS><BS><BS><BS>")
+    said("two three nil three", "the same row again when it is back")
     ---fzf tells it from a process of its own, a moment later: until nothing has come for a while.
     local function settled()
       local before

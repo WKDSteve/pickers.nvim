@@ -308,7 +308,8 @@ function M.open(spec)
       local one, one_idx = session:rows(cur, cur)
       item, at = one[1], one_idx[1] or false
     end
-    if spec.on_move and item ~= nil then spec.on_move(item) end
+    -- an empty list says nothing while it is still searched
+    if spec.on_move and (item ~= nil or (n == 0 and not session:busy())) then spec.on_move(item) end
     -- the caller may have closed the list
     if preview and not closed then
       -- the preview follows the row under the cursor; the same row is not read again
