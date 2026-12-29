@@ -593,6 +593,37 @@ do
   check("a dismissal is reported once and stops the producer", cancelled == 1 and stopped == 1)
   check("the handle knows", streamed.is_closed())
 
+  -- on_move: an empty list says nothing while a long one is still searched
+  local long_list, under = {}, {}
+  for i = 1, 120000 do
+    long_list[i] = ("row %d "):format(i) .. ("x"):rep(80)
+  end
+  long_list[#long_list + 1] = "zebra"
+  local long = provider.list({
+    items = long_list,
+    on_move = function(item)
+      local word = item and item:match("^%a+") or "nil"
+      if under[#under] ~= word then under[#under + 1] = word end
+    end,
+  })
+  local lview = View.current()
+  lview.settle()
+  ---Without `settle`: the list is drawn between the slices of the search, as when a user types.
+  local function type_until(text, word)
+    local buf = api.nvim_win_get_buf(lview.windows().prompt)
+    api.nvim_buf_set_lines(buf, 0, -1, false, { text })
+    api.nvim_exec_autocmds("TextChangedI", { buffer = buf })
+    vim.wait(20000, function()
+      return under[#under] == word
+    end, 5)
+  end
+  type_until("", "row")
+  type_until("zebra", "zebra")
+  type_until("zebraqq", "nil")
+  same("on_move: nil only when the search is through", under, { "row", "zebra", "nil" })
+  long.close()
+  settle()
+
   -- close() of the handle is silent
   cancelled = 0
   local quiet = provider.list({

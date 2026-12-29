@@ -12,7 +12,7 @@
 --- without places those keys of telescope and snacks say that there is no file.
 --- With a lib.nvim that has no such module `location` counts for nothing.
 ---
---- `on_move` gets every row an engine puts its cursor on; that the caller hears
+--- `on_move` gets every row an engine puts its cursor on, nil for none; that the caller hears
 --- of each one once, and of none after the end, is lib.nvim's part
 --- (`lib.nvim.pick.move`).
 ---
@@ -477,7 +477,7 @@ local function list(opts)
       end),
       keys = keys,
       on_move = opts.on_move and function(row)
-        if not closed and mine == generation then opts.on_move(row.value) end
+        if not closed and mine == generation then opts.on_move(row and row.value) end
       end or nil,
       on_take = function()
         if mine == generation then leaving = true end
