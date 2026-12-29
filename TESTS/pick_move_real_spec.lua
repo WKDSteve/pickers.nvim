@@ -115,8 +115,6 @@ end
 
 if not lib then
   print("n/a  lib.nvim is not on the runtimepath")
-elseif vim.fn.filereadable(lib .. "/lua/lib/nvim/pick/move.lua") ~= 1 then
-  print("n/a  this lib.nvim has no `on_move`")
 else
   for _, engine in ipairs({ "native", "snacks", "telescope", "fzf" }) do
     local ok, err = pcall(run, engine)
