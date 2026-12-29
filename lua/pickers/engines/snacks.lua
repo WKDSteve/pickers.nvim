@@ -527,12 +527,21 @@ function M.pick_item(opts)
     end, back)
   end
 
-  if opts.on_cancel or opts.on_open or opts.cursor then
+  local placed = false
+  local function tell_row(item)
+    -- snacks tells its first row before the list is sent to `cursor`
+    if placed and item and item.idx then opts.on_move(opts.items[item.idx]) end
+  end
+  if opts.on_cancel or opts.on_open or opts.cursor or opts.on_move then
     snacks_opts = snacks_opts or {}
     -- an empty list must still open, or nothing would ever report it closed
     snacks_opts.show_empty = true
     snacks_opts.on_show = function(shown)
       if opts.cursor then shown.list:view(opts.cursor) end
+      if opts.on_move then
+        placed = true
+        tell_row(shown:current())
+      end
       if again then
         again = false -- `Snacks.picker.resume()` shows the same list later
         type_on(shown)
@@ -544,6 +553,9 @@ function M.pick_item(opts)
         if opts.on_open and outcome.again() then tell_open(true) end
       end
     end
+    if opts.on_move then snacks_opts.on_change = function(_, item)
+      tell_row(item)
+    end end
   end
 
   -- The extras of `pickers.items`: what was typed before, keys of the call, and

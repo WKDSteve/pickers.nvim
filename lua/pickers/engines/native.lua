@@ -195,6 +195,7 @@ function M.pick_item(opts)
     query = opts.query,
     cursor = opts.cursor,
     multi = opts.multi == true,
+    on_move = opts.on_move,
     keys = with_actions(keys, function(v)
       outcome.take()
       v.close()
@@ -348,6 +349,9 @@ function M.list(opts)
     query = opts.query,
     cursor_key = opts.cursor_key,
     keys = with_actions(keys, finish),
+    on_move = opts.on_move and function(item)
+      if not ended then opts.on_move(item) end
+    end or nil,
     on_confirm = function(v)
       if ended then return end
       local sel = selection(v)

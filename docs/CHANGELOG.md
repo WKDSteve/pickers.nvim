@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **A `lib.nvim.pick` list tells its caller where the cursor is (`on_move`).** On telescope, snacks, fzf-lua and the native list, also in an editor too narrow for a preview, for a key, the typed words and a list the engine brings back. Needs a lib.nvim with `on_move`. `TESTS/pick_move_real_spec.lua`.
+
 [x] **Fix: a Markdown link to a path with a blank or a parenthesis stays whole.** The target of `ML`/`MM` and of insert-link now stands in `<…>` in that case; other paths are written as before. `TESTS/entry_places_spec.lua`.
 
 [x] **Fix: the system search takes a folder with spaces in its path.** The prompt was split at every blank, so `C:\Program Files` searched `C:\Program` for `Files`. Double quotes now keep such a word together, and a backslash path no longer starts the lookup of the drives. `TESTS/system_quoted_path_spec.lua`.

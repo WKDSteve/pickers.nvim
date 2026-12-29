@@ -12,6 +12,10 @@
 --- without places those keys of telescope and snacks say that there is no file.
 --- With a lib.nvim that has no such module `location` counts for nothing.
 ---
+--- `on_move` gets every row an engine puts its cursor on; that the caller hears
+--- of each one once, and of none after the end, is lib.nvim's part
+--- (`lib.nvim.pick.move`).
+---
 --- What the engines cannot do, and what happens instead:
 ---   * A list is not redrawn in place: `set_items`, `append`, `set_title` and an
 ---     action with `close = false` close it and open it again, with the cursor on
@@ -472,6 +476,9 @@ local function list(opts)
         return true
       end),
       keys = keys,
+      on_move = opts.on_move and function(row)
+        if not closed and mine == generation then opts.on_move(row.value) end
+      end or nil,
       on_take = function()
         if mine == generation then leaving = true end
       end,
@@ -751,6 +758,7 @@ M.provider = {
   serves = serves,
   engine = chosen_engine,
   location = true,
+  on_move = true,
 }
 
 ---Sign in as the provider of `lib.nvim.pick` (again: the earlier sign-in is replaced).
