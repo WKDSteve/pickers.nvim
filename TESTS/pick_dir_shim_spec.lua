@@ -52,7 +52,12 @@ describe("pick_dir and a .cmd shim of fd", function()
         return dir .. "/" .. found
       end,
     }
-    package.loaded["snacks.picker"] = { select = none }
+    package.loaded["snacks.picker"] = {
+      select = none,
+      get = function()
+        return {}
+      end,
+    }
     package.loaded["telescope.builtin"] = {}
     package.loaded["telescope.pickers"] = {
       new = function()
