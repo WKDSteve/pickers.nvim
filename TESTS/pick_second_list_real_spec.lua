@@ -139,17 +139,21 @@ local function run(engine)
     said("c-cancel c-close d-cancel d-close", "each of these two ends once, too")
 
     if engine == "snacks" and vim.fn.executable("fd") == 1 then
+      local folders = vim.fn.tempname()
+      vim.fn.mkdir(folders .. "/the-only-folder", "p")
       lua([[_G.log = {} open("f")]])
       shows("f-two")
       lua(
         [[require("pickers.engines.snacks").pick_dir({ prompt = "Folder", cwd = ..., on_select = function() end })]],
-        { root }
+        -- one folder only: of many, fd's order decides which rows are on the screen
+        { folders }
       )
-      check("snacks: the folder list is there, over an open list", shows("TESTS"))
+      check("snacks: the folder list is there, over an open list", shows("the-only-folder"))
       local mode = vim.rpcrequest(chan, "nvim_get_mode").mode
       check("snacks: and it is typed into", mode == "i", mode)
       dismiss()
       said("f-cancel f-close", "and the open list ends once")
+      vim.fn.delete(folders, "rf")
     end
   end)
   vim.fn.jobstop(chan)
