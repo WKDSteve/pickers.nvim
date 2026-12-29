@@ -146,6 +146,8 @@ local function run(engine)
         { root }
       )
       check("snacks: the folder list is there, over an open list", shows("TESTS"))
+      local mode = vim.rpcrequest(chan, "nvim_get_mode").mode
+      check("snacks: and it is typed into", mode == "i", mode)
       dismiss()
       said("f-cancel f-close", "and the open list ends once")
     end
