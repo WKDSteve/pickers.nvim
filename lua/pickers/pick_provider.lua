@@ -22,8 +22,7 @@
 ---     the same key. Marks are gone after that, and `marked_keys` cannot preselect.
 ---   * A producer (`items = function(emit)`) is collected first; the list opens
 ---     on `emit(batch, true)` (or `handle.done()`).
----   * Highlights of `format` chunks are not drawn; the joined text is shown.
----     `text`, when given, is what the typed words are matched against. fzf
+---   * `text`, when given, is what the typed words are matched against. fzf
 ---     matches the shown text only, so on fzf-lua `text` counts without a
 ---     `format`, not beside one.
 ---   * A list with a key that is not a chord (a plain letter) is left to the
@@ -237,18 +236,21 @@ end
 ---The text a row shows: `format`, else `text`, else the item itself.
 ---@param item any
 ---@param opts Lib.Pick.ListOpts
----@return string
+---@return string text
+---@return { [1]: string, [2]?: string }[]|nil chunks  The parts of the text, when one of them has a highlight.
 local function display_of(item, opts)
   if opts.format then
-    local chunks = opts.format(item)
-    if type(chunks) == "table" then
-      local parts = {}
-      for _, chunk in ipairs(chunks) do
-        parts[#parts + 1] = tostring(chunk[1] or "")
+    local got = opts.format(item)
+    if type(got) == "table" then
+      local parts, chunks, coloured = {}, {}, false
+      for i, chunk in ipairs(got) do
+        parts[i] = flat(chunk[1] or "")
+        chunks[i] = { parts[i], chunk[2] }
+        coloured = coloured or chunk[2] ~= nil
       end
-      return flat(table.concat(parts))
+      return table.concat(parts), coloured and chunks or nil
     end
-    return flat(chunks)
+    return flat(got)
   end
   if opts.text then return flat(opts.text(item)) end
   return flat(item)
@@ -259,7 +261,8 @@ end
 ---@param opts Lib.Pick.ListOpts
 ---@return Pickers.Item
 local function row_of(item, opts)
-  local row = { text = display_of(item, opts), value = item }
+  local text, chunks = display_of(item, opts)
+  local row = { text = text, chunks = chunks, value = item }
   if opts.format and opts.text then
     local ordinal = flat(opts.text(item))
     if ordinal ~= row.text then row.ordinal = ordinal end

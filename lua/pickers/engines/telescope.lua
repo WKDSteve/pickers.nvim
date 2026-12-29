@@ -493,6 +493,22 @@ local function marks_only_matches(sorter)
   }, { __index = sorter })
 end
 
+---How telescope draws a row whose parts have highlights.
+---@internal
+---@param it Pickers.Item
+---@return (fun(): string, table[])|nil  nil: the plain text
+local function coloured(it)
+  local spans = require("pickers.engines.chunks").spans(it)
+  if not spans then return nil end
+  local marks = {}
+  for i, span in ipairs(spans) do
+    marks[i] = { { span[1], span[2] }, span[3] }
+  end
+  return function()
+    return it.text, marks
+  end
+end
+
 ---Tell the caller of a list, one step after `actions.close`: telescope moves the cursor of the window behind the list
 ---ahead of the end of Insert mode, which only comes with the next step. A caller that reads the cursor or starts Insert
 ---mode sooner gets the wrong place. The other engines wait as well.
@@ -595,7 +611,12 @@ function M.pick_item(opts)
         results = opts.items,
         entry_maker = function(it)
           if type(it) == "table" then
-            return { value = it, display = it.text, ordinal = it.ordinal or it.text, path = it.file }
+            return {
+              value = it,
+              display = coloured(it) or it.text,
+              ordinal = it.ordinal or it.text,
+              path = it.file,
+            }
           end
           return { value = it, display = it, ordinal = it }
         end,

@@ -48,6 +48,8 @@
 ---@field text string   Display text — what's shown and fuzzy-matched against.
 ---@field ordinal string?  What the typed words are matched against instead of `text`, which is still what
 ---                      is shown (telescope, snacks, native). fzf matches the shown text only: fzf-lua ignores it.
+---@field chunks { [1]: string, [2]?: string }[]?  The parts of `text` with their highlight groups, for drawing it; joined
+---                      they are `text`. Parts that are not are left out, the text is shown without colours then.
 ---@field file string?  Absolute path to preview. When at least one item in a
 ---                      `pick_item` call carries this, every engine attaches
 ---                      its own native file previewer (telescope's

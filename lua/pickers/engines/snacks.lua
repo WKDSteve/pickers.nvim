@@ -692,8 +692,13 @@ function M.pick_item(opts)
   again = close_open_select(Picker) or again
   on_screen = Picker.select(opts.items, {
     prompt = opts.prompt,
-    format_item = function(item)
-      return (type(item) == "table") and item.text or tostring(item)
+    -- `drawn`: snacks draws the row and takes chunks; without it the text is matched
+    format_item = function(item, drawn)
+      if type(item) ~= "table" then return tostring(item) end
+      if drawn and require("pickers.engines.chunks").spans(item) then
+        return vim.deepcopy(item.chunks)
+      end
+      return item.text
     end,
     -- `select` builds its own picker options and merges `snacks` over them, so
     -- this is the only way in -- and the only key that may travel this way:

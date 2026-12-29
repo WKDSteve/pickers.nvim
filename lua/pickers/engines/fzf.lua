@@ -747,15 +747,49 @@ local function with_extras(opts, lines, exec_opts)
   return with_outcome(opts, exec_opts)
 end
 
+---The lines as fzf draws them: the parts of a row in their colours. fzf takes the colours out again of what it matches
+---and reports, so a line is still found by its plain text.
+---@internal
+---@param items (string|Pickers.Item)[]
+---@param lines string[]
+---@param exec_opts table
+---@return string[]
+local function coloured(items, lines, exec_opts)
+  local chunks, utils = require("pickers.engines.chunks"), nil
+  local codes, out = {}, nil
+  for i, it in ipairs(items) do
+    if chunks.spans(it) and vim.startswith(lines[i], it.text) then
+      utils = utils or require("fzf-lua.utils")
+      out = out or vim.list_slice(lines)
+      local parts = {}
+      for n, chunk in ipairs(it.chunks) do
+        local hl = chunk[2]
+        if hl and codes[hl] == nil then
+          local _, code = utils.ansi_from_hl(hl, "")
+          codes[hl] = code or false
+        end
+        local code = hl and chunk[1] ~= "" and codes[hl]
+        parts[n] = code and (code .. chunk[1] .. utils.ansi_escseq.clear) or chunk[1]
+      end
+      out[i] = table.concat(parts) .. lines[i]:sub(#it.text + 1)
+    end
+  end
+  if not out then return lines end
+  exec_opts.fzf_opts["--ansi"] = true
+  return out
+end
+
 ---Open the list of a `pick_item` call, or say why there is none.
 ---@internal
 ---@param fzf table
----@param lines string[]
+---@param items (string|Pickers.Item)[]
+---@param lines string[]  One per item, without colours: what fzf reports.
 ---@param exec_opts table
 ---@param outcome Pickers.Outcome|nil
 ---@return false|nil opened
 ---@return string|nil reason
-local function open_list(fzf, lines, exec_opts, outcome)
+local function open_list(fzf, items, lines, exec_opts, outcome)
+  lines = coloured(items, lines, exec_opts)
   local opened = opens(exec_opts, function()
     fzf.fzf_exec(lines, exec_opts)
   end)
@@ -844,6 +878,7 @@ function M.pick_item(opts)
     end
     return open_list(
       fzf,
+      opts.items,
       lines,
       with_extras(opts, lines, {
         prompt = opts.prompt,
@@ -903,6 +938,7 @@ function M.pick_item(opts)
 
     return open_list(
       fzf,
+      opts.items,
       lines,
       with_extras(opts, lines, {
         prompt = opts.prompt,
@@ -936,6 +972,7 @@ function M.pick_item(opts)
 
   return open_list(
     fzf,
+    opts.items,
     lines,
     with_extras(opts, lines, {
       prompt = opts.prompt,

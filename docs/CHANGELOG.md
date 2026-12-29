@@ -10,6 +10,8 @@ a changelog.
 
 ---
 
+[x] **The parts of a `lib.nvim.pick` row are drawn in their colours.** The highlight groups of `format` counted only on the native list; now also on telescope, snacks and fzf-lua. What is matched, reported and chosen stays the plain text. `TESTS/pick_colors_real_spec.lua`.
+
 [x] **Fix: the handle of a `lib.nvim.pick` list says where the cursor is.** `current()` was always nil and `marked()` always empty on telescope and snacks. And `set_items`, `append`, `set_title` and `refresh` open the list on the row the cursor was on, not on the one of the first call. On fzf-lua only fzf knows. `TESTS/pick_handle_real_spec.lua`.
 
 [x] **Fix: a list over an open one.** On snacks the second list of `lib.nvim.pick` (or the folder list) never appeared, and its caller never heard of an end: all of them are one source to snacks, which only closes the open one then. On fzf-lua the first list never told its end, because fzf-lua built the second into its window. The open list is closed first now, and each ends once. The new one, the folder list too, is typed into at once. Needs a lib.nvim with `close_open` in its fzf-lua adapter. `TESTS/pick_second_list_real_spec.lua`.

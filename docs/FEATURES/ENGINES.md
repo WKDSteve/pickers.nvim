@@ -38,8 +38,7 @@ What it answers itself, for now:
   `query`, `multi` marks, the `keys` of the call and `cursor`;
 - **the list of `lib.nvim.pick`** ([PICK_PROVIDER.md](PICK_PROVIDER.md)), redrawn
   in place: `set_items` keeps the cursor and the marks by `key`, `append` adds
-  rows to the open list, the rows of a producer show as they come, and the
-  highlights of `format` chunks are drawn.
+  rows to the open list, and the rows of a producer show as they come.
 
 Files, grep, smart, the directory picker and the builtins are not its own yet.
 They go to the engine `native.fallback` names (`"auto"`: the first of telescope,

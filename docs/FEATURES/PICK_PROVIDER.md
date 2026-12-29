@@ -15,7 +15,8 @@ pickers` says whether it is registered.
 A row of a `list` can show one text and be found by another: with both `format` and `text`, `format` is shown and
 `text` is what the typed words are matched against (search terms that need not be on the screen). With only one of them
 that text is both. A match is marked where the shown text holds it (the native engine marks only rows whose two texts
-are the same).
+are the same). The highlight groups of `format` parts are drawn on every engine; on fzf-lua as the colours they have
+when the list opens, so a colour scheme set while it is open shows in the next one.
 
 A `preview(item, surface)` of a `list` may return a description, hand its lines to `surface:set_lines`, or draw into
 `surface.winid`/`surface.bufnr` itself. fzf-lua draws its preview outside the editor, so there is no window there:
@@ -101,7 +102,6 @@ lib.nvim with `pick.auto` and a plugin that asks; with older ones everything sta
   on `handle.done()`.
 * On fzf-lua `handle.current()` is nil and `handle.marked()` is empty while the list is open (`on_move` tells the
   row), and a list opened again starts at `cursor_key`: where its cursor is only fzf knows.
-* The highlights of `format` chunks are not drawn; the joined text is shown.
 * fzf matches the text it shows and nothing else, so on fzf-lua `text` does not count beside a `format`: a row is found
   by what it shows only.
 * A list with an action on a plain letter goes to `lib.nvim.pick`'s own list, which can bind it: the prompt of an
