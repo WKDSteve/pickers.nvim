@@ -322,11 +322,13 @@ local function list(opts)
   local leaving = false -- a choice or a key was accepted, the engine tells it in a moment
   local told = false -- `closed` by an answer or a dismissal, not by the caller
   local on_select, on_cancel = opts.on_select, opts.on_cancel -- of the round on the screen
-  local back = nil ---@type { mine: integer, close: fun(), read?: fun(): string }|nil  shown again, its round not begun
+  local back = nil ---@type { mine: integer, close: fun(), read?: fun(): string, rows?: Pickers.RowsReader }|nil  shown again, its round not begun
   local why_over = nil ---@type string|nil
   local streaming = type(opts.items) == "function"
   local render_queued, stop_stream, closer = false, nil, nil
+  local cursor_asked = false -- `set_items` names the row the cursor goes to
   local typed = nil ---@type (fun(): string)|nil
+  local on_rows = nil ---@type Pickers.RowsReader|nil  where the cursor and the marks are, of an engine that can say it
   ---@diagnostic disable-next-line: missing-fields
   local handle = {} ---@type Lib.Pick.Handle
   local render, again
@@ -357,20 +359,33 @@ local function list(opts)
     if not callbacks then return end
     on_select, on_cancel = callbacks.on_select, callbacks.on_cancel
     closed, told, open, leaving = false, false, true, false
-    closer, typed = shown.close, shown.read
+    closer, typed, on_rows = shown.close, shown.read, shown.rows
   end
 
   ---The round ends, by an answer or a dismissal.
   local function finish()
-    closed, told, open, closer, typed = true, true, false, nil, nil
+    closed, told, open, closer, typed, on_rows = true, true, false, nil, nil, nil
     stop()
     next_round()
+  end
+
+  ---The item under the cursor of the open list; nil also on fzf-lua, which is another process.
+  ---@return any|nil
+  local function current()
+    if not (open and on_rows) then return nil end
+    local row = on_rows.current()
+    return row and row.value
   end
 
   ---Close the engine's list without any report.
   local function drop()
     local close, read = closer, typed
-    closer, typed, open = nil, nil, false
+    if close and not cursor_asked then
+      local ok, item = pcall(current)
+      if ok and item ~= nil then cursor_key = key_of(item) end
+    end
+    cursor_asked = false
+    closer, typed, on_rows, open = nil, nil, nil, false
     if close and read then
       -- the list is opened again with what the user has typed by now
       local ok, text = pcall(read)
@@ -485,18 +500,18 @@ local function list(opts)
       still_wanted = function()
         return not closed and mine == generation
       end,
-      on_open = function(close, read, brought_back)
+      on_open = function(close, read, brought_back, rows_reader)
         if opened then
           -- brought back by the engine: the user's to close, unless a new round begins. The end before is told by then
           if brought_back then
-            back = { mine = mine, close = close, read = read }
+            back = { mine = mine, close = close, read = read, rows = rows_reader }
             vim.schedule(next_round)
           end
           return
         end
         opened = true
         if mine == generation then
-          closer, typed = close, read
+          closer, typed, on_rows = close, read, rows_reader
         else
           close()
         end
@@ -560,7 +575,9 @@ local function list(opts)
   function handle.set_items(new_items, o)
     if closed then return end
     items = vim.list_slice(new_items or {})
-    if o and o.cursor_key ~= nil then cursor_key = o.cursor_key end
+    if o and o.cursor_key ~= nil then
+      cursor_key, cursor_asked = o.cursor_key, true
+    end
     if open then queue_render() end
   end
 
@@ -580,6 +597,17 @@ local function list(opts)
   function handle.set_title(t)
     title = t
     if open then queue_render() end
+  end
+
+  function handle.current()
+    return current()
+  end
+
+  function handle.marked()
+    if not (open and on_rows) or opts.marks == false then return {} end
+    return vim.tbl_map(function(row)
+      return row.value
+    end, on_rows.marked())
   end
 
   function handle.refresh()
