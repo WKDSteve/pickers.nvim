@@ -641,7 +641,9 @@ local function with_extras(opts, lines, exec_opts)
   local keys = opts.keys or {}
   if opts.query and opts.query ~= "" then exec_opts.query = opts.query end
   local places = opts.places and opts.places.known and opts.places
-  if not opts.multi and #keys == 0 and not places then return with_outcome(opts, exec_opts) end
+  if not opts.multi and #keys == 0 and not places and not opts.on_move then
+    return with_outcome(opts, exec_opts)
+  end
 
   local pos = {}
   for i, line in ipairs(lines) do
@@ -670,6 +672,15 @@ local function with_extras(opts, lines, exec_opts)
   end
 
   exec_opts.actions = exec_opts.actions or {}
+  if opts.on_move then
+    local follow = require("lib.nvim.pick.engines.fzf_lua").on_move
+    if follow then
+      follow(exec_opts.actions, function(line)
+        if pos[line] then opts.on_move(opts.items[pos[line]]) end
+        -- with words typed ahead the row of that number is any other one
+      end, (opts.query or "") == "" and lines[opts.cursor] or nil)
+    end
+  end
   if places then
     local lib_fzf = require("lib.nvim.pick.engines.fzf_lua")
     local left = false

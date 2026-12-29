@@ -303,13 +303,15 @@ function M.open(spec)
       end
     end
 
-    if preview then
+    local item, at = nil, false
+    if n > 0 and (preview or spec.on_move) then
+      local one, one_idx = session:rows(cur, cur)
+      item, at = one[1], one_idx[1] or false
+    end
+    if spec.on_move and item ~= nil then spec.on_move(item) end
+    -- the caller may have closed the list
+    if preview and not closed then
       -- the preview follows the row under the cursor; the same row is not read again
-      local item, at = nil, false
-      if n > 0 then
-        local one, one_idx = session:rows(cur, cur)
-        item, at = one[1], one_idx[1] or false
-      end
       if at ~= previewed then
         previewed = at
         local what, shown_as = nil, nil
