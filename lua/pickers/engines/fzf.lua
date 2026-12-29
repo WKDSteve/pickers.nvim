@@ -985,6 +985,15 @@ end
 -- picker, the asynchronous lookup (pickers.engines.fzf_version) has only just started, so the open is
 -- deferred until it is done instead of blocking the editor on fzf-lua's own call. By then a list may have been closed
 -- by its caller or replaced: it is not opened any more, because fzf-lua would build the next one into it.
+---Close the list of fzf-lua that is still open, as this one takes its place. fzf-lua would build the new list into
+---the window of the old one and take over its `winopts`, and the old one would never hear of its end. A lib.nvim
+---without `close_open` has no way to say it.
+---@internal
+local function replace_open()
+  local ok, adapter = pcall(require, "lib.nvim.pick.engines.fzf_lua")
+  if ok and type(adapter.close_open) == "function" then adapter.close_open() end
+end
+
 for _, name in ipairs({ "pick_files", "live_grep", "smart", "pick_item", "pick_dir" }) do
   local open = M[name]
   M[name] = function(opts, ...)
@@ -996,10 +1005,12 @@ for _, name in ipairs({ "pick_files", "live_grep", "smart", "pick_item", "pick_d
     if ok and pcall(require, "fzf-lua") and fv.install() and not fv.ready() then
       fv.when_ready(function()
         if opts.still_wanted and not opts.still_wanted() then return end
+        replace_open()
         open(opts, unpack(args, 1, n))
       end)
       return
     end
+    replace_open()
     return open(opts, ...)
   end
 end
