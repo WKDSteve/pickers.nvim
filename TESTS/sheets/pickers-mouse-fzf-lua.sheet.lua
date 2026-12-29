@@ -41,8 +41,8 @@ return {
         _G.fzf_jobs = function()
           local n = 0
           for _, b in ipairs(vim.api.nvim_list_bufs()) do
-            local job = vim.api.nvim_buf_is_valid(b) and vim.b[b].terminal_job_id
-            if job and vim.fn.jobwait({ job }, 0)[1] == -1 then n = n + 1 end
+            local job = vim.api.nvim_buf_is_valid(b) and vim.bo[b].channel or 0 -- 0 without a terminal
+            if job > 0 and vim.fn.jobwait({ job }, 0)[1] == -1 then n = n + 1 end
           end
           return n
         end
