@@ -148,6 +148,34 @@ local function run(engine)
     closes == 1 and log():find("on_close | cancel", 1, true),
     log()
   )
+
+  -- a narrow editor and more rows than fit: the height of the list came out as a fraction, the picker broke and
+  -- lib.nvim opened its own list, with a message
+  if engine == "snacks" then
+    lua([[
+      vim.o.columns, vim.o.lines = 100, 44
+      _G.log = {}
+      vim.notify = function(msg) table.insert(_G.log, msg) end
+      local items = {}
+      for i = 1, 40 do items[i] = "row " .. i end
+      require("lib.nvim.pick").list({
+        items = items,
+        preview = function(item, surface)
+          vim.bo[surface.bufnr].modifiable = true
+          vim.api.nvim_buf_set_lines(surface.bufnr, 0, -1, false, { "PAINTED " .. item })
+        end,
+      })
+    ]])
+    check("snacks: 40 rows in 100x44 are painted", wait_for("PAINTED row 1") == "PAINTED row 1")
+    vim.wait(300)
+    check("snacks: ... without a message", log() == "", log())
+    local list = lua([[
+      local shown = Snacks.picker.get()[1]
+      local win = shown and shown.layout.wins.list
+      return win and win:valid() and vim.api.nvim_win_get_height(win.win) or 0
+    ]])
+    check("snacks: ... in a list of snacks", list >= 10, list .. " lines")
+  end
   vim.fn.jobstop(chan)
 end
 

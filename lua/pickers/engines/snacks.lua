@@ -383,6 +383,11 @@ local function roomy_preset()
   return vim.o.columns >= 120 and "default" or "vertical"
 end
 
+---In place of the `config` of `select`, which gives a list box without a height `lines * 0.8 - 10` lines: made for the
+---`select` layout, and a fraction in most editors, which `vertical` passes on to `nvim_open_win` ("Number is not
+---integral"). Untouched, the list takes what the preview leaves, as it does for files.
+local function keep_layout() end
+
 ---Pick one item from a list. Items may be plain strings (unchanged) or
 ---`Pickers.Item` tables `{ text, file? }`.
 ---
@@ -467,7 +472,8 @@ function M.pick_item(opts)
       win = { input = { keys = keys }, list = { keys = keys } },
       -- A preview callback may draw a picture: it gets the room snacks gives the preview of a file. The `select`
       -- layout leaves it a few lines, and hides the preview by default; a feature made of previews shows it.
-      layout = modes.callback and { preset = roomy_preset } or { preset = "select", hidden = {} },
+      layout = modes.callback and { preset = roomy_preset, config = keep_layout }
+        or { preset = "select", hidden = {} },
     }
   end
 
