@@ -628,12 +628,9 @@ function M.pick_item(opts)
           if sel then after_close(opts.on_select, sel.value) end
         end)
         if opts.on_move then
-          local follow = require("lib.nvim.pick.engines.telescope").on_move
-          if follow then
-            follow(prompt, function(entry)
-              opts.on_move(entry.value)
-            end)
-          end
+          require("lib.nvim.pick.engines.telescope").on_move(prompt, function(entry)
+            opts.on_move(entry.value)
+          end)
         end
         if opts.places then
           lib_telescope.place_actions(prompt, places_for(prompt))

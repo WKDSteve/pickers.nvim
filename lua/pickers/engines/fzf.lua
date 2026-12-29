@@ -676,13 +676,10 @@ local function with_extras(opts, lines, exec_opts)
 
   exec_opts.actions = exec_opts.actions or {}
   if opts.on_move then
-    local follow = require("lib.nvim.pick.engines.fzf_lua").on_move
-    if follow then
-      follow(exec_opts.actions, function(line)
-        if pos[line] then opts.on_move(opts.items[pos[line]]) end
-        -- with words typed ahead the row of that number is any other one
-      end, (opts.query or "") == "" and lines[opts.cursor] or nil)
-    end
+    require("lib.nvim.pick.engines.fzf_lua").on_move(exec_opts.actions, function(line)
+      if pos[line] then opts.on_move(opts.items[pos[line]]) end
+      -- with words typed ahead the row of that number is any other one
+    end, (opts.query or "") == "" and lines[opts.cursor] or nil)
   end
   if places then
     local lib_fzf = require("lib.nvim.pick.engines.fzf_lua")
