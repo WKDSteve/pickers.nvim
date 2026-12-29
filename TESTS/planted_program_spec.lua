@@ -51,7 +51,9 @@ local function programs(starts)
     note(argv[1])
     return 0
   end
-  vim.uv.spawn = function(program)
+  vim.uv.spawn = function(program, ...)
+    -- the runner starts its next editor while a start here waits: that one is not ours to answer
+    if program == vim.v.progpath then return real.spawn(program, ...) end
     note(program)
     return nil, "ENOENT: stand-in"
   end
@@ -177,6 +179,20 @@ describe("pickers.start_argv", function()
     else
       assert.equals("planted-tool", argv[1])
     end
+  end)
+
+  it("leaves the editor of the runner to the system", function()
+    local started
+    programs({
+      runner = function()
+        local handle
+        handle = vim.uv.spawn(vim.v.progpath, { args = { "--version" } }, function()
+          handle:close()
+        end)
+        started = handle ~= nil
+      end,
+    })
+    assert.is_true(started, "the stand-in answered for the editor itself")
   end)
 
   it("is asked by every start of the plugin", function()
