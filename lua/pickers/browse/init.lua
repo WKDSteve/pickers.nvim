@@ -189,12 +189,31 @@ local function case_only(from, to)
   return scan ~= nil
 end
 
+---@internal
+---Why `path` must not be handed to the file system, or nil. Windows drops a dot or a blank at the end of a name, so
+---`notes.` reaches the file `notes` -- another one, that a listing shows next to it.
+---@param path string
+---@return string|nil
+local function not_that_file(path)
+  if vim.fn.has("win32") ~= 1 or vim.startswith(path, [[\\?\]]) then return nil end
+  for part in path:gmatch("[^/\\]+") do
+    if part ~= "." and part ~= ".." and part:find("[ .]$") then
+      return ("Windows would take another file for %q (a dot or blank at the end of a name)"):format(
+        path
+      )
+    end
+  end
+  return nil
+end
+
 ---Rename `from` to `to`, refusing to overwrite.
 ---@param from string
 ---@param to string
 ---@return boolean ok
 ---@return string|nil err
 function M.rename(from, to)
+  local wrong = not_that_file(from)
+  if wrong then return false, wrong end
   -- lstat: a link whose target is gone is something to overwrite, too
   if vim.uv.fs_lstat(to) and not case_only(from, to) then return false, "exists: " .. to end
   -- Looked up before the move: the path is gone afterwards.
@@ -225,6 +244,8 @@ function M.delete(path)
     local ok, msg = fo.delete_path(path, {})
     return ok ~= false, ok and nil or msg
   end
+  local wrong = not_that_file(path)
+  if wrong then return false, wrong end
   local rc = vim.fn.delete(path, "rf")
   if rc ~= 0 then return false, "could not delete " .. path end
   changed("delete", path)
