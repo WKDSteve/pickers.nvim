@@ -795,7 +795,16 @@ function M.pick_dir(opts)
             return item.text
           end,
         }
-        close_open_select(Picker)
+        if close_open_select(Picker) then
+          local shown_before = false
+          select_opts.snacks = {
+            on_show = function(shown)
+              if shown_before then return end -- `Snacks.picker.resume()` shows the same list later
+              shown_before = true
+              type_on(shown)
+            end,
+          }
+        end
         Picker.select(items, select_opts, function(item)
           if item then opts.on_select(item.file) end
         end)
