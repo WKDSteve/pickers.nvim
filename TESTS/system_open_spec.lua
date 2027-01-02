@@ -107,4 +107,19 @@ describe("pickers.system_open", function()
     vim.ui.open = real
     assert.equals(URL, got)
   end)
+
+  it("opens a file with $NAME in its name as itself elsewhere", function()
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir, "p")
+    -- the real vim.ui.open: it is what takes "$HOME" for a variable
+    for _, name in ipairs({ dir .. "/$HOME.md", "$HOME.md" }) do
+      local seen = started("linux", function()
+        require("pickers.system_open")(name)
+      end)
+      local full = name == "$HOME.md" and (vim.uv.cwd() .. "/" .. name) or name
+      assert.equals(1, #seen, name)
+      assert.equals(vim.uri_from_fname((full:gsub("\\", "/"))), seen[1][#seen[1]], name)
+    end
+    vim.fn.delete(dir, "rf")
+  end)
 end)
